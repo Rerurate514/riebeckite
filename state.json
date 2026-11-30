@@ -1,9 +1,9 @@
 {
   "version": 1,
   "lastSuccess": {
-    "runId": "85892717-fe4d-4434-80ea-2788a514fef5",
-    "publishedAt": "2026-11-27T08:28:35.871Z",
-    "publicationFingerprint": "62a49e843b9959fd647ff15a67c5f42c72e8d8f146c85df4562f50eead456a1a",
+    "runId": "b0c04f61-6ed9-4807-bf39-f1861bab2fa8",
+    "publishedAt": "2026-11-30T06:48:51.561Z",
+    "publicationFingerprint": "c59607dc139d5cefe48296fffc1a358e623632a6faa378b9f5fb8331b789dd32",
     "entries": [
       {
         "slug": "blog/how-this-blog-is-built",
@@ -6306,16 +6306,16 @@
         "permalink": "/docs/releases",
         "title": "Release Notes",
         "visibility": "public",
-        "fingerprint": "2e478438186acb1dd2273bfa19ea2a5af04cd0bafdfc361d497656fd2c5c7a72",
-        "contentFingerprint": "953d6e811de1fd9954c112e86fc0ca0257497ac7c778d057d6d93a444e0e90cc"
+        "fingerprint": "048609c3bfb386207f5378a605a3440ecca490ad3739f1ab4593d234d397621d",
+        "contentFingerprint": "c0c98aca73f6eece76594d22e0da470f86a1c98c0dcfc52c0f5ecc0cd36b1e17"
       },
       {
         "slug": "docs/releases.ja",
         "permalink": "/ja/docs/releases",
         "title": "リリースノート",
         "visibility": "public",
-        "fingerprint": "ae0bdf744f76d5e7bc894ed6d57a2a636159644ebe7f3c5dfe8ff3d15e70ad2c",
-        "contentFingerprint": "12acbac2fcec0381e0464b6a902cce653f7fe7d19dab2aeaa1932eb688ffe628"
+        "fingerprint": "69da8cd7a4d748b280149060b47ae180b763147531eebf86ee573cc3ff32d08a",
+        "contentFingerprint": "936283321a4129bcacfb1ae9c0a848d20337ead96bfc45501d30c1081b9403d0"
       },
       {
         "slug": "docs/security",
@@ -6840,7 +6840,7 @@
         "status": 301
       }
     ],
-    "artifactFingerprint": "7d5ef2348c4d3f1cc3f517b1df5440895f6d5d5a085b7e4bff09e42ec28f4d22",
+    "artifactFingerprint": "6c63bff3baec1e9dd7e2f4057668816cabf76987fb38339973c0548cbab7f9bd",
     "provider": "cloudflare-workers"
   }
 }

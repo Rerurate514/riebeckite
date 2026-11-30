@@ -3,7 +3,7 @@
   "packages": {
     "@riebeckite/ai": "c0ae65c2e32cb159ca0597020ba30e53bc964657062c54dde8293c93cac40d63",
     "@riebeckite/analytics-cloudflare": "e2072c72d67392250bf0fbd6c43c1ffc188c85389f02e768f3416833dadaceed",
-    "@riebeckite/cli": "1c14033e1ac86f23fed5317a3b781a69e4411055f9ea371117ce2c68ff75806b",
+    "@riebeckite/cli": "40fa263a39542acc94dbc320a1fa7300e24b484e9d55f8178d2ff239d76864ed",
     "@riebeckite/core": "c718483de4c0a566710669c85b41568ff2579dbdd5a29d623cae543172587cd6",
     "@riebeckite/dev-inspector": "99c55279be9da11665e0346d0060e56e502a738efe0939cae29301d1420beeba",
     "@riebeckite/diagnostics": "e507317236665e855b21298319c8944f1422e1a4156139e0fc4f927e72319823",
@@ -120,6 +120,6 @@
     "@riebeckite/theme-tokyonight": "0d8d3e052887bf917537dd45dfea64b398fb0047a619e4fd1132de1d0d76eab1",
     "@riebeckite/ui": "5766076573906116ab2f12e743e0c35752d005400c9602f5c4816db70dfc56d2",
     "@riebeckite/webmention-cloudflare": "615cf3ee7d6676d6ba1640e4228ddae3df846efd3b9bdd8a9598bd67b8b12d69",
-    "create-riebeckite": "37ed9657e55f903afdd16e076dad5ebadc0047001bdb5416a12b59778903c155"
+    "create-riebeckite": "8582d0e180f8b78f252d334583bf1082f65f352821868c2ec407a60a779ef04e"
   }
 }

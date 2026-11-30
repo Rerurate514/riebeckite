@@ -14,10 +14,16 @@ The Unreleased section lists changes that are merged but not yet published to np
 
 ## Unreleased
 
+No user-facing changes recorded.
+
+## 0.3.3 - 2026-11-30
+
 ### Fixed
 
 - `riebeckite ai setup` and `riebeckite skills sync` can generate Skills again: the built CLI now loads the Skill templates from the installed `@riebeckite/ai` package instead of looking for them inside its own bundle.
   Packages: `@riebeckite/cli`
+
+[Compare](https://github.com/Rerurate514/riebeckite/compare/v0.3.2...v0.3.3)
 
 ## 0.3.2 - 2026-11-27
 

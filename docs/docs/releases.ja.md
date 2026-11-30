@@ -14,7 +14,10 @@ Unreleased は、マージ済みでまだ npm に公開されていない変更�
 
 ## Unreleased
 
-No user-facing changes recorded.
+### Fixed
+
+- `riebeckite ai setup` and `riebeckite skills sync` can generate Skills again: the built CLI now loads the Skill templates from the installed `@riebeckite/ai` package instead of looking for them inside its own bundle.
+  Packages: `@riebeckite/cli`
 
 ## 0.3.2 - 2026-11-27
 

@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { aiSkillFiles } from "@riebeckite/ai";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const createRiebeckiteRoot = path.resolve(
@@ -93,6 +94,64 @@ test("doctor JSON output is machine-readable and does not expose execution detai
     assert.equal(report.summary.errors, 2);
     assert.equal(result.stderr, "");
     assert.doesNotMatch(result.stdout, /doctor-|private|secret/i);
+  } finally {
+    fs.rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("the built CLI loads Skill assets from the installed AI package", () => {
+  const project = fs.mkdtempSync(path.join(packageRoot, "test", "ai-"));
+  try {
+    fs.writeFileSync(
+      path.join(project, "riebeckite.config.ts"),
+      'export default { site: { title: "AI test" } };\n',
+    );
+    fs.writeFileSync(
+      path.join(project, "vite.config.ts"),
+      "export default {};\n",
+    );
+    fs.writeFileSync(
+      path.join(project, "package.json"),
+      `${JSON.stringify({ name: "site", devDependencies: {} }, null, 2)}\n`,
+    );
+    fs.mkdirSync(path.join(project, "content"));
+    fs.writeFileSync(path.join(project, "content", "index.md"), "# Home\n");
+    const version = (
+      JSON.parse(
+        fs.readFileSync(path.join(packageRoot, "package.json"), "utf8"),
+      ) as { version: string }
+    ).version;
+    const files = aiSkillFiles(
+      {
+        name: "site",
+        title: "AI test",
+        description: "",
+        baseUrl: "https://example.com",
+        locale: "en",
+      },
+      { contentDirectory: "content" },
+      version,
+    );
+    for (const file of files) {
+      const target = path.join(project, file.path);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, file.content);
+    }
+
+    const result = spawnSync(process.execPath, [cliBundle, "ai", "setup"], {
+      cwd: project,
+      encoding: "utf8",
+    });
+    const output = `${result.stdout}${result.stderr}`;
+
+    assert.equal(result.status, 0, output);
+    assertNoUnresolvedImports(output);
+    assert.ok(
+      fs.existsSync(
+        path.join(project, ".agents", "skills", "riebeckite-site", "SKILL.md"),
+      ),
+      "generated Skills must be readable from the installed AI package",
+    );
   } finally {
     fs.rmSync(project, { recursive: true, force: true });
   }

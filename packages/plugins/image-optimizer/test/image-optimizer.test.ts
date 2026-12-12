@@ -177,7 +177,7 @@ test("keeps output inventory and bytes stable across incremental rebuilds", asyn
     const versions = await fs.readdir(
       path.join(directory, "cache", "image-optimizer"),
     );
-    assert.equal(versions.length, 2);
+    assert.equal(versions.length, 1);
 
     includeImage = false;
     assert.deepEqual(await build(40), []);

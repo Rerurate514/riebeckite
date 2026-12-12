@@ -9,8 +9,8 @@
   },
   "dependencies": {
     "@hono/vite-build": "^1.11.1",
-    "hono": "4.13.18",
-    "honox": "0.1.56"
+    "hono": "5.0.2",
+    "honox": "0.1.63"
   },
   "devDependencies": {
     "@types/node": "^24.5.2",

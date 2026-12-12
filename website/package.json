@@ -107,8 +107,8 @@
     "@riebeckite/theme-terminal": "workspace:*",
     "@riebeckite/theme-tokyonight": "workspace:*",
     "@riebeckite/ui": "workspace:*",
-    "hono": "^4.13.18",
-    "honox": "0.1.62",
+    "hono": "^5.0.2",
+    "honox": "0.1.63",
     "lz-string": "^1.5.0",
     "slugify": "^1.6.9"
   },

@@ -50,7 +50,7 @@
     "@riebeckite/ui": "workspace:*",
     "esbuild": "catalog:",
     "hono": "catalog:",
-    "honox": "0.1.62",
+    "honox": "0.1.63",
     "vite": "catalog:"
   },
   "peerDependencies": {

@@ -115,9 +115,7 @@ function renderDeployWorkflow(
     .split("{{installSteps}}")
     .join(values.installSteps)
     .split("{{lockfile}}")
-    .join(values.lockfile)
-    .split("{{exec}}")
-    .join(values.exec);
+    .join(values.lockfile);
 }
 
 function workflowPackageManagerValues(packageManager: ScaffoldPackageManager): {
@@ -125,7 +123,6 @@ function workflowPackageManagerValues(packageManager: ScaffoldPackageManager): {
   readonly cache: string;
   readonly installSteps: string;
   readonly lockfile: string;
-  readonly exec: string;
 } {
   if (packageManager === "pnpm") {
     return {
@@ -136,12 +133,11 @@ function workflowPackageManagerValues(packageManager: ScaffoldPackageManager): {
 `,
       cache: "pnpm",
       installSteps: `          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
+            pnpm install --frozen-lockfile --prefer-offline
           else
             pnpm install
           fi`,
       lockfile: "pnpm-lock.yaml",
-      exec: "pnpm exec",
     };
   }
 
@@ -149,12 +145,11 @@ function workflowPackageManagerValues(packageManager: ScaffoldPackageManager): {
     setup: "",
     cache: "npm",
     installSteps: `          if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --prefer-offline
           else
             npm install
           fi`,
     lockfile: "package-lock.json",
-    exec: "npm exec --",
   };
 }
 

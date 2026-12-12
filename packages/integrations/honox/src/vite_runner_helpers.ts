@@ -76,15 +76,20 @@ export async function canReuseClientBuild(input: {
   readonly root: string;
   readonly outputDirectory: string;
 }): Promise<boolean> {
+  return (await resolveClientBuildSource(input)) !== undefined;
+}
+
+export async function resolveClientBuildSource(input: {
+  readonly root: string;
+  readonly outputDirectory: string;
+}): Promise<"dist" | "cache" | undefined> {
   const root = path.resolve(input.root);
   const cache = await loadOutputCacheMetadata(
     path.join(root, ".riebeckite", "ssg-output-cache.json"),
   );
+  let currentFingerprint: string | undefined;
   if (cache?.bundleFingerprint && cache.configFile) {
-    const currentFingerprint = await computeBundleFingerprint(
-      root,
-      cache.configFile,
-    );
+    currentFingerprint = await computeBundleFingerprint(root, cache.configFile);
     if (
       cache.bundleFingerprint === currentFingerprint &&
       (await verifyClientBuildArtifacts({
@@ -92,14 +97,17 @@ export async function canReuseClientBuild(input: {
         expectedInventory: cache.finalOutputInventory ?? {},
       }))
     ) {
-      return true;
+      return "dist";
     }
   }
-  return await canReuseCachedClientBuild({
+  const cached = await canReuseCachedClientBuild({
     root,
-    computeFingerprint: (configFile) =>
-      computeBundleFingerprint(root, configFile),
+    computeFingerprint: async (configFile) =>
+      currentFingerprint && configFile === cache?.configFile
+        ? currentFingerprint
+        : computeBundleFingerprint(root, configFile),
   });
+  return cached ? "cache" : undefined;
 }
 
 export async function reportSsgTimings(tracer: Tracer, metricsFile: string) {

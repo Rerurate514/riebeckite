@@ -34,6 +34,9 @@ export type ContentSourceScan = {
   readonly exclusions: readonly ContentSourceExclusion[];
 };
 
+type ContentFile = { filePath: string; logicalPath: string };
+const METADATA_BATCH_SIZE = 32;
+
 export class FileSystemContentSource implements ContentSource {
   constructor(
     private contentDirectory: string,
@@ -49,12 +52,20 @@ export class FileSystemContentSource implements ContentSource {
     try {
       const templaterTemplateFolder =
         await this.resolveTemplaterTemplateFolder();
-      const entries = await this.scanDirectory(
+      const files = await this.scanDirectory(
         this.contentDirectory,
         "",
         exclusions,
         templaterTemplateFolder,
       );
+      const entries: ContentSourceEntry[] = [];
+      for (let i = 0; i < files.length; i += METADATA_BATCH_SIZE) {
+        const batch = files.slice(i, i + METADATA_BATCH_SIZE);
+        const results = await Promise.all(batch.map(readFileMetadata));
+        for (const entry of results) {
+          if (entry) entries.push(entry);
+        }
+      }
       return { entries, exclusions };
     } catch (error) {
       if (isMissingDirectoryError(error, this.contentDirectory)) {
@@ -78,13 +89,13 @@ export class FileSystemContentSource implements ContentSource {
     parentPath: string,
     exclusions: ContentSourceExclusion[],
     templaterTemplateFolder: string | undefined,
-  ): Promise<ContentSourceEntry[]> {
+  ): Promise<ContentFile[]> {
     const directoryEntries = (
       await fs.readdir(directory, {
         withFileTypes: true,
       })
     ).toSorted((left, right) => left.name.localeCompare(right.name, "en"));
-    const entries: ContentSourceEntry[] = [];
+    const entries: ContentFile[] = [];
 
     for (const directoryEntry of directoryEntries) {
       if (directoryEntry.isSymbolicLink()) continue;
@@ -126,29 +137,9 @@ export class FileSystemContentSource implements ContentSource {
         );
         continue;
       }
-      if (!directoryEntry.isFile()) continue;
-
-      let stats: Awaited<ReturnType<typeof fs.stat>>;
-      try {
-        stats = await fs.stat(filePath);
-      } catch (error) {
-        if (isFileNotFoundError(error)) continue;
-        throw new Error(
-          `Could not read content file metadata: ${logicalPath}`,
-          { cause: error },
-        );
+      if (directoryEntry.isFile()) {
+        entries.push({ filePath, logicalPath });
       }
-      const createdAt = validTimestamp(stats.birthtimeMs, logicalPath, "ctime");
-      const modifiedAt = validTimestamp(stats.mtimeMs, logicalPath, "mtime");
-      const size = validSize(stats.size, logicalPath);
-      entries.push({
-        path: logicalPath,
-        metadata: {
-          createdAt,
-          modifiedAt,
-          size,
-        },
-      });
     }
 
     return entries;
@@ -187,6 +178,27 @@ export class FileSystemContentSource implements ContentSource {
       return undefined;
     }
   }
+}
+
+async function readFileMetadata({
+  filePath,
+  logicalPath,
+}: ContentFile): Promise<ContentSourceEntry | undefined> {
+  const stats = await fs.lstat(filePath).catch((error: unknown) => {
+    if (isFileNotFoundError(error)) return undefined;
+    throw new Error(`Could not read content file metadata: ${logicalPath}`, {
+      cause: error,
+    });
+  });
+  if (!stats?.isFile()) return undefined;
+  return {
+    path: logicalPath,
+    metadata: {
+      createdAt: validTimestamp(stats.birthtimeMs, logicalPath, "ctime"),
+      modifiedAt: validTimestamp(stats.mtimeMs, logicalPath, "mtime"),
+      size: validSize(stats.size, logicalPath),
+    },
+  };
 }
 
 export function isIgnoredContentPath(

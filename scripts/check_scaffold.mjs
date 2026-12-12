@@ -30,19 +30,6 @@ async function main() {
     errors.push("biome check reported issues in the scaffold sources");
   }
 
-  // 2. Build create-riebeckite so the scaffolders reflect the current sources.
-  try {
-    execSync("node ../../scripts/build_package.mjs", {
-      cwd: createRiebeckitePackageRoot,
-      stdio: "inherit",
-    });
-  } catch {
-    errors.push(
-      "failed to build packages/create-riebeckite before scaffolding",
-    );
-    return;
-  }
-
   const distUrl = pathToFileURL(
     path.join(
       createRiebeckitePackageRoot,

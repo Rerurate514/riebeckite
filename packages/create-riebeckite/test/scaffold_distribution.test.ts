@@ -290,13 +290,12 @@ test("packed @riebeckite/cli scaffolds from the installed create-riebeckite pack
       .replaceAll(
         "{{installSteps}}",
         `          if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --prefer-offline
           else
             npm install
           fi`,
       )
-      .replaceAll("{{lockfile}}", "package-lock.json")
-      .replaceAll("{{exec}}", "npm exec --");
+      .replaceAll("{{lockfile}}", "package-lock.json");
     assert.equal(
       generatedWorkflow,
       renderedTemplate,

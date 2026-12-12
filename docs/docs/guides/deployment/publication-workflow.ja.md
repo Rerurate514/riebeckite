@@ -178,7 +178,7 @@ GitHub Pages では、ビルドに [[plugins/deploy|deploy プラグイン]]の 
 - `push`（main）と `workflow_dispatch` が同じ経路に入ります。予約公開を使う場合は `publication.schedule` を設定します。
 - `riebeckite-production` concurrency group により、同時に実行できるデプロイは1つだけです。実行中のデプロイはキャンセルしません。
 - ワークフローはブランチの先頭を取得し、チェックアウトしたコミットが古い場合は停止します。待機していた実行が古い内容で新しいデプロイを上書きすることはありません。
-- 生成されるワークフローは設定を検査し、ビルドしてから、ビルド出力に対して `publish validate` と `publish gate` を実行します。独立した `publish plan` ステップや計画成果物のアップロードは行いません。push ではアプリケーションコードが変わり得るため常にビルドし、予約実行や手動実行も同じワークフローを使います。
+- 生成されるワークフローでは、設定を確認してビルドした後、`publish gate` で成果物と承認状況を確認します。アプリケーションコードが変わる可能性があるため、push のたびにビルドします。予約実行や手動実行でも同じワークフローを使います。
 - 実際のアップロードはホストの action（ここでは `cloudflare/wrangler-action`）が行います。その後 `publish record` が成功スナップショットをワークツリー外の `RIEBECKITE_PUBLICATION_STATE` に書き、ワークフローが Git plumbing で `publication-state` ブランチに保存します。ソースブランチへのコミットや push は行いません。
 - GitHub Pages では `actions/upload-pages-artifact` と `actions/deploy-pages` で同じ形になります。
 

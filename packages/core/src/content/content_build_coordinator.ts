@@ -3,10 +3,7 @@ import type {
   ContentManifest,
   ContentManifestEntry,
 } from "../types/content_manifest.js";
-import type {
-  ExternalDependencyFailure,
-  ExternalDependencySnapshot,
-} from "../types/external_dependency.js";
+import type { ExternalDependencySnapshot } from "../types/external_dependency.js";
 import type { ContentBuildCoordinatorDependencies } from "./content_build_coordinator_context.js";
 import { asContentBuildCoordinatorContext } from "./content_build_coordinator_context.js";
 import type { ContentBuildPlan } from "./content_build_plan.js";
@@ -40,8 +37,6 @@ export class ContentBuildCoordinator {
     incremental: boolean,
     pipelineFingerprint: string | undefined,
     fullContentRegenerationRequired = false,
-    externalDependencies: readonly ExternalDependencySnapshot[] = [],
-    externalDependencyFailures: readonly ExternalDependencyFailure[] = [],
     publishingBuildTime = new Date(),
   ): Promise<ContentBuildPlan> {
     return getPlanImpl(
@@ -49,8 +44,6 @@ export class ContentBuildCoordinator {
       incremental,
       pipelineFingerprint,
       fullContentRegenerationRequired,
-      externalDependencies,
-      externalDependencyFailures,
       publishingBuildTime,
     );
   }
@@ -109,8 +102,6 @@ export class ContentBuildCoordinator {
     incremental: boolean,
     pipelineFingerprint: string | undefined,
     fullContentRegenerationRequired: boolean,
-    externalDependencies: readonly ExternalDependencySnapshot[],
-    externalDependencyFailures: readonly ExternalDependencyFailure[],
     publishingBuildTime: Date,
   ): Promise<ContentBuildPlan> {
     return prepareImpl(
@@ -118,8 +109,6 @@ export class ContentBuildCoordinator {
       incremental,
       pipelineFingerprint,
       fullContentRegenerationRequired,
-      externalDependencies,
-      externalDependencyFailures,
       publishingBuildTime,
     );
   }

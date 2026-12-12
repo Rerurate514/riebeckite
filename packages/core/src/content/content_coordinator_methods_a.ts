@@ -7,10 +7,7 @@ import type {
   ContentManifest,
   ContentManifestEntry,
 } from "../types/content_manifest.js";
-import type {
-  ExternalDependencyFailure,
-  ExternalDependencySnapshot,
-} from "../types/external_dependency.js";
+import type { ExternalDependencySnapshot } from "../types/external_dependency.js";
 import type { ContentBuildCoordinatorContext } from "./content_build_coordinator_context.js";
 import type { ContentBuildPlan } from "./content_build_plan.js";
 import type {
@@ -37,8 +34,6 @@ export function getPlanImpl(
   incremental: boolean,
   pipelineFingerprint: string | undefined,
   fullContentRegenerationRequired = false,
-  externalDependencies: readonly ExternalDependencySnapshot[] = [],
-  externalDependencyFailures: readonly ExternalDependencyFailure[] = [],
   publishingBuildTime = new Date(),
 ): Promise<ContentBuildPlan> {
   if (m.plan) return m.plan;
@@ -47,8 +42,6 @@ export function getPlanImpl(
     incremental,
     pipelineFingerprint,
     fullContentRegenerationRequired,
-    externalDependencies,
-    externalDependencyFailures,
     publishingBuildTime,
   );
   m.plan = plan;

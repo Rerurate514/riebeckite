@@ -16,6 +16,7 @@ import {
 } from "../index.ts";
 import { validateResponsiveImageOptions } from "../src/options.ts";
 import { RESPONSIVE_IMAGE_MARKER } from "../src/rehype.ts";
+import { IndexedAssetPaths } from "../src/srcset.ts";
 
 const KNOWN_PATHS = new Set([
   "images/hero.png",
@@ -203,7 +204,26 @@ test("rehype pass warns on a missing src and skips marked images", () => {
   });
 });
 
-test("only declares global output dependencies for pages with responsive images", () => {
+test("indexed image and attachment URLs preserve the first matching variant", () => {
+  const paths = new Set([
+    "図 1.png",
+    "図 1-640.webp",
+    "assets/attachments/図 1.png",
+  ]);
+  const indexed = new IndexedAssetPaths(paths);
+  for (const url of [
+    "/%E5%9B%B3%201.png",
+    "/assets/attachments/%E5%9B%B3%201.png?v=1",
+    "/missing.png",
+  ]) {
+    assert.deepEqual(
+      buildResponsiveSrcset(indexed, url),
+      buildResponsiveSrcset(paths, url),
+    );
+  }
+});
+
+test("tracks changes to the rendered picture instead of unrelated pages", () => {
   const dependencies = responsiveImage().resolveContentOutputDependencies;
 
   assert.deepEqual(
@@ -213,13 +233,16 @@ test("only declares global output dependencies for pages with responsive images"
     }),
     [],
   );
-  assert.deepEqual(
+  const html = `<img src="/images/hero.png" ${RESPONSIVE_IMAGE_MARKER} />`;
+  const resolve = (paths: Set<string>) =>
     dependencies?.({
-      entry: { html: `<img ${RESPONSIVE_IMAGE_MARKER} />` } as never,
+      entry: { html: applyResponsiveImages(html, paths) } as never,
       manifest: {} as never,
-    }),
-    [{ type: "global" }],
-  );
+    });
+  const original = resolve(KNOWN_PATHS);
+  assert.equal(original?.[0]?.type, "derived-query");
+  assert.deepEqual(resolve(new Set([...KNOWN_PATHS, "other.png"])), original);
+  assert.notDeepEqual(resolve(new Set(["images/hero.png"])), original);
 });
 
 test("collects known asset paths from a real manifest", async () => {

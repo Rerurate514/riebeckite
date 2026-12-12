@@ -54,11 +54,16 @@ export type Node = {
   readonly children?: readonly Node[];
 };
 
+const parser = unified().use(remarkParse);
+
 export function extractLinkOccurrences(
   source: string,
   options: LinkOccurrenceOptions = {},
 ): readonly LinkOccurrence[] {
-  const markdown = markdownOccurrences(source, options);
+  if (!source.includes("[") && !source.includes("<")) return [];
+  const tree = parser.parse(source) as Node;
+  const markdown = markdownOccurrences(tree, source, options);
+  if (!source.includes("[[")) return markdown;
   const protectedRanges = markdown
     .filter(
       (occurrence) =>
@@ -66,16 +71,16 @@ export function extractLinkOccurrences(
         occurrence.syntax === "markdown-image",
     )
     .map((occurrence) => occurrence.nodeRange);
-  protectedRanges.push(...codeRanges(source));
+  protectedRanges.push(...codeRanges(tree));
   return [
     ...markdown,
     ...wikiOccurrences(source, options, protectedRanges),
   ].toSorted((left, right) => left.nodeRange.start - right.nodeRange.start);
 }
 
-export function codeRanges(source: string): SourceRange[] {
+function codeRanges(tree: Node): SourceRange[] {
   const ranges: SourceRange[] = [];
-  visit(unified().use(remarkParse).parse(source) as Node, (node) => {
+  visit(tree, (node) => {
     if (node.type !== "code" && node.type !== "inlineCode") return;
     const range = nodeRange(node);
     if (range) ranges.push(range);
@@ -83,12 +88,12 @@ export function codeRanges(source: string): SourceRange[] {
   return ranges;
 }
 
-export function markdownOccurrences(
+function markdownOccurrences(
+  tree: Node,
   source: string,
   options: LinkOccurrenceOptions,
 ): LinkOccurrence[] {
   const occurrences: LinkOccurrence[] = [];
-  const tree = unified().use(remarkParse).parse(source) as Node;
   visit(tree, (node) => {
     const range = nodeRange(node);
     if (!range) return;
@@ -281,10 +286,10 @@ export function wikiOccurrences(
   const occurrences: LinkOccurrence[] = [];
   for (let index = 0; index < source.length; index += 1) {
     if (
-      within(index, markdownRanges) ||
-      escaped(source, index) ||
       (source[index] !== "[" &&
-        !(source[index] === "!" && source[index + 1] === "["))
+        !(source[index] === "!" && source[index + 1] === "[")) ||
+      within(index, markdownRanges) ||
+      escaped(source, index)
     )
       continue;
     const embed = source[index] === "!";

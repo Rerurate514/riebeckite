@@ -51,7 +51,7 @@ content-updated
 生成されるワークフローは、`package-lock.json` があれば `npm ci`、なければ `npm install` を使います。
 
 ```sh id="dtah4e"
-if [ -f package-lock.json ]; then npm ci; else npm install; fi
+if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 ```
 
 `package-lock.json` がなくてもインストールは続行されます。それでも失敗する場合は、ネットワークと `package.json` の依存バージョンを確認してください。

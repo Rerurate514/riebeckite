@@ -20,7 +20,9 @@ flowchart TD
     Cache["5. Riebeckite のキャッシュを復元"]
     Check["6. riebeckite check"]
     Build["7. riebeckite build"]
-    Deploy["8. Cloudflare へデプロイ"]
+    Gate["8. riebeckite publish gate"]
+    Deploy["9. Cloudflare へデプロイ"]
+    Record["公開状態を記録"]
 
     Start --> CheckoutSite
     CheckoutSite --> CheckoutContent
@@ -29,7 +31,9 @@ flowchart TD
     Install --> Cache
     Cache --> Check
     Check --> Build
-    Build --> Deploy
+    Build --> Gate
+    Gate --> Deploy
+    Deploy -->|成功| Record
 ```
 
 ### 1. サイトリポジトリをチェックアウトする
@@ -91,17 +95,18 @@ Node.js 22
 次のコマンドを実行します。
 
 ```sh id="82x1ig"
-if [ -f package-lock.json ]; then npm ci; else npm install; fi
+if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 ```
 
 `package-lock.json` がコミットされていれば、`npm ci` がそのロックファイルどおりにインストールします。ない場合は失敗せず `npm install` にフォールバックします。
 
 ### 5. Riebeckite のビルド状態を復元する
 
-生成されるワークフローは、増分 [[glossary/ssg|SSG]] に必要な状態を1つの `actions/cache` 手順で復元します。
+生成されるワークフローは `actions/cache` を2回実行します。1回目は増分 [[glossary/ssg|SSG]] に必要な状態と出力を復元します。
 
 - `.riebeckite/cache`：Markdown とプラグインの処理キャッシュ
 - `.riebeckite/build/content-state.json`：[[glossary/incremental-build|増分ビルド]]の状態
+- `.riebeckite/build/publication-snapshot.json`：前回の公開時のスナップショット
 - `.riebeckite/ssg-output-cache.json` と `.riebeckite/ssg-output-cache.entries`：SSG [[glossary/output-cache|出力キャッシュ]]。描画済みのルートとファイル、およびそのエントリの blob を保持します
 - `.riebeckite/ssg-output-cache.fast-path.json`：変更なしのファストパスを検証するためのサイドカー
 
@@ -114,6 +119,8 @@ riebeckite-build-v2-<os>-node<node>-<lockfile hash>-<config hash>-<run id>-<run 
 `restore-keys` は、互換性のある直近の世代へ2段階でフォールバックします。まず lockfile と config のハッシュが一致する世代、次に lockfile のハッシュだけが一致する世代です。lockfile のハッシュはインストールされる Riebeckite のバージョンを、config のハッシュは[[glossary/preset|プリセット]]とプラグインの設定を反映します。どちらかが変わると新しいキャッシュ系列が始まりますが、実際に再利用するかどうかは Riebeckite 自身のフィンガープリント検証（スキーマバージョン、アプリ／[[glossary/pipeline|パイプライン]]／コンテンツの[[glossary/fingerprint|フィンガープリント]]、プラグインの `cacheVersion`）が決めます。
 
 エントリがその場で上書きされることはありません。各実行が新しい世代を保存し、古い世代は GitHub が自動的に削除します。[[glossary/cache|キャッシュ]]は OS や Node.js のバージョンをまたいで共有されないため、環境が変われば互換性のないエントリを再利用せず、コールドビルドになります。`dist/` はキャッシュしません。
+
+2回目は `.riebeckite/client-build-cache` と `.riebeckite/ssg-bundle-cache` を復元します。記事だけを編集した場合、バンドルのキーは変わりません。キーが完全に一致するキャッシュがなければ、GitHub Actions は OS、Node.js のバージョン、ロックファイルのハッシュが一致する最新のキャッシュを探します。Riebeckite は各バンドルを再利用する前に、ビルドの入力が変わっていないかを検証します。
 
 Riebeckite が復元した出力キャッシュを拒否した場合（キャッシュがない、キャッシュが壊れている、アプリケーションのフィンガープリントが変わった、`unknown` の[[glossary/output-dependency|出力依存関係]]がある、全体を再生成する必要がある、キャッシュされたエントリのない出力がある）は、すべての出力を描画し直して `dist/` を最初から書き直します。そのため、古いキャッシュや不完全なキャッシュがデプロイに混入することはありません。キャッシュミスは安全で、コールドビルドになるだけです。
 
@@ -128,7 +135,7 @@ Riebeckite が復元した出力キャッシュを拒否した場合（キャッ
 次のコマンドを実行します。
 
 ```sh id="e8v6ki"
-npm exec riebeckite check
+./node_modules/.bin/riebeckite check
 ```
 
 設定やプラグインの解決に問題があれば、デプロイ前にここで失敗します。
@@ -150,7 +157,7 @@ check
 `check` が成功したら、次のコマンドを実行します。
 
 ```sh id="4brn9u"
-npm exec riebeckite build
+./node_modules/.bin/riebeckite build
 ```
 
 Riebeckite が公開用の `dist/` を生成します。
@@ -166,7 +173,17 @@ riebeckite build
 dist/
 ```
 
-### 8. Cloudflare Workers へデプロイする
+### 8. ビルド成果物と公開の承認状況を確認する
+
+```sh
+./node_modules/.bin/riebeckite publish gate
+```
+
+公開計画と `dist/` のファイルを検証し、承認が必要な場合は承認状況も確認します。検証に失敗すると Wrangler は起動しません。
+
+既存サイトでは、Riebeckite の更新後に `.github/workflows/publish.yml` を編集してください。デプロイ前に `publish validate` と `publish gate` の両方を実行している場合は、`publish gate` だけで十分です。上の例のようにインストール済みの CLI を直接呼び出し、デプロイ成功後には `./node_modules/.bin/riebeckite publish record --trigger ci` を実行してください。
+
+### 9. Cloudflare Workers へデプロイする
 
 最後に、`cloudflare/wrangler-action@v3` を使って Cloudflare Workers へデプロイします。
 

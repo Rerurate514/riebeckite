@@ -167,8 +167,8 @@ Provenance is intentionally not a separate artifact:
 
 - It has no content bodies, absolute paths, environment values, or secrets.
 - It is build-time state and is never copied into `dist/`.
-- The latest ten records are retained; older comparison targets become
-  unavailable.
+- Up to ten records are retained. If history would push the state over the
+  64 MiB read limit, the oldest records are dropped first.
 - Deleting `.riebeckite/build/content-state.json` removes provenance and forces
   the next build to run without a previous record.
 - The Inspector endpoint is loopback-only and requires a per-session token.
@@ -192,7 +192,7 @@ Provenance is intentionally not a separate artifact:
 - [[reference/cli|CLI]] exposes `inspect provenance`; the [[framework/inspector|Inspector]]
   renders the same record in development.
 
-The latest ten snapshots are retained for comparison. Use
+Up to ten recent snapshots are retained for comparison. Use
 `riebeckite inspect provenance` for a summary, or
 `riebeckite inspect provenance --json` for the persisted machine-readable
 record. `--source <relative-path>` and `--output <path>` filter the latest
@@ -276,7 +276,7 @@ control and must not be used to decide whether content may be published.
   `provenance.enabled: false`, or recording failed. Check the build warning.
 - **A source or output is missing from the report**: the filter only matches the
   exact relative path passed to `--source` or `--output`.
-- **A comparison is unavailable**: the `--compare` build ID is older than the ten
+- **A comparison is unavailable**: the `--compare` build ID is older than the
   retained records, or the build state was deleted.
 - **A plugin hook looks opaque**: that is expected unless an output dependency
   already proves the relationship. Do not infer a dependency from timing.

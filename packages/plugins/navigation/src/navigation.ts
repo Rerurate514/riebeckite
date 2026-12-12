@@ -290,14 +290,14 @@ function toItem(
   };
 }
 
+const navigationCollator = new Intl.Collator("en", { sensitivity: "base" });
+
 function compareNodes(a: TreeNode, b: TreeNode): number {
   const left = a.indexes[0] ?? a.page;
   const right = b.indexes[0] ?? b.page;
   const leftTitle = left?.title ?? titleFromSegment(a.segment);
   const rightTitle = right?.title ?? titleFromSegment(b.segment);
-  const title = leftTitle.localeCompare(rightTitle, "en", {
-    sensitivity: "base",
-  });
+  const title = navigationCollator.compare(leftTitle, rightTitle);
   if (title !== 0) return title;
-  return a.segment.localeCompare(b.segment, "en", { sensitivity: "base" });
+  return navigationCollator.compare(a.segment, b.segment);
 }

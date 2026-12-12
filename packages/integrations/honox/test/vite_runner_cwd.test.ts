@@ -4,11 +4,13 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { saveClientBuildCache } from "../src/ssg/client_build_cache.js";
 import { computeBundleFingerprint } from "../src/ssg/inventory.js";
 import {
   buildHonoxApplication,
   canReuseClientBuild,
 } from "../src/vite_runner.js";
+import { resolveClientBuildSource } from "../src/vite_runner_helpers.js";
 
 async function createTemporaryDirectory(): Promise<string> {
   return await fs.mkdtemp(path.join(os.tmpdir(), "riebeckite-honox-cwd-"));
@@ -17,6 +19,23 @@ async function createTemporaryDirectory(): Promise<string> {
 async function samePath(left: string, right: string): Promise<void> {
   assert.equal(await fs.realpath(left), await fs.realpath(right));
 }
+
+test("CLI bundle checks match Vite's default production environment", async (t) => {
+  const root = await createTemporaryDirectory();
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const previous = process.env.NODE_ENV;
+  try {
+    delete process.env.NODE_ENV;
+    const cli = await computeBundleFingerprint(root, undefined);
+    process.env.NODE_ENV = "production";
+    assert.equal(await computeBundleFingerprint(root, undefined), cli);
+    process.env.NODE_ENV = "development";
+    assert.notEqual(await computeBundleFingerprint(root, undefined), cli);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
 
 test("client bundle reuse requires matching application inputs and manifest", async () => {
   const root = await createTemporaryDirectory();
@@ -92,10 +111,25 @@ test("client bundle reuse rejects missing, corrupt, and incomplete artifacts", a
     );
 
     assert.equal(await canReuseClientBuild({ root, outputDirectory }), true);
+    await fs.writeFile(manifestPath, "{");
+    assert.equal(await canReuseClientBuild({ root, outputDirectory }), false);
+    await fs.writeFile(manifestPath, manifest);
     await fs.writeFile(assetPath, "corrupt");
     assert.equal(await canReuseClientBuild({ root, outputDirectory }), false);
     await fs.rm(assetPath);
     assert.equal(await canReuseClientBuild({ root, outputDirectory }), false);
+    await fs.writeFile(assetPath, "original");
+    await saveClientBuildCache({
+      root,
+      sourceDirectory: outputDirectory,
+      bundleFingerprint: await computeBundleFingerprint(root, configFile),
+      configFile,
+    });
+    await fs.rm(assetPath);
+    assert.equal(
+      await resolveClientBuildSource({ root, outputDirectory }),
+      "cache",
+    );
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

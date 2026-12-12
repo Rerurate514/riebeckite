@@ -4,11 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { resolveConfig } from "@riebeckite/core";
+import { writePublicationSnapshotFile } from "../../integrations/honox/src/ssg_plugin_helpers.js";
 import type { RiebeckiteProject } from "../src/application_root.js";
-import {
-  readPublicationSnapshotCache,
-  writePublicationSnapshotCache,
-} from "../src/publication/snapshot_cache.js";
+import { readPublicationSnapshotCache } from "../src/publication/snapshot_cache.js";
 import { resolveInput } from "./command_fixture.js";
 
 test("build command parses --shard and --merge-shards options", () => {
@@ -71,29 +69,49 @@ test("publication snapshot cache hits on unchanged content and invalidates on ed
   };
 
   const markerCompletedAt = "2026-01-10T00:00:00.000Z";
-  await writePublicationSnapshotCache(project, {
+  await writePublicationSnapshotFile({
+    root,
+    contentRoot,
+    configFile: project.configPath,
     markerCompletedAt,
     publicationFingerprint: "pub-fp-1",
-    entries: [
-      {
-        slug: "hello",
-        permalink: "/hello/",
-        title: "Hello",
-        visibility: "public",
-        fingerprint: "f1",
-        contentFingerprint: "cf1",
-      },
-    ],
-    redirects: [],
-    outputs: [],
+    snapshot: {
+      entries: [
+        {
+          slug: "hello",
+          permalink: "/hello/",
+          title: "Hello",
+          visibility: "public",
+          fingerprint: "f1",
+          contentFingerprint: "cf1",
+        },
+      ],
+      redirects: [],
+      outputs: [],
+    },
   });
 
-  const hit = await readPublicationSnapshotCache(project, {
+  const expected = {
     markerCompletedAt,
     markerPublicationFingerprint: "pub-fp-1",
-  });
+  };
+  const hit = await readPublicationSnapshotCache(project, expected);
   assert.ok(hit);
   assert.equal(hit.entries.length, 1);
+  assert.equal(
+    await readPublicationSnapshotCache(project, {
+      ...expected,
+      markerCompletedAt: "2026-01-10T00:00:01.000Z",
+    }),
+    undefined,
+  );
+  await fs.writeFile(project.configPath, "export default [];\n");
+  assert.equal(
+    await readPublicationSnapshotCache(project, expected),
+    undefined,
+  );
+  await fs.writeFile(project.configPath, "export default {};\n");
+  assert.ok(await readPublicationSnapshotCache(project, expected));
 
   // Editing any note immediately invalidates the cached publication snapshot
   await fs.writeFile(

@@ -33,6 +33,7 @@ export async function createFastPathCacheState(
     version: 1,
     outputCacheChecksum,
     appFingerprint: state.appFingerprint,
+    bundleFingerprint: state.bundleFingerprint,
     finalOutputInventory: state.finalOutputInventory,
     finalOutputStats: await collectOutputFileStats(
       outputDirectory,
@@ -45,32 +46,20 @@ export async function createFastPathCacheState(
   };
 }
 
-export async function matchingOutputChecksums(
-  outputDirectory: string,
+export function matchingOutputChecksums(
+  current: Readonly<Record<string, OutputFileStats>>,
   inventory: Readonly<Record<string, string>>,
   stats: Readonly<Record<string, OutputFileStats>> | undefined,
-): Promise<ReadonlyMap<string, string>> {
+): ReadonlyMap<string, string> {
   const checksums = new Map<string, string>();
   if (!stats) return checksums;
-  const entries = Object.entries(inventory);
-  await runConcurrent(entries, 32, async ([outputPath, checksum]) => {
+  for (const [outputPath, checksum] of Object.entries(inventory)) {
     const expected = stats[outputPath];
-    if (!expected) return;
-    const info = await lstat(
-      resolveWithinDirectory(
-        outputDirectory,
-        outputPath,
-        "SSG fast-path output path",
-      ),
-    ).catch(() => undefined);
-    if (
-      info?.isFile() &&
-      !info.isSymbolicLink() &&
-      outputFileStatMatches(info, expected)
-    ) {
+    const info = current[outputPath];
+    if (info && expected && outputFileStatMatches(info, expected)) {
       checksums.set(outputPath, checksum);
     }
-  });
+  }
   return checksums;
 }
 
@@ -98,11 +87,13 @@ export async function collectOutputFileStats(
   return stats;
 }
 
-export function outputFileStatMatches(
-  info: { readonly size: number; readonly mtimeMs: number },
+function outputFileStatMatches(
+  info: OutputFileStats,
   expected: OutputFileStats,
 ): boolean {
-  return info.size === expected.size && info.mtimeMs === expected.modifiedAtMs;
+  return (
+    info.size === expected.size && info.modifiedAtMs === expected.modifiedAtMs
+  );
 }
 
 export function outputStatsEqual(
@@ -115,8 +106,7 @@ export function outputStatsEqual(
   return paths.every(
     (path) =>
       right[path] !== undefined &&
-      left[path]?.size === right[path].size &&
-      left[path]?.modifiedAtMs === right[path].modifiedAtMs,
+      outputFileStatMatches(left[path], right[path]),
   );
 }
 

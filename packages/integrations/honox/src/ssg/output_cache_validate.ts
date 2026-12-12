@@ -115,6 +115,8 @@ export function isFastPathCacheState(
     typeof candidate.outputCacheChecksum === "string" &&
     (candidate.appFingerprint === undefined ||
       typeof candidate.appFingerprint === "string") &&
+    (candidate.bundleFingerprint === undefined ||
+      typeof candidate.bundleFingerprint === "string") &&
     isOutputInventory(candidate.finalOutputInventory) &&
     (candidate.finalOutputStats === undefined ||
       isOutputFileStats(candidate.finalOutputStats)) &&

@@ -120,15 +120,17 @@ export const getRelatedPosts: PluginDataHelper<
     localeMode: "current",
   };
   const scores = new Map<string, number>();
-  const allowed = new Set(
-    selectLocalizedEntries(view.discoverableEntries, {
-      mode: resolved.localeMode,
-      locale: entry.publicLocation.language,
-      ...(view.localization?.fallbackLocale
-        ? { fallbackLocale: view.localization.fallbackLocale }
-        : {}),
-    }).map((candidate) => candidate.slug),
-  );
+  const localized = selectLocalizedEntries(view.discoverableEntries, {
+    mode: resolved.localeMode,
+    locale: entry.publicLocation.language,
+    ...(view.localization?.fallbackLocale
+      ? { fallbackLocale: view.localization.fallbackLocale }
+      : {}),
+  });
+  const allowed =
+    localized === view.discoverableEntries
+      ? undefined
+      : new Set(localized.map((candidate) => candidate.slug));
   const outgoing = new Set(
     entry.links.flatMap((link) =>
       link.kind === "note" && link.slug ? [link.slug] : [],
@@ -163,7 +165,9 @@ export const getRelatedPosts: PluginDataHelper<
   return [...scores]
     .flatMap(([slug, score]) => {
       const candidate = view.findDiscoverableBySlug(slug);
-      return candidate && allowed.has(slug) && score >= resolved.minScore
+      return candidate &&
+        (!allowed || allowed.has(slug)) &&
+        score >= resolved.minScore
         ? [
             {
               slug,

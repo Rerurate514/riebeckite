@@ -131,6 +131,7 @@ export async function emitPublicImageAssetsImpl(
         .filter((path) => isImagePath(path) && !replacedPaths.has(path)),
     ),
   );
+  if (imagePaths.size === 0) return;
   const entriesByPath = new Map(
     (await m.source.scan()).map((entry) => [entry.path, entry]),
   );

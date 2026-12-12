@@ -1,14 +1,6 @@
-import rehypeFormat from "rehype-format";
-import rehypeKatex from "rehype-katex";
-import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
-import rehypeSlug from "rehype-slug";
 import rehypeStringify from "rehype-stringify";
-import remarkFrontmatter from "remark-frontmatter";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
-import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import type { Node } from "unist";
 import type { VFile } from "vfile";
@@ -42,6 +34,22 @@ import type {
 } from "./types/plugin_pipeline.js";
 import type { PostContent, PostFrontmatter } from "./types/post_content.js";
 import { createUiLabelContext } from "./types/ui_labels.js";
+
+function loadMarkdownPlugins() {
+  return Promise.all([
+    import("remark-frontmatter"),
+    import("remark-math"),
+    import("remark-gfm"),
+    import("remark-rehype"),
+    import("rehype-raw"),
+    import("rehype-katex"),
+    import("rehype-format"),
+    import("rehype-slug"),
+  ]);
+}
+
+let markdownPlugins: ReturnType<typeof loadMarkdownPlugins> | undefined;
+
 export async function executeWithEmbedStateImpl(
   m: PipelineContext,
   markDownContent: string,
@@ -135,6 +143,17 @@ export async function executeWithEmbedStateImpl(
     }
   }
 
+  markdownPlugins ??= loadMarkdownPlugins();
+  const [
+    { default: remarkFrontmatter },
+    { default: remarkMath },
+    { default: remarkGfm },
+    { default: remarkRehype },
+    { default: rehypeRaw },
+    { default: rehypeKatex },
+    { default: rehypeFormat },
+    { default: rehypeSlug },
+  ] = await markdownPlugins;
   const processor = unified();
   const plugins = m.resolvePlugins();
   const markdown = plugins.reduce(

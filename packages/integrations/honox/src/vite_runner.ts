@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Tracer } from "@riebeckite/core";
-import { build, createServer, type Plugin } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
 import { loadRiebeckiteConfig, resolveHonoxConfig } from "./config_loader.js";
 import { restoreClientBuildCacheTo } from "./ssg/client_build_cache.js";
 import { createClientManifestPlugin } from "./ssg/standalone.js";
@@ -14,6 +14,7 @@ import {
   type ResolvedHonoxApplication,
   type ResolveHonoxApplicationOptions,
   reportSsgTimings,
+  resolveClientBuildSource,
   viteConfigFileNames,
   withWorkingDirectory,
 } from "./vite_runner_helpers.js";
@@ -74,6 +75,7 @@ export async function startHonoxDevServer(
     }
     const server = await (async () => {
       try {
+        const { createServer } = await import("vite");
         return await createServer({ root, server: options.server });
       } finally {
         if (previousBridgeToken === undefined) {
@@ -131,25 +133,24 @@ export async function buildHonoxApplication(
     const resolvedOutDir = path.resolve(
       options.outputDirectory ?? path.join(root, "dist"),
     );
-    let clientReusedFromDist = false;
-    let clientReusedFromCache = false;
-    if (options.reuseClientBuild) {
-      const distManifest = path.join(resolvedOutDir, ".vite", "manifest.json");
-      const distHasManifest = await fs
-        .stat(distManifest)
-        .then((info) => info.isFile())
-        .catch(() => false);
-      if (distHasManifest) {
-        clientReusedFromDist = true;
-      } else {
-        await fs.rm(clientOutputDirectory, { recursive: true, force: true });
-        clientReusedFromCache = await restoreClientBuildCacheTo({
+    const source = options.reuseClientBuild
+      ? await resolveClientBuildSource({
+          root,
+          outputDirectory: resolvedOutDir,
+        })
+      : undefined;
+    if (source) {
+      await fs.rm(clientOutputDirectory, { recursive: true, force: true });
+    }
+    const reused =
+      source === "dist" ||
+      (source === "cache" &&
+        (await restoreClientBuildCacheTo({
           root,
           targetDirectory: clientOutputDirectory,
-        });
-      }
-    }
-    if (!clientReusedFromDist && !clientReusedFromCache) {
+        })));
+    if (!reused) {
+      const { build } = await import("vite");
       await runTraced(options.tracer, "integration.honox.client_build", () =>
         build({ root, mode: "client" }),
       );
@@ -160,9 +161,10 @@ export async function buildHonoxApplication(
       "client-build",
     );
     await fs.rm(stableClientDirectory, { recursive: true, force: true });
-    const sourceManifest = clientReusedFromDist
-      ? path.join(resolvedOutDir, ".vite", "manifest.json")
-      : path.join(clientOutputDirectory, ".vite", "manifest.json");
+    const sourceManifest =
+      source === "dist"
+        ? path.join(resolvedOutDir, ".vite", "manifest.json")
+        : path.join(clientOutputDirectory, ".vite", "manifest.json");
     try {
       await fs.mkdir(path.join(stableClientDirectory, ".vite"), {
         recursive: true,
@@ -188,6 +190,7 @@ async function buildServerWithMetrics(
   tracer: Tracer | undefined,
   plugins: Plugin[] = [],
 ): Promise<void> {
+  const { build } = await import("vite");
   if (!tracer) {
     await build({ root, plugins });
     return;
@@ -222,7 +225,7 @@ async function runTraced<T>(
   return tracer ? await tracer.span(name, {}, buildTask) : await buildTask();
 }
 
-function waitForShutdown(server: Awaited<ReturnType<typeof createServer>>) {
+function waitForShutdown(server: ViteDevServer) {
   let resolve: () => void = () => {};
   let closing = false;
   const close = () => {

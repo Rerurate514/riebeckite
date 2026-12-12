@@ -20,7 +20,9 @@ flowchart TD
     Cache["5. Restore Riebeckite cache"]
     Check["6. riebeckite check"]
     Build["7. riebeckite build"]
-    Deploy["8. Deploy to Cloudflare"]
+    Gate["8. riebeckite publish gate"]
+    Deploy["9. Deploy to Cloudflare"]
+    Record["Record publication state"]
 
     Start --> CheckoutSite
     CheckoutSite --> CheckoutContent
@@ -29,7 +31,9 @@ flowchart TD
     Install --> Cache
     Cache --> Check
     Check --> Build
-    Build --> Deploy
+    Build --> Gate
+    Gate --> Deploy
+    Deploy -->|Success| Record
 ```
 
 ### 1. Check out the site repository
@@ -89,17 +93,18 @@ The subsequent dependency install and Riebeckite CLI run in this environment.
 It runs:
 
 ```sh
-if [ -f package-lock.json ]; then npm ci; else npm install; fi
+if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 ```
 
 When `package-lock.json` is committed, `npm ci` installs exactly that lockfile. Without one, the workflow falls back to `npm install` instead of failing.
 
 ### 5. Restore Riebeckite build state
 
-The generated workflow restores everything incremental [[glossary/ssg|SSG]] needs between runs with a single `actions/cache` step:
+The generated workflow uses two `actions/cache` steps. The first restores the state and outputs for incremental [[glossary/ssg|SSG]]:
 
 - `.riebeckite/cache` — the Markdown and plugin processing cache
 - `.riebeckite/build/content-state.json` — incremental build state
+- `.riebeckite/build/publication-snapshot.json` — the previous publication snapshot
 - `.riebeckite/ssg-output-cache.json` and `.riebeckite/ssg-output-cache.entries` — the SSG output cache (rendered routes and files, plus their entry blobs)
 - `.riebeckite/ssg-output-cache.fast-path.json` — the no-change fast-path validation sidecar
 
@@ -111,6 +116,8 @@ riebeckite-build-v2-<os>-node<node>-<lockfile hash>-<config hash>-<run id>-<run 
 
 `restore-keys` fall back to the newest compatible generation in two steps: first a generation with the same lockfile and config hashes, then one with the same lockfile hash. The lockfile hash covers the installed Riebeckite version and the config hash covers preset and plugin settings, so changing either starts a new cache lineage, while Riebeckite's own fingerprint checks (schema version, app/pipeline/content fingerprints, plugin `cacheVersion`) decide the actual reuse. An entry is never overwritten in place: each run saves a new generation and GitHub evicts old ones automatically. Caches are not shared across operating systems or Node.js versions, so a different environment starts cold instead of reusing an incompatible entry. `dist/` is not cached.
 
+The second step restores `.riebeckite/client-build-cache` and `.riebeckite/ssg-bundle-cache`. Editing a note leaves the bundle key unchanged. If the exact key is missing, GitHub Actions looks for the most recent entry with the same OS, Node.js version, and lockfile hash. Riebeckite checks the build inputs before reusing each bundle.
+
 When Riebeckite rejects a restored output cache — a missing or malformed cache, a changed application fingerprint, an `unknown` output dependency, a full-regeneration reason, or an output without a cached entry — it renders every output and rewrites `dist/` from scratch, so a stale or partial cache never reaches the deployment. A cache miss is safe and simply performs a cold build.
 
 After the build, a new cache generation is saved automatically. The `hits`, `misses`, and `bypasses` on the build log's `Persistent content cache` line show whether Riebeckite reused content processing, and the `SSG outputs` line's `rendered`, `reused`, and `removed` counts show whether it reused rendered outputs. Deleting `.riebeckite/` or removing the workflow's cache step makes the next run cold, but does not affect output correctness. To keep the content cache but skip the output-cache transfer, remove the three `.riebeckite/ssg-output-cache*` paths from the cache step; the next run re-renders every output. The workflow also prints the restored and saved cache sizes so you can watch the transfer cost. If saving the cache fails or is skipped, the deploy still runs.
@@ -120,7 +127,7 @@ After the build, a new cache generation is saved automatically. The `hits`, `mis
 Then it runs:
 
 ```sh
-npm exec riebeckite check
+./node_modules/.bin/riebeckite check
 ```
 
 If config or plugin resolution has a problem, it fails here before deploying.
@@ -142,7 +149,7 @@ This is a guard against deploying a broken configuration.
 Once `check` succeeds, it runs:
 
 ```sh
-npm exec riebeckite build
+./node_modules/.bin/riebeckite build
 ```
 
 Riebeckite generates the publishable:
@@ -162,7 +169,17 @@ riebeckite build
 dist/
 ```
 
-### 8. Deploy to Cloudflare Workers
+### 8. Check the build and publication approvals
+
+```sh
+./node_modules/.bin/riebeckite publish gate
+```
+
+The gate checks the publication plan, the files in `dist/`, and any required approvals. If a check fails, Wrangler does not run.
+
+For an existing site, update `.github/workflows/publish.yml` after upgrading Riebeckite. If it runs both `publish validate` and `publish gate`, keep just `publish gate` before deployment. Call the installed CLI directly as shown above and keep `./node_modules/.bin/riebeckite publish record --trigger ci` after a successful deployment.
+
+### 9. Deploy to Cloudflare Workers
 
 Finally it deploys to Cloudflare Workers using:
 

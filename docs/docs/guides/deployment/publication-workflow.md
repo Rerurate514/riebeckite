@@ -175,7 +175,7 @@ For GitHub Pages, the build must include the [[plugins/deploy|deploy plugin]]'s 
 - `push` to `main` and `workflow_dispatch` enter the same workflow. Add `publication.schedule` to run it for `publishAt`.
 - The `riebeckite-production` concurrency group allows one deploy at a time and never cancels an in-flight deployment.
 - The workflow fetches the branch head and stops when the checked-out commit is older, so a queued run cannot overwrite a newer deployment with stale content.
-- The generated workflow checks configuration, builds, and then runs `publish validate` and `publish gate` against the built output. It does not run a separate `publish plan` step or upload a plan artifact; a push always builds because application code may have changed, and scheduled or manual runs use the same workflow.
+- The generated workflow checks configuration, builds, and then runs `publish gate` to validate the output and check approvals. A push always builds because application code may have changed. Scheduled and manual runs use the same workflow.
 - Actual uploads use the host's action (`cloudflare/wrangler-action` here). `publish record` writes the successful snapshot to `RIEBECKITE_PUBLICATION_STATE` outside the worktree, and the workflow stores it on the `publication-state` branch with Git plumbing. The source branch is never committed to or pushed.
 - The same shape works with `actions/upload-pages-artifact` and `actions/deploy-pages` for GitHub Pages.
 

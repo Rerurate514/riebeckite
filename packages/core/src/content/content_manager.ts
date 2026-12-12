@@ -318,6 +318,7 @@ declare module "../pipeline" {
   interface PipelineOptions {
     config?: ResolvedRiebeckiteConfig;
     publishingBuildTime?: Date | string;
+    staticRendering?: boolean;
     commitBuildState?: boolean;
   }
 }

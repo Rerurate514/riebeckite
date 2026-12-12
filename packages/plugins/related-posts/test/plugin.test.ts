@@ -74,6 +74,59 @@ test("leaves entries with no related candidates untouched", async () => {
   assert.deepEqual(relatedEntries, []);
 });
 
+test("tracks shared tag candidates beyond the configured display limit", async () => {
+  const plugin = relatedPosts({ limit: 1 });
+  const dependencies = async (tagged: string) => {
+    const manifest = await new ContentManager(
+      source({
+        ...files,
+        "tagged.md": tagged,
+        "another.md": files["tagged.md"].replace("Tagged", "A first match"),
+      }),
+      [],
+      { config: explicitConfig, plugins: [plugin] },
+    ).getManifest();
+    const entry = manifest.bySlug.get("source");
+    assert.ok(entry);
+    return plugin.resolveContentOutputDependencies?.({ entry, manifest });
+  };
+  const original = files["tagged.md"];
+  const before = await dependencies(original);
+  assert.equal(before?.[0]?.type, "derived-query");
+  assert.deepEqual(await dependencies(`${original}\nMore text`), before);
+  assert.notDeepEqual(
+    await dependencies(original.replace("Tagged", "New title")),
+    before,
+  );
+  assert.notDeepEqual(
+    await dependencies(original.replace("shared", "other")),
+    before,
+  );
+  assert.notDeepEqual(
+    await dependencies(original.replace("true", "false")),
+    before,
+  );
+});
+
+test("tracks co-citations even when direct backlink scoring is disabled", async () => {
+  const plugin = relatedPosts({ useBacklinks: false });
+  const dependencies = async (link: string) => {
+    const manifest = await new ContentManager(
+      source({
+        "source.md": `${files["source.md"]}\n\n[[hub]]`,
+        "hub.md": "---\npublish: true\n---\n# Hub",
+        "isolated.md": `${files["isolated.md"]}\n\n${link}`,
+      }),
+      [],
+      { config: explicitConfig, plugins: [plugin] },
+    ).getManifest();
+    const entry = manifest.bySlug.get("source");
+    assert.ok(entry);
+    return plugin.resolveContentOutputDependencies?.({ entry, manifest });
+  };
+  assert.notDeepEqual(await dependencies(""), await dependencies("[[hub]]"));
+});
+
 test("applies heading and limit options", async () => {
   const manifest = await manager({ heading: false, limit: 1 }).getManifest();
 

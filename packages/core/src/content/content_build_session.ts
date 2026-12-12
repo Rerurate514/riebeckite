@@ -1,5 +1,3 @@
-import type { Observability } from "../observability.js";
-import type { PluginRuntime } from "../plugin/plugin_runtime.js";
 import type { ContentPublicLocation } from "../types/content_manifest.js";
 import type { ResolvedRiebeckiteConfig } from "../types/resolved_riebeckite_config.js";
 import type { ContentBuildCoordinator } from "./content_build_coordinator.js";
@@ -10,7 +8,9 @@ import { hasGlobalContentDependency } from "./content_persistent_cache.js";
 type ContentBuildSessionDependencies = {
   readonly config: () => ResolvedRiebeckiteConfig | undefined;
   readonly enableBuildTime: () => void;
-  readonly getContentIndex: () => Promise<Map<string, string>>;
+  readonly getContentIndex: (
+    plan: ContentBuildPlan,
+  ) => Promise<Map<string, string>>;
   readonly getContentLocations: () => Promise<
     ReadonlyMap<string, ContentPublicLocation>
   >;
@@ -19,9 +19,7 @@ type ContentBuildSessionDependencies = {
   ) => string;
   readonly getPipelineFingerprint: () => string | undefined;
   readonly requiresFullContentRegeneration: () => boolean;
-  readonly pluginRuntime: PluginRuntime;
   readonly buildCoordinator: ContentBuildCoordinator;
-  readonly observability: Observability;
   readonly publishingBuildTime: Date;
 };
 
@@ -52,20 +50,13 @@ export class ContentBuildSession {
         await dependencies.getContentLocations(),
       );
     }
-    const contentIndex = await dependencies.getContentIndex();
-    const external = await dependencies.observability.tracer.span(
-      "external.dependencies.resolve",
-      {},
-      () =>
-        dependencies.pluginRuntime.resolveExternalDependencies(contentIndex),
-    );
-    return dependencies.buildCoordinator.getPlan(
+    const plan = await dependencies.buildCoordinator.getPlan(
       options?.incremental !== false,
       dependencies.getPipelineFingerprint(),
       dependencies.requiresFullContentRegeneration(),
-      external.snapshots,
-      external.failures,
       dependencies.publishingBuildTime,
     );
+    await dependencies.getContentIndex(plan);
+    return plan;
   }
 }

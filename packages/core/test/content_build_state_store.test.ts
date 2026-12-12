@@ -4,7 +4,37 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { CONTENT_BUILD_STATE_VERSION } from "../src/content/content_build_state.js";
+import { serializeContentBuildState } from "../src/content/content_build_state_io.js";
 import { loadContentBuildState } from "../src/content/content_build_state_store.js";
+
+test("oversized build state drops only the oldest history needed to fit", () => {
+  const record = (id: string) => ({
+    version: 1 as const,
+    buildId: id.repeat(64),
+    sources: [],
+    transforms: [],
+    outputs: [],
+  });
+  const latest = record("c");
+  const state = {
+    version: CONTENT_BUILD_STATE_VERSION,
+    entries: {},
+    contentIndex: { 記事: "記事" },
+    provenance: latest,
+    provenanceHistory: [record("a"), record("b"), latest],
+  };
+  const expected = { ...state, provenanceHistory: [record("b"), latest] };
+  const limit = Buffer.byteLength(JSON.stringify(expected));
+  assert.deepEqual(
+    JSON.parse(serializeContentBuildState(state, limit)),
+    expected,
+  );
+  assert.deepEqual(JSON.parse(serializeContentBuildState(state, limit - 1)), {
+    ...state,
+    provenanceHistory: [latest],
+  });
+  assert.equal(state.provenanceHistory.length, 3);
+});
 
 test("corrupted output state safely falls back to a cold content build", async (t) => {
   const directory = await fs.mkdtemp(

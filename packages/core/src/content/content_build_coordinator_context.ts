@@ -22,6 +22,12 @@ import type { OutputDescriptor } from "./output_dependency.js";
 
 export type ContentBuildCoordinatorDependencies = {
   readonly buildStatePath: string;
+  readonly resolveExternalDependencies: (
+    contentIndex: Map<string, string>,
+  ) => Promise<{
+    readonly snapshots: readonly ExternalDependencySnapshot[];
+    readonly failures: readonly ExternalDependencyFailure[];
+  }>;
   readonly getEntries: () => Promise<readonly ContentSourceEntry[]>;
   readonly readEntry: (entry: ContentSourceEntry) => Promise<string>;
   readonly observability: Observability;
@@ -40,8 +46,6 @@ export interface ContentBuildCoordinatorContext {
     incremental: boolean,
     pipelineFingerprint: string | undefined,
     fullContentRegenerationRequired: unknown,
-    externalDependencies: readonly ExternalDependencySnapshot[],
-    externalDependencyFailures: readonly ExternalDependencyFailure[],
     publishingBuildTime: unknown,
   ): Promise<ContentBuildPlan>;
   commit(
@@ -69,8 +73,6 @@ export interface ContentBuildCoordinatorContext {
     incremental: boolean,
     pipelineFingerprint: string | undefined,
     fullContentRegenerationRequired: boolean,
-    externalDependencies: readonly ExternalDependencySnapshot[],
-    externalDependencyFailures: readonly ExternalDependencyFailure[],
     publishingBuildTime: Date,
   ): Promise<ContentBuildPlan>;
   getContentAliases(

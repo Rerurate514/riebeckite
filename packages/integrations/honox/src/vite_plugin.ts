@@ -106,6 +106,7 @@ export function riebeckite(options: RiebeckiteViteOptions = {}): Plugin[] {
   return [
     {
       name: "riebeckite-host-integration",
+      api: { getApplication: () => application },
       async config(userConfig, environment) {
         const root = userConfig.root
           ? path.resolve(userConfig.root)

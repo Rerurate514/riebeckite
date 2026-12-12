@@ -26,6 +26,7 @@ export type FastPathCacheState = {
   version: 1;
   outputCacheChecksum: string;
   appFingerprint?: string;
+  bundleFingerprint?: string;
   finalOutputInventory: Record<string, string>;
   finalOutputStats?: Record<string, OutputFileStats>;
   publicDirectory?: string;

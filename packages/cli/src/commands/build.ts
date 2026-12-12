@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Observability, OutputChangeSet } from "@riebeckite/core";
 import { ConsoleLogger, ContentManager, NoopTracer } from "@riebeckite/core";
@@ -7,7 +8,6 @@ import type {
 } from "@riebeckite/honox";
 import {
   buildHonoxApplication,
-  canReuseClientBuild,
   createNoChangeFastPathOutputMetrics,
   fingerprintDirectory,
   mergeSsgShardDirectories,
@@ -91,6 +91,7 @@ export async function runBuild(
   await observability.tracer.span("build.total", {}, async () => {
     const fastPathUsed = await tryNoChangeFastPath(
       project,
+      outputDirectory,
       options,
       parsedShard,
       observability,
@@ -142,6 +143,7 @@ async function runShardMerge(
 
 async function tryNoChangeFastPath(
   project: RiebeckiteProject,
+  outputDirectory: string,
   options: { full: boolean; publishingBuildTime?: Date | string },
   parsedShard: SsgShardSpec | undefined,
   observability: Observability,
@@ -169,7 +171,9 @@ async function tryNoChangeFastPath(
     return await observability.tracer.span("content.build", {}, async () => {
       let outputChangeSet: OutputChangeSet | undefined;
       let pluginBlockReason: string | undefined;
-      if (!options.full && !parsedShard) {
+      if (!options.full && !parsedShard && !existsSync(outputDirectory)) {
+        pluginBlockReason = "output-inventory-mismatch";
+      } else if (!options.full && !parsedShard) {
         const plan = await content.getBuildPlan({ incremental: true });
         if (plan.reusableOutputs) {
           outputChangeSet = await content.getOutputChangeSet({
@@ -237,12 +241,6 @@ async function executeHonoxBuild(
   observability: Observability,
 ): Promise<void> {
   await clearBuildOutputMarker(project);
-  const reuseClientBuild =
-    !full &&
-    (await canReuseClientBuild({
-      root: project.appRoot,
-      outputDirectory,
-    }));
   const previousShardEnv = process.env.RIEBECKITE_SSG_SHARD;
   const previousFullEnv = process.env.RIEBECKITE_SSG_FULL_REGENERATION;
   if (parsedShard) {
@@ -255,7 +253,7 @@ async function executeHonoxBuild(
     await buildHonoxApplication({
       root: project.appRoot,
       tracer: observability.tracer,
-      reuseClientBuild,
+      reuseClientBuild: !full,
       outputDirectory,
     });
   } finally {

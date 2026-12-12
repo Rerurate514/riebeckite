@@ -78,6 +78,30 @@ test("PublicContentView filters publication state, indexes, and relationships", 
   await manager.dispose();
 });
 
+test("static rendering shares a public view only within a completed manifest", async () => {
+  const first = new ContentManager(memorySource(files), [], {
+    staticRendering: true,
+  });
+  const next = new ContentManager(
+    memorySource({
+      ...files,
+      "public.md": files["public.md"].replace(
+        "visibility: public",
+        "visibility: draft",
+      ),
+    }),
+    [],
+    { staticRendering: true },
+  );
+  const view = createPublicContentView(await first.getManifest());
+  assert.equal(createPublicContentView(await first.getRequestManifest()), view);
+  assert.ok(view.findDiscoverableBySlug("public"));
+  const updated = createPublicContentView(await next.getManifest());
+  assert.equal(updated.findRoutableBySlug("public"), undefined);
+  await first.dispose();
+  await next.dispose();
+});
+
 test("PublicContentView copies and freezes routable data", async () => {
   const manager = new ContentManager(memorySource(files));
   const manifest = await manager.getManifest();

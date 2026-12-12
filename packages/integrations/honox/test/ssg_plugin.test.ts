@@ -6,6 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { Hono } from "hono";
 import {
+  computeBundleFingerprint,
   fingerprintDirectory,
   fingerprintOutputContent,
   fingerprintOutputDirectory,
@@ -700,6 +701,7 @@ test("no-change fast path verifies inputs and every final output", async () => {
     {
       version: 4,
       appFingerprint,
+      bundleFingerprint: await computeBundleFingerprint(root, config),
       configFile: config,
       outputs: {
         "index.html": {
@@ -720,6 +722,16 @@ test("no-change fast path verifies inputs and every final output", async () => {
     }),
     { used: true },
   );
+  await fs.writeFile(path.join(root, ".env.client"), "VITE_LABEL=changed");
+  assert.deepEqual(
+    await verifyNoChangeFastPath({
+      root,
+      outputDirectory: output,
+      expectedOutputPaths: ["index.html"],
+    }),
+    { used: false, blockReason: "app-fingerprint-changed" },
+  );
+  await fs.rm(path.join(root, ".env.client"));
   await fs.writeFile(path.join(output, "index.html"), "corrupted");
   assert.deepEqual(
     await verifyNoChangeFastPath({
@@ -772,6 +784,7 @@ test("no-change fast path metrics count hashed output files and bytes", async ()
     {
       version: 4,
       appFingerprint,
+      bundleFingerprint: await computeBundleFingerprint(root, config),
       configFile: config,
       outputs: {
         "index.html": {

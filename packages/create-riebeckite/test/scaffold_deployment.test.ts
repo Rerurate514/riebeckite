@@ -191,13 +191,12 @@ test("the generated workflow is rendered from the packaged deployment template",
     .replaceAll(
       "{{installSteps}}",
       `          if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --prefer-offline
           else
             npm install
           fi`,
     )
-    .replaceAll("{{lockfile}}", "package-lock.json")
-    .replaceAll("{{exec}}", "npm exec --");
+    .replaceAll("{{lockfile}}", "package-lock.json");
   assert.equal(
     normalized,
     expected,
@@ -212,7 +211,6 @@ test("the generated workflow is rendered from the packaged deployment template",
     "{{nodeCache}}",
     "{{installSteps}}",
     "{{lockfile}}",
-    "{{exec}}",
   ]) {
     assert.ok(
       !normalized.includes(placeholder),
@@ -240,10 +238,10 @@ test("pnpm workflows set up pnpm and install its lockfile", () => {
   assert.match(text, /version: 11\.5\.3/);
   assert.match(text, /cache: pnpm/);
   assert.match(text, /if \[ -f pnpm-lock\.yaml \]; then/);
-  assert.match(text, /pnpm install --frozen-lockfile/);
+  assert.match(text, /pnpm install --frozen-lockfile --prefer-offline/);
   assert.ok(text.includes("hashFiles('pnpm-lock.yaml')"));
-  assert.ok(text.includes("run: pnpm exec riebeckite check"));
-  assert.ok(text.includes("run: pnpm exec riebeckite publish gate"));
+  assert.ok(text.includes("run: ./node_modules/.bin/riebeckite check"));
+  assert.ok(text.includes("run: ./node_modules/.bin/riebeckite publish gate"));
   assert.ok(!text.includes("package-lock.json"));
   assert.ok(!text.includes("npm ci"));
   assert.ok(!text.includes("run: npm exec"));
@@ -322,17 +320,17 @@ function assertWorkflowContract(workflow: string): void {
     "concurrency:",
     "contents: write",
     "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
-    "npm exec -- riebeckite check",
-    "npm exec -- riebeckite build",
-    "npm exec -- riebeckite publish validate",
-    "npm exec -- riebeckite publish gate",
-    "npm exec -- riebeckite publish record --trigger ci",
+    "./node_modules/.bin/riebeckite check",
+    "./node_modules/.bin/riebeckite build",
+    "./node_modules/.bin/riebeckite publish gate",
+    "./node_modules/.bin/riebeckite publish record --trigger ci",
     "Restore publication state",
     "Persist publication state",
     "refs/heads/$PUBLICATION_STATE_BRANCH",
   ]) {
     assert.ok(workflow.includes(value), `workflow is missing ${value}`);
   }
+  assert.ok(!workflow.includes("publish validate"));
   assert.ok(
     !workflow.includes("git add publication/state.json"),
     "the workflow must not commit publication state to the source branch",
@@ -435,16 +433,24 @@ function assertBuildStateCacheContract(workflow: string): void {
   const restoreIndex = workflow.indexOf(
     "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
   );
-  const checkIndex = workflow.indexOf("npm exec -- riebeckite check");
-  const buildIndex = workflow.indexOf("npm exec -- riebeckite build");
+  const checkIndex = workflow.indexOf("./node_modules/.bin/riebeckite check");
+  const buildIndex = workflow.indexOf("./node_modules/.bin/riebeckite build");
+  const gateIndex = workflow.indexOf(
+    "./node_modules/.bin/riebeckite publish gate",
+  );
   const deployIndex = workflow.indexOf("cloudflare/wrangler-action");
+  const recordIndex = workflow.indexOf(
+    "./node_modules/.bin/riebeckite publish record",
+  );
   assert.ok(
     installIndex >= 0 &&
       installIndex < restoreIndex &&
       restoreIndex < checkIndex &&
       checkIndex < buildIndex &&
-      buildIndex < deployIndex,
-    "workflow must install, restore state, check, build, then deploy",
+      buildIndex < gateIndex &&
+      gateIndex < deployIndex &&
+      deployIndex < recordIndex,
+    "workflow must check the built artifact before deploying and record only after deploy",
   );
   assert.ok(
     workflow.includes('RIEBECKITE_IGNORE_FS_TIMESTAMPS: "1"'),
@@ -457,6 +463,12 @@ function assertBuildStateCacheContract(workflow: string): void {
       workflow.includes("riebeckite-bundles-v1-"),
     "workflow must cache compiled client and SSG server bundles in a low-churn cache layer",
   );
+  const bundleStep = workflow.slice(
+    workflow.indexOf("Restore Riebeckite bundle cache"),
+  );
+  const bundleKey = extractCacheKey(bundleStep);
+  const [bundlePrefix] = extractRestoreKeys(bundleStep);
+  assert.ok(bundleKey.startsWith(bundlePrefix));
   assert.ok(
     workflow.includes("RIEBECKITE_REMOTE_CACHE_URL") &&
       workflow.includes("RIEBECKITE_REMOTE_CACHE_TOKEN"),

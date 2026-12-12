@@ -27,8 +27,8 @@ jobs:
 {{contentCheckout}}
       - name: Verify latest revision
         run: |
-          git fetch --depth=1 origin "$GITHUB_REF_NAME"
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+          source_sha="$(git ls-remote --exit-code origin "$GITHUB_REF" | awk '$2 == ENVIRON["GITHUB_REF"] {print $1}')"
+          if [ "$(git rev-parse HEAD)" != "$source_sha" ]; then
             echo "This run is for an older revision; stop so the current branch head can publish."
             exit 1
           fi
@@ -96,7 +96,7 @@ jobs:
           path: |
             .riebeckite/client-build-cache
             .riebeckite/ssg-bundle-cache
-          key: riebeckite-bundles-v1-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('{{lockfile}}', 'riebeckite.config.ts', 'vite.config.*', 'app/**') }}
+          key: riebeckite-bundles-v1-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('{{lockfile}}') }}-${{ hashFiles('package.json', 'riebeckite.config.ts', 'vite.config.*', 'app/**', '.env*') }}
           restore-keys: |
             riebeckite-bundles-v1-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('{{lockfile}}') }}-
 
@@ -110,24 +110,21 @@ jobs:
           fi
 
       - name: Validate configuration and plugins
-        run: {{exec}} riebeckite check
+        run: ./node_modules/.bin/riebeckite check
 
       - name: Build the site
         env:
           RIEBECKITE_REMOTE_CACHE_URL: ${{ vars.RIEBECKITE_REMOTE_CACHE_URL }}
           RIEBECKITE_REMOTE_CACHE_TOKEN: ${{ secrets.RIEBECKITE_REMOTE_CACHE_TOKEN }}
-        run: {{exec}} riebeckite build
+        run: ./node_modules/.bin/riebeckite build
 
       - name: Report Riebeckite cache to save
         shell: bash
         run: |
           echo "Riebeckite cache to save: $(du -sb .riebeckite | cut -f1) bytes"
 
-      - name: Validate the built artifact
-        run: {{exec}} riebeckite publish validate
-
-      - name: Publication gate
-        run: {{exec}} riebeckite publish gate
+      - name: Validate the built artifact and check publication approvals
+        run: ./node_modules/.bin/riebeckite publish gate
 
       - name: Deploy the built assets
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
@@ -138,7 +135,7 @@ jobs:
           command: deploy
 
       - name: Record publication state
-        run: {{exec}} riebeckite publish record --trigger ci
+        run: ./node_modules/.bin/riebeckite publish record --trigger ci
 
       - name: Persist publication state
         shell: bash
@@ -152,28 +149,14 @@ jobs:
             exit 1
           fi
 
-          git fetch --depth=1 origin "$GITHUB_REF_NAME"
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+          refs="$(git ls-remote --exit-code origin "$GITHUB_REF" "refs/heads/$PUBLICATION_STATE_BRANCH")"
+          source_sha="$(awk '$2 == ENVIRON["GITHUB_REF"] {print $1}' <<< "$refs")"
+          if [ "$(git rev-parse HEAD)" != "$source_sha" ]; then
             echo "::error::The source branch advanced during this run. The deployed revision is no longer current, so its publication state was not saved. Rerun against the current revision."
             exit 1
           fi
 
-          branch_status=0
-          git ls-remote --exit-code --heads origin "$PUBLICATION_STATE_BRANCH" > /dev/null 2>&1 || branch_status=$?
-          case "$branch_status" in
-            0)
-              git fetch --depth=1 origin "$PUBLICATION_STATE_BRANCH"
-              remote_sha="$(git rev-parse FETCH_HEAD)"
-              ;;
-            2)
-              remote_sha=""
-              ;;
-            *)
-              echo "::error::Could not query $PUBLICATION_STATE_BRANCH (git ls-remote exited $branch_status). The site was deployed; rerun to record its state."
-              exit 1
-              ;;
-          esac
-
+          remote_sha="$(awk '$2 == "refs/heads/" ENVIRON["PUBLICATION_STATE_BRANCH"] {print $1}' <<< "$refs")"
           if [ "$remote_sha" != "${PUBLICATION_STATE_SHA:-}" ]; then
             echo "::error::The $PUBLICATION_STATE_BRANCH branch moved during this run (expected '${PUBLICATION_STATE_SHA:-<none>}', found '${remote_sha:-<none>}'). Refusing to overwrite newer state. The site was deployed; rerun to record the current state."
             exit 1

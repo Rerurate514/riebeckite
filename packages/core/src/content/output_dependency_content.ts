@@ -34,7 +34,7 @@ export function collectChangedContent(input: {
   const currentBySlug = new Map(
     currentEntries.map((entry) => [entry.slug, entry]),
   );
-  for (const slug of changed) {
+  for (const slug of [...changed]) {
     for (const target of linkTargets(previousBySlug.get(slug)))
       changed.add(target);
     for (const target of linkTargets(currentBySlug.get(slug)))

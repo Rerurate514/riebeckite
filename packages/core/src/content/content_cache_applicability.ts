@@ -6,6 +6,10 @@ import type {
 import type { ResolvedRiebeckiteConfig } from "../types/resolved_riebeckite_config.js";
 import { hash } from "./content_cache_io.js";
 
+const emptyDependencyFingerprint = hash(
+  stableStringify({ content: null, environment: null }),
+);
+
 export function isPersistentlyCacheable(
   slug: string,
   config: ResolvedRiebeckiteConfig,
@@ -101,6 +105,11 @@ export function getContractDependencyFingerprint(
 ): string | undefined {
   if (!context) return undefined;
   try {
+    if (
+      !contract.contentDependencyFingerprint &&
+      !contract.environmentFingerprint
+    )
+      return emptyDependencyFingerprint;
     const content = contract.contentDependencyFingerprint?.(context);
     if (contract.contentDependencyFingerprint && content === undefined)
       return undefined;

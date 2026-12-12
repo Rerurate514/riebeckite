@@ -99,6 +99,10 @@ When a referenced target changes, the affected pages are regenerated. If those
 pages are referenced by yet other pages, the affected range is regenerated as
 needed.
 
+Backlinks work in the other direction. If `a.md` links to `b.md` and `b.md`
+links to `c.md`, removing the first link updates the backlinks on `b.md`.
+That change alone does not regenerate `c.md`.
+
 ### Adding and removing content
 
 Adding or removing content can have a wider effect than editing an existing

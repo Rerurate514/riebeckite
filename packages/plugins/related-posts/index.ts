@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
 import {
   type ConfigValidationIssue,
+  type ContentManifest,
+  type ContentManifestEntry,
   createStyleAsset,
   definePlugin,
 } from "@riebeckite/core";
@@ -27,7 +30,57 @@ export type {
 } from "./src/types.js";
 
 export const RELATED_POSTS_PLUGIN_NAME = "related-posts";
+
+function fingerprint(value: unknown) {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+function relatedInputs(manifest: ContentManifest) {
+  const candidates = new Map(
+    manifest.discoverableEntries.map((entry) => [
+      entry.slug,
+      [
+        entry.slug,
+        entry.title,
+        entry.permalink,
+        manifest.redirects.has(entry.permalink),
+      ],
+    ]),
+  );
+  const tags = new Map<string, string>();
+  for (const [tag, entries] of manifest.byTag) {
+    tags.set(
+      tag,
+      fingerprint(
+        entries.map(({ slug }) => candidates.get(slug)).filter(Boolean),
+      ),
+    );
+  }
+  const incoming = new Map<string, string>();
+  for (const [slug, sources] of manifest.incomingLinks) {
+    const matches = sources
+      .map((source) => candidates.get(source))
+      .filter(Boolean);
+    if (matches.length) incoming.set(slug, fingerprint(matches));
+  }
+  return (entry: ContentManifestEntry) => ({
+    tags: entry.tags.map((tag) => tags.get(tag)),
+    incoming: incoming.get(entry.slug),
+    outgoing: manifest.graph
+      .outgoingSlugs(entry.slug)
+      .map((slug) => [
+        candidates.get(slug),
+        manifest.bySlug.get(slug)?.publishing.routable,
+        incoming.get(slug),
+      ]),
+  });
+}
+
 export function relatedPosts(options: RelatedPostsOptions = {}) {
+  const inputs = new WeakMap<
+    ContentManifest,
+    ReturnType<typeof relatedInputs>
+  >();
   return definePlugin({
     name: RELATED_POSTS_PLUGIN_NAME,
     order: 100,
@@ -35,7 +88,22 @@ export function relatedPosts(options: RelatedPostsOptions = {}) {
       version: "related-posts-v1",
       dependencyMode: "none",
     },
-    contentOutputDependencies: [{ type: "global" }],
+    resolveContentOutputDependencies: ({ entry, manifest }) => {
+      if (manifest.localization || entry.publicLocation.language)
+        return [{ type: "global" }];
+      let forEntry = inputs.get(manifest);
+      if (!forEntry) {
+        forEntry = relatedInputs(manifest);
+        inputs.set(manifest, forEntry);
+      }
+      return [
+        {
+          type: "derived-query",
+          id: RELATED_POSTS_PLUGIN_NAME,
+          fingerprint: fingerprint(forEntry(entry)),
+        },
+      ];
+    },
     options,
     validateOptions: validateRelatedPostsOptions,
     assets: [

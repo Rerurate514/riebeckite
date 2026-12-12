@@ -23,6 +23,7 @@ import {
   writePublicationSnapshotFile,
 } from "./ssg_plugin_helpers.js";
 import type { SsgPluginLogger, SsgPluginState } from "./ssg_plugin_state.js";
+import type { ResolvedHonoxApplication } from "./vite_runner.js";
 
 export async function closeSsgBundle(
   plugin: SsgPluginLogger,
@@ -176,17 +177,15 @@ export async function closeSsgBundle(
       artifactFingerprint,
       warn: (message) => plugin.warn(message),
     });
-    const contentConfig = (
-      outputCache.content as
-        | {
-            pipelineOptions?: { config?: { content?: { directory?: string } } };
-          }
-        | undefined
-    )?.pipelineOptions?.config;
+    const application: ResolvedHonoxApplication | undefined =
+      state.resolvedConfig.plugins
+        .find((plugin) => plugin.name === "riebeckite-host-integration")
+        ?.api?.getApplication();
+    if (!application || application.config.content.source) return;
     await writePublicationSnapshotFile({
       root: state.resolvedConfig.root,
-      contentRoot: contentConfig?.content?.directory,
-      configFile: outputCache.configFile,
+      contentRoot: application.contentRoot,
+      configFile: application.configFile,
       markerCompletedAt,
       publicationFingerprint: outputCache.publicationFingerprint,
       snapshot: outputCache.publicationSnapshot,

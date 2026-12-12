@@ -60,6 +60,29 @@ export async function readContentBuildStateStatus(
   };
 }
 
+export function serializeContentBuildState(
+  state: ContentBuildState,
+  maxBytes: number,
+): string {
+  const serialized = JSON.stringify(state);
+  const history = state.provenanceHistory;
+  if (!history?.length) return serialized;
+  let bytes = Buffer.byteLength(serialized);
+  if (bytes <= maxBytes) return serialized;
+
+  for (const [index, record] of history.entries()) {
+    bytes -= Buffer.byteLength(JSON.stringify(record));
+    if (index + 1 < history.length) bytes -= 1;
+    if (bytes <= maxBytes) {
+      return JSON.stringify({
+        ...state,
+        provenanceHistory: history.slice(index + 1),
+      });
+    }
+  }
+  return serialized;
+}
+
 export async function saveContentBuildState(
   statePath: string,
   state: ContentBuildState,
@@ -69,7 +92,11 @@ export async function saveContentBuildState(
   await fs.mkdir(directory, { recursive: true });
 
   try {
-    await fs.writeFile(temporaryPath, JSON.stringify(state), "utf8");
+    await fs.writeFile(
+      temporaryPath,
+      serializeContentBuildState(state, MAX_CONTENT_BUILD_STATE_BYTES),
+      "utf8",
+    );
     await fs.rename(temporaryPath, statePath);
   } catch (error) {
     await fs.rm(temporaryPath, { force: true }).catch(() => undefined);

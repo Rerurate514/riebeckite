@@ -59,19 +59,30 @@ export async function computeBundleFingerprint(
       (await computeAppFingerprint(root, configFile)),
   );
   const files = [
+    ...[".env", ".env.client", ".env.production"].flatMap((name) => [
+      join(root, name),
+      join(root, `${name}.local`),
+    ]),
     ...(await findBundleInputFiles(root)),
     ...(await findLocalPackageInputFiles(root)),
   ].sort();
-  for (const file of files) {
-    try {
-      hash
-        .update(file)
-        .update("\0")
-        .update(await readFile(file))
-        .update("\0");
-    } catch {}
+  const batchSize = 16;
+  for (let i = 0; i < files.length; i += batchSize) {
+    const batch = files.slice(i, i + batchSize);
+    const contents = await Promise.all(
+      batch.map((file) => readFile(file).catch(() => undefined)),
+    );
+    for (const [index, file] of batch.entries()) {
+      hash.update(file).update("\0");
+      const content = contents[index];
+      if (content) hash.update(content).update("\0");
+    }
   }
-  for (const [name, value] of Object.entries(process.env)
+  const environment = {
+    ...process.env,
+    NODE_ENV: process.env.NODE_ENV ?? "production",
+  };
+  for (const [name, value] of Object.entries(environment)
     .filter(([name]) => name === "NODE_ENV" || name.startsWith("VITE_"))
     .sort(([left], [right]) => left.localeCompare(right))) {
     if (value === undefined) continue;
@@ -283,6 +294,7 @@ async function findWorkspacePackageDirectories(
   for (const entry of entries) {
     if (
       !entry.isDirectory() ||
+      entry.name === ".git" ||
       APP_FINGERPRINT_IGNORED_DIRECTORIES.has(entry.name)
     )
       continue;

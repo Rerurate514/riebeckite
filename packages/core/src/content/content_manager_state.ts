@@ -106,6 +106,7 @@ export function initializeContentManager(
   });
   m.buildCoordinator = new ContentBuildCoordinator({
     buildStatePath,
+    resolveExternalDependencies: m.pluginRuntime.resolveExternalDependencies,
     getEntries: () => m.entryReader.getEntries(),
     readEntry: (entry) => m.entryReader.read(entry),
     observability,
@@ -135,15 +136,13 @@ export function initializeContentManager(
   m.buildSession = new ContentBuildSession({
     config: () => m.pipelineOptions.config,
     enableBuildTime: () => m.enableBuildTime(),
-    getContentIndex: () => m.getContentIndex(),
+    getContentIndex: (plan) => m.getContentIndex(plan),
     getContentLocations: () => m.getContentLocations(),
     computePipelineFingerprint: (locations) =>
       (m.pipelineFingerprint = m.computePipelineFingerprint(locations)),
     getPipelineFingerprint: () => m.getPipelineFingerprint(),
     requiresFullContentRegeneration: () => m.requiresFullContentRegeneration(),
-    pluginRuntime: m.pluginRuntime,
     buildCoordinator: m.buildCoordinator,
-    observability,
     publishingBuildTime: m.publishingBuildTime,
   });
 }

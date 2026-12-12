@@ -575,6 +575,23 @@ test("a linked source title change affects its backlink target page", () => {
   assert.deepEqual(paths(result.affected), ["source.html", "target.html"]);
 });
 
+test("backlink changes stop at the target without following its outgoing links", () => {
+  const previous = manifest([
+    entry("source", { links: ["target"] }),
+    entry("target", { links: ["other"] }),
+    entry("other", { links: ["target"] }),
+  ]);
+  const current = manifest([
+    entry("source"),
+    entry("target", { links: ["other"] }),
+    entry("other", { links: ["target"] }),
+  ]);
+  const result = changes(previous, current, { changed: ["source.md"] });
+
+  assert.deepEqual(paths(result.affected), ["source.html", "target.html"]);
+  assert.deepEqual(paths(result.unchanged), ["other.html"]);
+});
+
 test("embed dependency changes affect embedding page", () => {
   const previous = manifest([
     entry("source", { links: ["embed"] }),

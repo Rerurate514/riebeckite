@@ -1,7 +1,3 @@
-import type {
-  ExternalDependencyFailure,
-  ExternalDependencySnapshot,
-} from "../types/external_dependency.js";
 import { mapConcurrent } from "../utils/concurrency.js";
 import { determineAffectedContent } from "./affected_content.js";
 import type { ContentBuildCoordinatorContext } from "./content_build_coordinator_context.js";
@@ -30,23 +26,21 @@ export async function prepareImpl(
   incremental: boolean,
   pipelineFingerprint: string | undefined,
   fullContentRegenerationRequired: boolean,
-  externalDependencies: readonly ExternalDependencySnapshot[],
-  externalDependencyFailures: readonly ExternalDependencyFailure[],
   publishingBuildTime: Date,
 ): Promise<ContentBuildPlan> {
-  const entries = await m.dependencies.observability.tracer.span(
-    "content.discovery",
-    {},
-    () => m.dependencies.getEntries(),
-  );
-  const previousState = await m.dependencies.observability.tracer.span(
-    "content.build-state.load",
-    { incremental },
-    async () =>
-      incremental
-        ? await loadContentBuildState(m.dependencies.buildStatePath)
-        : undefined,
-  );
+  const [entries, previousState] = await Promise.all([
+    m.dependencies.observability.tracer.span("content.discovery", {}, () =>
+      m.dependencies.getEntries(),
+    ),
+    m.dependencies.observability.tracer.span(
+      "content.build-state.load",
+      { incremental },
+      async () =>
+        incremental
+          ? await loadContentBuildState(m.dependencies.buildStatePath)
+          : undefined,
+    ),
+  ]);
   const currentEntries = await m.dependencies.observability.tracer.span(
     "content.fingerprint",
     {},
@@ -87,6 +81,14 @@ export async function prepareImpl(
         ? (path) => m.dependencies.pathResolver?.toSlug(path)
         : undefined,
     ),
+  );
+  const {
+    snapshots: externalDependencies,
+    failures: externalDependencyFailures,
+  } = await m.dependencies.observability.tracer.span(
+    "external.dependencies.resolve",
+    {},
+    () => m.dependencies.resolveExternalDependencies(currentContentIndex),
   );
   const publishingStateExpired = isPublishingStateExpired(
     previousState,

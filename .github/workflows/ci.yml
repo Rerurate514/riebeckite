@@ -82,13 +82,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           pnpm-version: ${{ env.PNPM_VERSION }}
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            packages/**/dist
-            .riebeckite/package-build-state.json
-          key: package-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/build_package.mjs', 'scripts/build_packages.mjs', 'scripts/package_metadata.mjs') }}
-      - run: pnpm build:packages
+      - uses: ./.github/actions/build-packages
       - run: pnpm check:artifacts
       - run: pnpm ci:build-artifact write
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -153,13 +147,7 @@ jobs:
         with:
           pnpm-version: ${{ env.PNPM_VERSION }}
           browsers: chrome,chrome-headless-shell
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            packages/**/dist
-            .riebeckite/package-build-state.json
-          key: package-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/build_package.mjs', 'scripts/build_packages.mjs', 'scripts/package_metadata.mjs') }}
-      - run: pnpm build:packages
+      - uses: ./.github/actions/build-packages
       - run: pnpm --filter @riebeckite/core test
       - run: pnpm --filter @riebeckite/honox exec node --max-old-space-size=4096 --import tsx --test --test-concurrency=1 "test/*.test.ts"
 
@@ -178,7 +166,7 @@ jobs:
           node-version: ${{ matrix.node }}
           pnpm-version: ${{ env.PNPM_VERSION }}
           browsers: chrome-headless-shell
-      - run: pnpm build:packages
+      - uses: ./.github/actions/build-packages
       - run: pnpm typecheck
       - run: pnpm test
 
@@ -200,7 +188,7 @@ jobs:
           path: .
       - run: pnpm ci:build-artifact verify
       - if: needs.changes.outputs.external == 'true'
-        run: pnpm test:e2e:external
+        run: node --import tsx tests/external-site/run.ts
       - if: needs.changes.outputs.fastPath == 'true'
         run: pnpm test:e2e:fast-path
       - if: needs.changes.outputs.fingerprint == 'true'
@@ -227,7 +215,7 @@ jobs:
       - run: pnpm --dir tests/plugin-dx install --frozen-lockfile
       - run: pnpm --dir tests/plugin-dx run build
       - run: pnpm test:plugin-dx
-      - run: pnpm test:plugin-dx:external
+      - run: pnpm --dir tests/plugin-dx run test:external
 
   scaffold:
     name: scaffold
@@ -245,11 +233,11 @@ jobs:
           name: package-dist-${{ github.sha }}
           path: .
       - run: pnpm ci:build-artifact verify
-      - run: pnpm check:scaffold
+      - run: node scripts/check_scaffold.mjs
 
   browser:
     name: browser
-    needs: changes
+    needs: [changes, build]
     if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -259,13 +247,11 @@ jobs:
         with:
           pnpm-version: ${{ env.PNPM_VERSION }}
           browsers: chrome,chrome-headless-shell
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          path: |
-            packages/**/dist
-            .riebeckite/package-build-state.json
-          key: package-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/build_package.mjs', 'scripts/build_packages.mjs', 'scripts/package_metadata.mjs') }}
-      - run: pnpm build:packages
+          name: package-dist-${{ github.sha }}
+          path: .
+      - run: pnpm ci:build-artifact verify
       - run: pnpm test:browser
       - run: pnpm test:plugin-dev:browser
 

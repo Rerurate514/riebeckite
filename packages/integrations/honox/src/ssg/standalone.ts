@@ -2,7 +2,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build, type Plugin, type ResolvedConfig } from "vite";
+import type { Plugin, ResolvedConfig } from "vite";
 import {
   restoreStandaloneSsgBundleFromCache,
   saveStandaloneSsgBundleToCache,
@@ -62,6 +62,7 @@ export async function loadStandaloneSsgBundle(input: {
   }
 
   await mkdir(outputDirectory, { recursive: true });
+  const { build } = await import("vite");
   await build({
     root,
     configFile: input.config ? false : undefined,

@@ -125,6 +125,22 @@ type AssetMatch = {
   kind: "asset" | "attachment";
 };
 
+export class IndexedAssetPaths extends Set<string> {
+  readonly byUrl = new Map<string, AssetMatch>();
+
+  constructor(paths: Set<string>) {
+    super(paths);
+    for (const path of paths) {
+      const url = `/${encodeAssetPath(path)}`;
+      const attachment = attachmentUrl(path);
+      if (!this.byUrl.has(url)) this.byUrl.set(url, { path, kind: "asset" });
+      if (!this.byUrl.has(attachment)) {
+        this.byUrl.set(attachment, { path, kind: "attachment" });
+      }
+    }
+  }
+}
+
 function collectVariants(
   split: SplitAssetPath,
   options: ReturnType<typeof resolveResponsiveImageOptions>,
@@ -162,6 +178,8 @@ function matchKnownAsset(known: Set<string>, src: string): AssetMatch | null {
   if (!clean || hasUrlScheme(clean)) return null;
 
   const normalized = clean.startsWith("/") ? clean : `/${clean}`;
+  if (known instanceof IndexedAssetPaths)
+    return known.byUrl.get(normalized) ?? null;
 
   for (const path of known) {
     if (normalized === `/${encodeAssetPath(path)}`) {

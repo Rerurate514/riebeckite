@@ -139,7 +139,9 @@ export async function prepareSsgGeneration(
     changeSetRequiresFullRegeneration:
       outputChangeSet?.fullRegenerationRequired ?? true,
     outputCacheLoaded: previousOutputCache !== undefined,
-    appFingerprintMatch: previousOutputCache?.appFingerprint === appFingerprint,
+    appFingerprintMatch:
+      previousOutputCache?.appFingerprint === appFingerprint &&
+      previousOutputCache.bundleFingerprint === bundleFingerprint,
     clientManifestFingerprintMatch:
       previousOutputCache?.clientManifestFingerprint ===
       state.clientBuildArtifacts?.manifestFingerprint,

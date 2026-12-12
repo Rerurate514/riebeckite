@@ -9,6 +9,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { runConcurrent } from "./ssg/concurrency.js";
 import type { OutputCacheState } from "./ssg/output_cache.js";
 import type { GeneratedOutputAsset, SsgModule } from "./ssg/types.js";
 
@@ -152,8 +153,8 @@ export async function writePublicationMarker(input: {
 
 export async function writePublicationSnapshotFile(input: {
   readonly root: string;
-  readonly contentRoot?: string;
-  readonly configFile?: string;
+  readonly contentRoot: string;
+  readonly configFile: string;
   readonly markerCompletedAt?: string;
   readonly publicationFingerprint?: string;
   readonly snapshot?: {
@@ -165,25 +166,20 @@ export async function writePublicationSnapshotFile(input: {
   if (
     !input.markerCompletedAt ||
     !input.publicationFingerprint ||
-    !input.snapshot ||
-    !input.contentRoot
+    !input.snapshot
   ) {
     return;
   }
   const buildDir = join(input.root, ".riebeckite", "build");
   const contentStatePath = join(buildDir, "content-state.json");
-  const contentStateBytes = await readFile(contentStatePath).catch(
-    () => undefined,
-  );
-  if (!contentStateBytes) return;
+  const [contentStateBytes, contentTreeFingerprint] = await Promise.all([
+    readFile(contentStatePath).catch(() => undefined),
+    computeContentTreeFingerprint(input.contentRoot, input.configFile),
+  ]);
+  if (!contentStateBytes || !contentTreeFingerprint) return;
   const contentStateChecksum = createHash("sha256")
     .update(contentStateBytes)
     .digest("hex");
-  const contentTreeFingerprint = await computeContentTreeStatFingerprint(
-    input.contentRoot,
-    input.configFile,
-  );
-  if (!contentTreeFingerprint) return;
 
   const targetPath = join(buildDir, "publication-snapshot.json");
   const tempPath = `${targetPath}.${randomUUID()}.tmp`;
@@ -206,23 +202,13 @@ export async function writePublicationSnapshotFile(input: {
   }
 }
 
-async function computeContentTreeStatFingerprint(
+export async function computeContentTreeFingerprint(
   contentRoot: string,
-  configFile?: string,
+  configFile: string,
 ): Promise<string | undefined> {
-  const hash = createHash("sha256");
-  if (configFile) {
-    const info = await lstat(configFile).catch(() => undefined);
-    if (info?.isFile()) {
-      hash.update(`config:${info.size}:${info.mtimeMs}\0`);
-    }
-  }
-  const files: { rel: string; size: number; mtimeMs: number }[] = [];
+  const files: { path: string; fingerprint: string }[] = [];
   const walk = async (directory: string, prefix: string): Promise<void> => {
-    const entries = await readdir(directory, { withFileTypes: true }).catch(
-      () => undefined,
-    );
-    if (!entries) return;
+    const entries = await readdir(directory, { withFileTypes: true });
     for (const entry of entries) {
       if (
         entry.name === ".riebeckite" ||
@@ -236,19 +222,30 @@ async function computeContentTreeStatFingerprint(
       if (entry.isDirectory()) {
         await walk(full, rel);
       } else if (entry.isFile()) {
-        const info = await lstat(full).catch(() => undefined);
-        if (info?.isFile()) {
-          files.push({ rel, size: info.size, mtimeMs: info.mtimeMs });
-        }
+        files.push({ path: rel, fingerprint: "" });
       }
     }
   };
-  const rootInfo = await lstat(contentRoot).catch(() => undefined);
-  if (!rootInfo?.isDirectory()) return undefined;
-  await walk(contentRoot, "");
-  files.sort((left, right) => left.rel.localeCompare(right.rel));
-  for (const file of files) {
-    hash.update(`${file.rel}\0${file.size}\0${file.mtimeMs}\0`);
+  try {
+    if (!(await isDirectory(contentRoot))) return undefined;
+    const hash = createHash("sha256");
+    hash
+      .update(configFile)
+      .update("\0")
+      .update(await readFile(configFile));
+    hash.update("\0").update(contentRoot).update("\0");
+    await walk(contentRoot, "");
+    await runConcurrent(files, 16, async (file) => {
+      const info = await lstat(join(contentRoot, file.path), { bigint: true });
+      if (!info.isFile()) throw new Error("Content changed during inspection.");
+      file.fingerprint = `${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
+    });
+    files.sort((a, b) => a.path.localeCompare(b.path));
+    for (const file of files) {
+      hash.update(`${file.path}\0${file.fingerprint}\0`);
+    }
+    return hash.digest("hex");
+  } catch {
+    return undefined;
   }
-  return hash.digest("hex");
 }

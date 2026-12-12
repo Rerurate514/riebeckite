@@ -1,0 +1,22 @@
+name: Build workspace packages
+description: Restore compatible outputs and rebuild packages whose inputs changed.
+runs:
+  using: composite
+  steps:
+    - id: inputs
+      shell: bash
+      run: |
+        echo "node=$(node --version)" >> "$GITHUB_OUTPUT"
+        echo "packages=$(git rev-parse HEAD:packages)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      with:
+        path: |
+          packages/**/dist
+          packages/*/LICENSE
+          packages/*/*/LICENSE
+          .riebeckite/package-build-state.json
+        key: package-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.node }}-${{ hashFiles('pnpm-lock.yaml', 'tsconfig*.json', 'scripts/build_package*.mjs', 'scripts/package_metadata.mjs', 'scripts/copy_license.mjs', 'LICENSE') }}-${{ steps.inputs.outputs.packages }}
+        restore-keys: |
+          package-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.node }}-${{ hashFiles('pnpm-lock.yaml', 'tsconfig*.json', 'scripts/build_package*.mjs', 'scripts/package_metadata.mjs', 'scripts/copy_license.mjs', 'LICENSE') }}-
+    - shell: bash
+      run: pnpm build:packages

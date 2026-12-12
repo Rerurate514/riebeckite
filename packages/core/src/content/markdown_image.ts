@@ -17,6 +17,7 @@ type MarkdownNode = Node & {
 };
 
 export function extractMarkdownAssetUrls(markdown: string): readonly string[] {
+  if (!markdown.includes("[") && !markdown.includes("<")) return [];
   const tree = unified().use(remarkParse).parse(markdown);
   const definitions = new Map<string, string>();
   const references: string[] = [];
@@ -59,6 +60,7 @@ export function extractMarkdownImages(
   markdown: string,
   sourceSlug: string,
 ): readonly MarkdownImage[] {
+  if (!markdown.includes("![")) return [];
   const tree = unified().use(remarkParse).parse(markdown);
   const definitions = new Map<string, string>();
   const references: string[] = [];

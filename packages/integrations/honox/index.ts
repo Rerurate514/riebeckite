@@ -27,6 +27,7 @@ export {
   riebeckiteSsg,
   verifyNoChangeFastPath,
 } from "./src/ssg_plugin.js";
+export { computeContentTreeFingerprint } from "./src/ssg_plugin_helpers.js";
 export type {
   RiebeckiteIntegrationOptions,
   RiebeckiteViteOptions,

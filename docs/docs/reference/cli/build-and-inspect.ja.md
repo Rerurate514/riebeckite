@@ -44,6 +44,22 @@ npm exec -- riebeckite build --full
 
 ビルドを再現するときや、インクリメンタルな動作の問題を切り分けるときに使います。詳しくは [ビルドシステム](../../framework/build-system.ja.md) を参照してください。
 
+### シャードビルド
+
+プロセスや CI ランナーごとにサイトの一部だけをレンダリングします。
+
+```sh id="shrd01"
+npm exec -- riebeckite build --shard 1/4
+```
+
+シャード番号は 1 から始まり、各シャードは決定的に選ばれたルートの一部だけをレンダリングします。`--shard` を指定するとその範囲は非インクリメンタルになりますが、永続キャッシュは引き続き再利用します。すべてのシャードの出力ディレクトリを 1 回のマージに渡します。
+
+```sh id="shrd02"
+npm exec -- riebeckite build --merge-shards shard-1/dist --merge-shards shard-2/dist --merge-shards shard-3/dist --merge-shards shard-4/dist
+```
+
+マージは設定された出力ディレクトリへ書き込み、2 つのシャードが同じルートを生成した場合は失敗します。古いシャードや重複したシャードが別の出力を黙って上書きすることはありません。シャードビルドはルート集合が不完全なため、変更なしのファストパスは使いません。
+
 ## `clean`
 
 `clean` は、ユーザーのコンテンツではなく、Riebeckite が管理する成果物を削除します。

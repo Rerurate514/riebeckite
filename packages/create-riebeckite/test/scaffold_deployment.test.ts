@@ -354,6 +354,7 @@ function assertBuildStateCacheContract(workflow: string): void {
   for (const cachePath of [
     ".riebeckite/cache",
     ".riebeckite/build/content-state.json",
+    ".riebeckite/build/publication-snapshot.json",
     ".riebeckite/ssg-output-cache.json",
     ".riebeckite/ssg-output-cache.entries",
     ".riebeckite/ssg-output-cache.fast-path.json",
@@ -444,6 +445,22 @@ function assertBuildStateCacheContract(workflow: string): void {
       checkIndex < buildIndex &&
       buildIndex < deployIndex,
     "workflow must install, restore state, check, build, then deploy",
+  );
+  assert.ok(
+    workflow.includes('RIEBECKITE_IGNORE_FS_TIMESTAMPS: "1"'),
+    "workflow must ignore checkout filesystem timestamps for stable metadata fingerprints",
+  );
+  assert.ok(
+    workflow.includes("Restore Riebeckite bundle cache") &&
+      workflow.includes(".riebeckite/client-build-cache") &&
+      workflow.includes(".riebeckite/ssg-bundle-cache") &&
+      workflow.includes("riebeckite-bundles-v1-"),
+    "workflow must cache compiled client and SSG server bundles in a low-churn cache layer",
+  );
+  assert.ok(
+    workflow.includes("RIEBECKITE_REMOTE_CACHE_URL") &&
+      workflow.includes("RIEBECKITE_REMOTE_CACHE_TOKEN"),
+    "workflow must forward optional remote cache configuration to riebeckite build",
   );
 }
 

@@ -14,6 +14,7 @@ concurrency:
 env:
   NODE_VERSION: "22"
   PUBLICATION_STATE_BRANCH: publication-state
+  RIEBECKITE_IGNORE_FS_TIMESTAMPS: "1"
 
 jobs:
   deploy:
@@ -87,6 +88,7 @@ jobs:
           path: |
             .riebeckite/cache
             .riebeckite/build/content-state.json
+            .riebeckite/build/publication-snapshot.json
             .riebeckite/ssg-output-cache.json
             .riebeckite/ssg-output-cache.entries
             .riebeckite/ssg-output-cache.fast-path.json
@@ -94,6 +96,17 @@ jobs:
           restore-keys: |
             riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('riebeckite.config.ts') }}-
             riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Restore Riebeckite bundle cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        continue-on-error: true
+        with:
+          path: |
+            .riebeckite/client-build-cache
+            .riebeckite/ssg-bundle-cache
+          key: riebeckite-bundles-v1-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml', 'riebeckite.config.ts', 'vite.config.*', 'app/**') }}
+          restore-keys: |
+            riebeckite-bundles-v1-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Report restored Riebeckite cache
         shell: bash
@@ -108,6 +121,9 @@ jobs:
         run: pnpm exec riebeckite check
 
       - name: Build the site
+        env:
+          RIEBECKITE_REMOTE_CACHE_URL: ${{ vars.RIEBECKITE_REMOTE_CACHE_URL }}
+          RIEBECKITE_REMOTE_CACHE_TOKEN: ${{ secrets.RIEBECKITE_REMOTE_CACHE_TOKEN }}
         run: pnpm exec riebeckite build
 
       - name: Report Riebeckite cache to save

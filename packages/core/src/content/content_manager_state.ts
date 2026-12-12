@@ -49,6 +49,7 @@ export function initializeContentManager(
     readonly CachedContentDependency[]
   >();
   m.processedContentCacheFingerprints = new Map<string, string | undefined>();
+  m.usedContentCacheKeys = new Map<string, string>();
   m.processedContentDurations = new Map<string, number>();
   const config = pipelineOptions.config
     ? {
@@ -69,6 +70,9 @@ export function initializeContentManager(
     contentSource: m.source,
     onContentDependencies: (slug, dependencies) => {
       m.trackedContentDependencies.set(slug, dependencies);
+    },
+    onContentCacheKeyUsed: (slug, key) => {
+      m.usedContentCacheKeys.set(slug, key);
     },
   };
   m.formats = createContentFormatRegistry(m.pipelineOptions.plugins);

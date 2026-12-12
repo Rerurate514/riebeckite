@@ -77,6 +77,7 @@ export async function commitImpl(
   manifestHookCache: readonly ManifestHookCacheEntry[] = [],
   publishingBuildTime: Date,
   provenance?: BuildProvenance,
+  usedContentCacheKeys: ReadonlyMap<string, string> = new Map(),
 ): Promise<void> {
   const entriesBySlug = new Map(
     manifest.entries.map((entry) => [entry.slug, entry]),
@@ -109,6 +110,14 @@ export async function commitImpl(
             ? {
                 processedContentCacheFingerprint:
                   processedContentCacheFingerprints.get(slug),
+              }
+            : {}),
+          ...((usedContentCacheKeys.get(slug) ??
+          plan.previousState?.entries[entry.path]?.contentCacheKey)
+            ? {
+                contentCacheKey:
+                  usedContentCacheKeys.get(slug) ??
+                  plan.previousState?.entries[entry.path]?.contentCacheKey,
               }
             : {}),
         },

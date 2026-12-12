@@ -1,3 +1,4 @@
+import type { RemoteCacheConfig } from "../cache/remote_cache.js";
 import type { ContentSource } from "../content/content_source.js";
 import type { ResolvedPublicationConfig } from "../publication/config.js";
 import type { RiebeckitePlugin } from "./plugin.js";
@@ -42,6 +43,7 @@ export type ResolvedRiebeckiteConfig = {
   cache: {
     enabled: boolean;
     directory: string;
+    remote?: RemoteCacheConfig;
   };
   provenance?: {
     enabled: boolean;

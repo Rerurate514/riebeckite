@@ -187,6 +187,7 @@ export function webmention(options: WebmentionOptions = {}) {
         ];
       }
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: async (context) => {
       if (!supportsWebmentionCapability(provider, "query")) {
         return;

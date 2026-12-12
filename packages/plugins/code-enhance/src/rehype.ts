@@ -1,5 +1,9 @@
-import type { UiLabelContext } from "@riebeckite/core";
+import type { PluginCache, UiLabelContext } from "@riebeckite/core";
 import rehypePrettyCode from "rehype-pretty-code";
+import {
+  finalizeCodeBlockCache,
+  prepareCodeBlockCache,
+} from "./block_cache.js";
 import {
   DEFAULT_THEME,
   getDeterministicHighlighter,
@@ -16,6 +20,7 @@ export function rehypeCodeEnhance(
   input: {
     readonly options?: CodeEnhanceOptions;
     readonly uiLabels?: UiLabelContext;
+    readonly cache?: PluginCache;
   } = {},
 ) {
   const options = input.options ?? {};
@@ -55,10 +60,20 @@ export function rehypeCodeEnhance(
   return async (tree: HastNode, file: unknown) => {
     restoreCodeMeta(tree);
     normalizeCodeLanguages(tree);
-    if (typeof prettyCode === "function") {
+    const cacheSession = input.cache
+      ? await prepareCodeBlockCache(tree, options, input.cache)
+      : undefined;
+    const shouldRunPrettyCode =
+      !cacheSession ||
+      cacheSession.hasUncachedBlocks ||
+      cacheSession.hasInlineHighlight;
+    if (shouldRunPrettyCode && typeof prettyCode === "function") {
       await (
         prettyCode as (tree: HastNode, file: unknown) => Promise<void> | void
       )(tree, file);
+    }
+    if (cacheSession && input.cache) {
+      await finalizeCodeBlockCache(cacheSession, input.cache);
     }
     enhancePrettyCodeFigures(tree, options, input.uiLabels);
   };

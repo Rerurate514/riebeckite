@@ -104,6 +104,9 @@ export function resolveConfig(
     cache: {
       enabled: config.cache?.enabled ?? true,
       directory: config.cache?.directory ?? "",
+      ...(config.cache?.remote === undefined
+        ? {}
+        : { remote: { ...config.cache.remote } }),
     },
     provenance: {
       enabled: config.provenance?.enabled ?? true,

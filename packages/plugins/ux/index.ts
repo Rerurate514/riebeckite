@@ -37,6 +37,7 @@ export function ux(options: UxOptions = {}) {
     onPostProcessed: (context) => {
       context.content.html = injectUxConfig(context.content.html, config);
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: (context) => {
       for (const entry of context.manifest.publicEntries) {
         const html = injectUxConfig(entry.html, config);

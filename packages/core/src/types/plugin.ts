@@ -185,6 +185,7 @@ export type PluginGeneratedOutputPlanContext = {
   readonly site: Readonly<ResolvedRiebeckiteConfig["site"]> | undefined;
   readonly theme?: Readonly<ResolvedRiebeckiteConfig["theme"]>;
   readonly derived: DerivedViewRegistry;
+  readonly cache?: import("../plugin/plugin_cache.js").PluginCache;
 };
 
 export type AssetTransformInput = {

@@ -78,7 +78,8 @@ export function dataview(options: DataviewOptions = {}) {
       version: "dataview-v2",
       dependencyMode: "none",
     },
-    contentOutputDependencies: [{ type: "global" }],
+    resolveContentOutputDependencies: ({ entry }) =>
+      runtime.dependenciesFor(entry.slug),
     options,
     provides: ["content.dataview"],
     validateOptions: validateDataviewOptions,

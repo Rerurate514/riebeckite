@@ -82,6 +82,11 @@ async function fingerprintContent(
 export function fingerprintContentMetadata(entry: ContentSourceEntry): string {
   const metadata = entry.metadata;
   if (!metadata) return "metadata:none";
+  if (process.env.RIEBECKITE_IGNORE_FS_TIMESTAMPS === "1") {
+    return JSON.stringify({
+      size: finiteMetadataValue(metadata.size),
+    });
+  }
   return JSON.stringify({
     createdAt: finiteMetadataValue(metadata.createdAt),
     modifiedAt: finiteMetadataValue(metadata.modifiedAt),

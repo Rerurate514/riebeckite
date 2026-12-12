@@ -3,6 +3,7 @@ import {
   createClientEntry,
   createStyleAsset,
   definePlugin,
+  type PluginCache,
 } from "@riebeckite/core";
 import type { GraphvizOptions } from "./src/types.js";
 
@@ -18,14 +19,15 @@ export function graphviz(options: GraphvizOptions = {}) {
   return definePlugin({
     name: "graphviz",
     order: -10,
+    cacheVersion: "graphviz-block-v1",
     processedContentCache: {
       version: "graphviz-v1",
       dependencyMode: "none",
     },
     options,
     validateOptions: validateGraphvizOptions,
-    extendHtmlPipeline: (pipeline) => {
-      pipeline.use(rehypeGraphvizLazy, options);
+    extendHtmlPipeline: (pipeline, context) => {
+      pipeline.use(rehypeGraphvizLazy, { options, cache: context.cache });
     },
     assets: [
       createStyleAsset("graphviz", "@riebeckite/plugin-graphviz/style.css"),
@@ -81,13 +83,15 @@ function validateGraphvizOptions(
   return issues;
 }
 
-function rehypeGraphvizLazy(options: GraphvizOptions = {}) {
+function rehypeGraphvizLazy(
+  settings: { options?: GraphvizOptions; cache?: PluginCache } = {},
+) {
   return async (tree: unknown, file: unknown) => {
     const { rehypeGraphviz } = await import("./src/rehype.js");
-    const transformer = rehypeGraphviz(options) as (
-      tree: unknown,
-      file: unknown,
-    ) => Promise<void> | void;
+    const transformer = rehypeGraphviz(
+      settings.options ?? {},
+      settings.cache,
+    ) as (tree: unknown, file: unknown) => Promise<void> | void;
     await transformer(tree, file);
   };
 }

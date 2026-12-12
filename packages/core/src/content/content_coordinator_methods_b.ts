@@ -2,6 +2,7 @@ import type {
   ExternalDependencyFailure,
   ExternalDependencySnapshot,
 } from "../types/external_dependency.js";
+import { mapConcurrent } from "../utils/concurrency.js";
 import { determineAffectedContent } from "./affected_content.js";
 import type { ContentBuildCoordinatorContext } from "./content_build_coordinator_context.js";
 import type {
@@ -184,20 +185,31 @@ export async function getContentAliasesImpl(
 ): Promise<ReadonlyMap<string, readonly string[]>> {
   const changedPaths = new Set([...changeSet.added, ...changeSet.changed]);
   const aliases = new Map<string, readonly string[]>();
+  const pending: FingerprintedContentEntry[] = [];
 
-  for (const { entry } of currentEntries) {
-    if (!m.dependencies.pathResolver?.isContentPath(entry.path)) continue;
-    const previousAliases = previousState?.entries[entry.path]?.aliases;
-    if (!changedPaths.has(entry.path) && previousAliases) {
-      aliases.set(entry.path, previousAliases);
+  for (const item of currentEntries) {
+    if (!m.dependencies.pathResolver?.isContentPath(item.entry.path)) continue;
+    const previousAliases = previousState?.entries[item.entry.path]?.aliases;
+    if (!changedPaths.has(item.entry.path) && previousAliases) {
+      aliases.set(item.entry.path, previousAliases);
       continue;
     }
-    aliases.set(
-      entry.path,
-      extractFrontmatterAliases(
-        readText(await m.dependencies.readEntry(entry)),
-      ),
-    );
+    pending.push(item);
+  }
+
+  const resolved = await mapConcurrent(
+    pending,
+    32,
+    async ({ entry }) =>
+      [
+        entry.path,
+        extractFrontmatterAliases(
+          readText(await m.dependencies.readEntry(entry)),
+        ),
+      ] as const,
+  );
+  for (const [entryPath, entryAliases] of resolved) {
+    aliases.set(entryPath, entryAliases);
   }
 
   return aliases;

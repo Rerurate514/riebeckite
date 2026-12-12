@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { RemoteCacheBackend } from "../cache/remote_cache.js";
 import type { Logger, Tracer } from "../observability.js";
 import type { JsonValue } from "../types/json_value.js";
 import type { ResolvedRiebeckiteConfig } from "../types/resolved_riebeckite_config.js";
@@ -29,47 +30,80 @@ type CreatePluginCacheOptions = {
   cacheDirectory: string;
   logger?: Logger;
   tracer?: Tracer;
+  remote?: RemoteCacheBackend;
 };
 
 export function createPluginCache(
   options: CreatePluginCacheOptions,
 ): PluginCache {
-  const pluginDirectory = path.join(
-    options.cacheDirectory,
-    pluginNamespace(options.pluginName),
-  );
-  const versionDirectory = path.join(
-    pluginDirectory,
-    hash(options.cacheVersion ?? "1"),
-  );
+  const namespace = pluginNamespace(options.pluginName);
+  const versionHash = hash(options.cacheVersion ?? "1");
+  const pluginDirectory = path.join(options.cacheDirectory, namespace);
+  const versionDirectory = path.join(pluginDirectory, versionHash);
+  const remoteNamespace = `plugin-${namespace}-${versionHash.slice(0, 16)}`;
   const writes = new Map<string, Promise<void>>();
+  let prunedStaleVersions = false;
+
+  const scheduleStaleVersionPrune = (): void => {
+    if (prunedStaleVersions) return;
+    prunedStaleVersions = true;
+    void pruneStalePluginVersions(pluginDirectory, versionHash);
+  };
 
   return {
     async get<T extends JsonValue>(key: string): Promise<T | undefined> {
-      let raw: string;
+      const targetPath = cachePath(versionDirectory, key);
+      let raw: string | undefined;
       try {
-        raw = await fs.readFile(cachePath(versionDirectory, key), "utf8");
+        raw = await fs.readFile(targetPath, "utf8");
       } catch (error) {
-        if (isNotFoundError(error)) {
-          options.tracer?.event("cache.miss", { plugin: options.pluginName });
-          return undefined;
-        }
-        throw error;
+        if (!isNotFoundError(error)) throw error;
       }
 
-      try {
-        const value = JSON.parse(raw) as T;
-        options.tracer?.event("cache.hit", { plugin: options.pluginName });
-        return value;
-      } catch {
-        options.logger?.warn(
-          "Plugin cache entry is corrupted and will be ignored.",
-          {
-            plugin: options.pluginName,
-          },
-        );
-        return undefined;
+      if (raw !== undefined) {
+        try {
+          const value = JSON.parse(raw) as T;
+          options.tracer?.event("cache.hit", { plugin: options.pluginName });
+          return value;
+        } catch {
+          options.logger?.warn(
+            "Plugin cache entry is corrupted and will be ignored.",
+            {
+              plugin: options.pluginName,
+            },
+          );
+          return undefined;
+        }
       }
+
+      if (options.remote) {
+        const remoteRaw = await options.remote.get(remoteNamespace, key);
+        if (remoteRaw !== undefined) {
+          try {
+            const value = JSON.parse(remoteRaw) as T;
+            await writeAtomically(
+              targetPath,
+              versionDirectory,
+              remoteRaw,
+            ).catch(() => undefined);
+            options.tracer?.event("cache.hit", {
+              plugin: options.pluginName,
+              source: "remote",
+            });
+            return value;
+          } catch {
+            options.logger?.warn(
+              "Remote plugin cache entry is corrupted and will be ignored.",
+              {
+                plugin: options.pluginName,
+              },
+            );
+          }
+        }
+      }
+
+      options.tracer?.event("cache.miss", { plugin: options.pluginName });
+      return undefined;
     },
 
     async set<T extends JsonValue>(key: string, value: T): Promise<void> {
@@ -79,6 +113,7 @@ export function createPluginCache(
         throw new TypeError("Plugin cache values must be JSON serializable.");
       }
 
+      scheduleStaleVersionPrune();
       const previousWrite = writes.get(targetPath) ?? Promise.resolve();
       const write = previousWrite
         .catch(() => undefined)
@@ -92,6 +127,10 @@ export function createPluginCache(
           writes.delete(targetPath);
         }
       }
+
+      if (options.remote) {
+        await options.remote.set(remoteNamespace, key, serialized);
+      }
     },
 
     async delete(key: string): Promise<void> {
@@ -102,6 +141,29 @@ export function createPluginCache(
       await fs.rm(pluginDirectory, { recursive: true, force: true });
     },
   };
+}
+
+async function pruneStalePluginVersions(
+  pluginDirectory: string,
+  activeVersionHash: string,
+): Promise<void> {
+  const entries = await fs
+    .readdir(pluginDirectory, { withFileTypes: true })
+    .catch(() => []);
+  for (const entry of entries) {
+    if (
+      entry.isDirectory() &&
+      /^[a-f0-9]{64}$/u.test(entry.name) &&
+      entry.name !== activeVersionHash
+    ) {
+      await fs
+        .rm(path.join(pluginDirectory, entry.name), {
+          recursive: true,
+          force: true,
+        })
+        .catch(() => undefined);
+    }
+  }
 }
 
 async function writeAtomically(

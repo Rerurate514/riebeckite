@@ -41,7 +41,9 @@ export function kanban(options: KanbanOptions = {}) {
       version: "kanban-v1",
       dependencyMode: "none",
     },
-    contentOutputDependencies: [{ type: "global" }],
+    resolveContentOutputDependencies: ({ entry }) =>
+      runtime.dependenciesFor(entry.slug),
+    manifestHookFastPathSafe: true,
     options,
     validateOptions: validateKanbanOptions,
     extendMarkdownPipeline: (pipeline) => {

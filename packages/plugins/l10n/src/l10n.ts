@@ -115,6 +115,7 @@ export function l10n(options: L10nOptions) {
         ? { fallbackLocale: resolved.fallbackLocale }
         : {}),
     }),
+    manifestHookFastPathSafe: true,
     onManifestCreated: ({ manifest }) => {
       addLocalizationHeadTags(manifest, state, resolved.defaultLang);
       for (const route of manifest.pageRoutes) {

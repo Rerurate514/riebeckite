@@ -3,6 +3,7 @@ import {
   createClientEntry,
   createStyleAsset,
   definePlugin,
+  type PluginCache,
 } from "@riebeckite/core";
 import { createMermaidRenderSession } from "./src/render-static.js";
 import type {
@@ -27,6 +28,7 @@ export function mermaid(options: MermaidOptions = {}) {
   return definePlugin({
     name: "mermaid",
     order: -10,
+    cacheVersion: "mermaid-block-v1",
     processedContentCache: {
       version: "mermaid-v3",
       dependencyMode: "unsafe",
@@ -35,8 +37,12 @@ export function mermaid(options: MermaidOptions = {}) {
     },
     options,
     validateOptions: validateMermaidOptions,
-    extendHtmlPipeline: (pipeline) => {
-      pipeline.use(rehypeMermaidLazy, { options, session });
+    extendHtmlPipeline: (pipeline, context) => {
+      pipeline.use(rehypeMermaidLazy, {
+        options,
+        session,
+        cache: context.cache,
+      });
     },
     buildEndFastPathSafe: true,
     buildEnd: async () => {
@@ -120,15 +126,17 @@ function isMermaidTheme(value: unknown): boolean {
 type RehypeMermaidLazySettings = {
   options: MermaidOptions;
   session: MermaidRenderSession;
+  cache?: PluginCache;
 };
 
 function rehypeMermaidLazy(settings: RehypeMermaidLazySettings) {
   return async (tree: HastNode, file: unknown) => {
     const { rehypeMermaid } = await import("./src/rehype.js");
-    const transformer = rehypeMermaid(settings.options, settings.session) as (
-      tree: HastNode,
-      file: unknown,
-    ) => Promise<void> | void;
+    const transformer = rehypeMermaid(
+      settings.options,
+      settings.session,
+      settings.cache,
+    ) as (tree: HastNode, file: unknown) => Promise<void> | void;
     await transformer(tree, file);
   };
 }

@@ -57,6 +57,7 @@ export function analytics(options: AnalyticsOptions) {
         initializerArguments: "context",
       }),
     ],
+    manifestHookFastPathSafe: true,
     onManifestCreated: ({ manifest }) => {
       for (const entry of manifest.entries) {
         appendContentIdentity(entry);

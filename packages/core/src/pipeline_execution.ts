@@ -56,6 +56,7 @@ export async function executeWithEmbedStateImpl(
     : m.options.contentSource;
 
   const sourceSlug = context.sourceSlug;
+  let computedCacheKey: string | undefined;
   if (
     embedDepth === 0 &&
     m.persistentCache &&
@@ -81,6 +82,7 @@ export async function executeWithEmbedStateImpl(
           markDownContent,
         ),
       });
+      computedCacheKey = cacheKey;
 
       const lookup = await (
         m.options.observability ?? noopObservability
@@ -97,6 +99,7 @@ export async function executeWithEmbedStateImpl(
         );
         if (!invalidDependency) {
           m.reportContentDependencies(sourceSlug, lookup.entry.dependencies);
+          m.options.onContentCacheKeyUsed?.(sourceSlug, cacheKey);
           m.options.observability?.tracer?.event("persistentContentCache.hit", {
             key: cacheKey,
             slug: sourceSlug,
@@ -171,18 +174,27 @@ export async function executeWithEmbedStateImpl(
     markdownPipelineContext.uiLabels,
   );
 
+  const observability = m.options.observability ?? noopObservability;
   for (const plugin of plugins) {
     for (const remarkPlugin of plugin.remarkPlugins ?? []) {
       m.use(processor, remarkPlugin);
     }
-    plugin.extendMarkdownPipeline?.(
-      {
-        use: (pipelinePlugin, options) => {
-          m.use(processor, pipelinePlugin, options);
+    if (plugin.extendMarkdownPipeline) {
+      const pluginContext: MarkdownPipelineContext = m.isBuildTime
+        ? {
+            ...markdownPipelineContext,
+            cache: m.cacheFor(plugin, observability),
+          }
+        : markdownPipelineContext;
+      plugin.extendMarkdownPipeline(
+        {
+          use: (pipelinePlugin, options) => {
+            m.use(processor, pipelinePlugin, options);
+          },
         },
-      },
-      markdownPipelineContext,
-    );
+        pluginContext,
+      );
+    }
   }
 
   const componentContext = {
@@ -224,14 +236,22 @@ export async function executeWithEmbedStateImpl(
     for (const rehypePlugin of plugin.rehypePlugins ?? []) {
       m.use(processor, rehypePlugin);
     }
-    plugin.extendHtmlPipeline?.(
-      {
-        use: (pipelinePlugin, options) => {
-          m.use(processor, pipelinePlugin, options);
+    if (plugin.extendHtmlPipeline) {
+      const pluginContext: MarkdownPipelineContext = m.isBuildTime
+        ? {
+            ...markdownPipelineContext,
+            cache: m.cacheFor(plugin, observability),
+          }
+        : markdownPipelineContext;
+      plugin.extendHtmlPipeline(
+        {
+          use: (pipelinePlugin, options) => {
+            m.use(processor, pipelinePlugin, options);
+          },
         },
-      },
-      markdownPipelineContext,
-    );
+        pluginContext,
+      );
+    }
   }
 
   const hastTransforms = plugins.flatMap(
@@ -276,37 +296,19 @@ export async function executeWithEmbedStateImpl(
   if (
     embedDepth === 0 &&
     m.persistentCache &&
-    m.pipelineFingerprint &&
     sourceSlug &&
     dependencyTracker &&
-    m.options.config
+    computedCacheKey !== undefined
   ) {
-    const cacheable = isPersistentlyCacheable(
-      sourceSlug,
-      m.options.config,
-      markDownContent,
-    );
-    if (cacheable.cacheable) {
-      const frontmatter = extractFrontmatter(markDownContent);
-      const cacheKey = computeContentCacheKey({
-        slug: sourceSlug,
-        source: markDownContent,
-        frontmatter,
-        pipelineFingerprint: m.contentPipelineFingerprint(
-          sourceSlug,
-          markDownContent,
-        ),
-      });
-
-      const dependencies = dependencyTracker.dependencies();
-      const entry = {
-        schemaVersion: CONTENT_CACHE_SCHEMA_VERSION,
-        key: cacheKey,
-        dependencies,
-        value: result,
-      };
-      await m.persistentCache.set(cacheKey, entry);
-    }
+    const dependencies = dependencyTracker.dependencies();
+    const entry = {
+      schemaVersion: CONTENT_CACHE_SCHEMA_VERSION,
+      key: computedCacheKey,
+      dependencies,
+      value: result,
+    };
+    await m.persistentCache.set(computedCacheKey, entry);
+    m.options.onContentCacheKeyUsed?.(sourceSlug, computedCacheKey);
   }
 
   return result;

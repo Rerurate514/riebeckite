@@ -27,6 +27,7 @@ export type {
 export function codeEnhance(options: CodeEnhanceOptions = {}) {
   return definePlugin({
     name: "code-enhance",
+    cacheVersion: "code-enhance-block-v1",
     processedContentCache: {
       version: "code-enhance-v3",
       dependencyMode: "none",
@@ -34,7 +35,11 @@ export function codeEnhance(options: CodeEnhanceOptions = {}) {
     options,
     remarkPlugins: [remarkCodeMeta],
     extendHtmlPipeline: (pipeline, context) => {
-      pipeline.use(rehypeCodeEnhance, { options, uiLabels: context.uiLabels });
+      pipeline.use(rehypeCodeEnhance, {
+        options,
+        uiLabels: context.uiLabels,
+        cache: context.cache,
+      });
     },
     markdownComponents: [
       defineMarkdownComponent({

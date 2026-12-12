@@ -21,6 +21,7 @@ type ContentBuildEntry = {
   readonly dependencies: readonly ContentBuildDependency[];
   readonly linkTargets?: readonly string[];
   readonly processedContentCacheFingerprint?: string;
+  readonly contentCacheKey?: string;
 };
 
 export type ContentBuildDependency = {

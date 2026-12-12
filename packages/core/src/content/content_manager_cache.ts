@@ -134,9 +134,21 @@ export async function emitPublicImageAssetsImpl(
   const entriesByPath = new Map(
     (await m.source.scan()).map((entry) => [entry.path, entry]),
   );
-  for (const path of imagePaths) {
-    const entry = entriesByPath.get(path);
-    if (entry) m.pluginRuntime.emitCoreAsset(path, await m.source.read(entry));
+  const sortedImagePaths = [...imagePaths].sort((left, right) =>
+    left.localeCompare(right),
+  );
+  const loadedImages = await mapConcurrent(
+    sortedImagePaths,
+    32,
+    async (assetPath) => {
+      const entry = entriesByPath.get(assetPath);
+      return entry
+        ? ({ path: assetPath, content: await m.source.read(entry) } as const)
+        : undefined;
+    },
+  );
+  for (const image of loadedImages) {
+    if (image) m.pluginRuntime.emitCoreAsset(image.path, image.content);
   }
 }
 

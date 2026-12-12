@@ -73,6 +73,7 @@ export class ContentBuildCoordinator {
     manifestHookCache: readonly ManifestHookCacheEntry[] = [],
     publishingBuildTime: Date,
     provenance?: BuildProvenance,
+    usedContentCacheKeys: ReadonlyMap<string, string> = new Map(),
   ): Promise<void> {
     return commitImpl(
       asContentBuildCoordinatorContext(this),
@@ -87,6 +88,7 @@ export class ContentBuildCoordinator {
       manifestHookCache,
       publishingBuildTime,
       provenance,
+      usedContentCacheKeys,
     );
   }
 

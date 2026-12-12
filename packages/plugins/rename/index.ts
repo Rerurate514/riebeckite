@@ -120,6 +120,7 @@ export function rename(
         ];
       }
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: async ({
       manifest,
       config,

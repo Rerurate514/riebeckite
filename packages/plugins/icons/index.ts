@@ -100,6 +100,7 @@ export function icons(options: IconsOptions = {}) {
         resolve: (name: string) => resolver?.inline(name),
       });
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: ({ manifest }) => {
       if (!loaded || !resolver) return;
       for (const entry of manifest.entries) {

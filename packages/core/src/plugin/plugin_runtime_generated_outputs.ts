@@ -3,6 +3,7 @@ import { derivedDependenciesToOutputDependencies } from "../derived/derived_view
 import type { ContentManifest } from "../types/content_manifest.js";
 import type { GeneratedOutputSink } from "../types/generated_output.js";
 import type { RiebeckitePlugin } from "../types/plugin.js";
+import { mapConcurrent } from "../utils/concurrency.js";
 import {
   freezeGeneratedOutputPlanContext,
   normalizeDerivedPath,
@@ -25,19 +26,23 @@ export async function runGeneratedOutputPlansImpl(
   m.derivedManifest = manifest;
   await m.refreshDerivedFiles();
   try {
+    const sharedContext = freezeGeneratedOutputPlanContext({
+      manifest: {
+        discoverableEntries: manifest.discoverableEntries,
+        routableEntries: manifest.publicEntries,
+        ...(manifest.localization
+          ? { localization: manifest.localization }
+          : {}),
+      },
+      site: m.pipelineOptions.config?.site,
+      theme: m.pipelineOptions.config?.theme,
+      derived: m.derivedViews,
+    });
     for (const plugin of plugins) {
-      const context = freezeGeneratedOutputPlanContext({
-        manifest: {
-          discoverableEntries: manifest.discoverableEntries,
-          routableEntries: manifest.publicEntries,
-          ...(manifest.localization
-            ? { localization: manifest.localization }
-            : {}),
-        },
-        site: m.pipelineOptions.config?.site,
-        theme: m.pipelineOptions.config?.theme,
-        derived: m.derivedViews,
-      });
+      const context = {
+        ...sharedContext,
+        ...(m.isBuildTime ? { cache: m.cacheFor(plugin) } : {}),
+      };
       const outputs = plugin.planGeneratedOutputs
         ? await m.observeHook(
             plugin,
@@ -111,20 +116,23 @@ export async function refreshDerivedFilesImpl(
   m: PluginRuntimeContext,
 ): Promise<void> {
   const source = m.pipelineOptions.contentSource;
-  if (!source) {
+  if (
+    !source ||
+    !m.plugins().some((plugin) => (plugin.derivedViews?.length ?? 0) > 0)
+  ) {
     m.derivedFiles = new Map();
     return;
   }
   try {
     const entries = await source.scan();
-    const fingerprints = await Promise.all(
-      entries.map(
-        async (entry) =>
-          [
-            normalizeDerivedPath(entry.path),
-            fingerprintContent(await source.read(entry)),
-          ] as const,
-      ),
+    const fingerprints = await mapConcurrent(
+      entries,
+      32,
+      async (entry) =>
+        [
+          normalizeDerivedPath(entry.path),
+          fingerprintContent(await source.read(entry)),
+        ] as const,
     );
     m.derivedFiles = new Map(fingerprints);
   } catch {

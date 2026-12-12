@@ -58,6 +58,7 @@ export function vaultHeatmap(options: VaultHeatmapOptions = {}) {
     extendMarkdownPipeline: (pipeline) => {
       pipeline.use(remarkVaultHeatmap, { language: resolved.language });
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: async (context) => {
       if (!context.derived) {
         throw new Error(

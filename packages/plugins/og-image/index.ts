@@ -113,6 +113,7 @@ export function ogImage(options: OgImageOptions = {}) {
         },
       ],
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: ({ config, manifest }) => {
       const configurationFingerprint = fingerprintFor(
         paletteFor(config?.theme),
@@ -131,7 +132,7 @@ export function ogImage(options: OgImageOptions = {}) {
         );
       }
     },
-    planDeferredOutputs: ({ manifest, site, theme }) => {
+    planDeferredOutputs: ({ manifest, site, theme, cache }) => {
       const palette = paletteFor(theme);
       const configurationFingerprint = fingerprintFor(palette);
       return manifest.routableEntries.flatMap((entry) => {
@@ -146,37 +147,69 @@ export function ogImage(options: OgImageOptions = {}) {
         const dependencies: readonly OutputDependency[] = [
           { type: "content", slug: entry.slug },
         ];
+        const page = {
+          title: entry.title,
+          description: stringValue(entry.frontmatter.description),
+          permalink: entry.permalink,
+          language: entry.publicLocation.language,
+          kind: "article" as const,
+          tags: entry.tags,
+          author: stringValue(entry.frontmatter.author),
+        };
+        const siteInput = {
+          title: site?.title ?? "",
+          description: site?.description,
+          author: site?.author,
+          baseUrl: site?.baseUrl,
+        };
         const fingerprint = hash({
           configurationFingerprint,
           permalink: entry.permalink,
           title: entry.title,
           path,
         });
+        const renderCacheKey = hash({
+          configurationFingerprint,
+          page,
+          site: siteInput,
+          palette,
+          content,
+        });
         return [
           {
             path: path.slice(1),
             dependencies,
             fingerprint,
-            generate: async () =>
-              renderOgImage(await layout, {
-                page: {
-                  title: entry.title,
-                  description: stringValue(entry.frontmatter.description),
-                  permalink: entry.permalink,
-                  language: entry.publicLocation.language,
-                  kind: "article",
-                  tags: entry.tags,
-                  author: stringValue(entry.frontmatter.author),
-                },
-                site: {
-                  title: site?.title ?? "",
-                  description: site?.description,
-                  author: site?.author,
-                  baseUrl: site?.baseUrl,
-                },
+            generate: async () => {
+              if (cache) {
+                try {
+                  const cached = await cache.get<{ pngBase64?: string }>(
+                    renderCacheKey,
+                  );
+                  if (typeof cached?.pngBase64 === "string") {
+                    return new Uint8Array(
+                      Buffer.from(cached.pngBase64, "base64"),
+                    );
+                  }
+                } catch {
+                  // Fall back to fresh render when cache is unavailable
+                }
+              }
+              const png = await renderOgImage(await layout, {
+                page,
+                site: siteInput,
                 palette,
                 content,
-              }),
+              });
+              if (cache) {
+                await cache
+                  .set(renderCacheKey, {
+                    pngBase64: Buffer.from(png).toString("base64"),
+                  })
+                  .catch(() => undefined);
+              }
+              return png;
+            },
           },
         ];
       });

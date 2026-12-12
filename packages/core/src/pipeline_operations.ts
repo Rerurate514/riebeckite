@@ -1,5 +1,9 @@
 import type { unified } from "unified";
 import {
+  createRemoteCacheBackend,
+  resolveRemoteCacheConfig,
+} from "./cache/remote_cache.js";
+import {
   type CachedContentDependency,
   type ContentDependencyTracker,
   createContentDependencyTracker,
@@ -247,6 +251,13 @@ export function cacheForImpl(
   const cached = m.pluginCaches.get(plugin.name);
   if (cached) return cached;
 
+  const remoteConfig = resolveRemoteCacheConfig(m.options.config);
+  const remote = remoteConfig
+    ? createRemoteCacheBackend(remoteConfig, {
+        tracer: observability.tracer,
+        logger: observability.logger.child({ plugin: plugin.name }),
+      })
+    : undefined;
   const cache = m.isBuildTime
     ? createPluginCache({
         pluginName: plugin.name,
@@ -254,6 +265,7 @@ export function cacheForImpl(
         cacheDirectory: resolvePluginCacheDirectory(m.options.config),
         tracer: observability.tracer,
         logger: observability.logger.child({ plugin: plugin.name }),
+        ...(remote ? { remote } : {}),
       })
     : createUnavailablePluginCache();
   m.pluginCaches.set(plugin.name, cache);

@@ -151,6 +151,32 @@ export function validateCache(
 
   validateOptionalBoolean(value.enabled, "cache.enabled", issues);
   validateOptionalString(value.directory, "cache.directory", issues);
+  validateRemoteCache(value.remote, issues);
+}
+
+export function validateRemoteCache(
+  value: unknown,
+  issues: ConfigValidationIssue[],
+): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    issues.push({ path: "cache.remote", message: "Expected an object." });
+    return;
+  }
+  validateRequiredString(value.url, "cache.remote.url", issues);
+  validateOptionalString(value.token, "cache.remote.token", issues);
+  validateOptionalBoolean(value.readOnly, "cache.remote.readOnly", issues);
+  if (
+    value.timeoutMs !== undefined &&
+    (typeof value.timeoutMs !== "number" ||
+      !Number.isFinite(value.timeoutMs) ||
+      value.timeoutMs <= 0)
+  ) {
+    issues.push({
+      path: "cache.remote.timeoutMs",
+      message: "Expected a positive number.",
+    });
+  }
 }
 
 export function validateProvenance(

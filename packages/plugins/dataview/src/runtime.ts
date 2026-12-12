@@ -4,6 +4,7 @@ import {
   type ContentSource,
   type Diagnostic,
   normalizeContentPath,
+  type OutputDependency,
   selectLocalizedEntries,
 } from "@riebeckite/core";
 import {
@@ -37,6 +38,7 @@ type DataviewRuntime = {
     diagnostics: Diagnostic[],
     context?: DataviewRuntimeContext,
   ): Promise<void>;
+  dependenciesFor(slug: string): readonly OutputDependency[];
 };
 
 const DATAVIEWJS_MARKER = "language-dataviewjs";
@@ -47,9 +49,11 @@ export function createDataviewRuntime(
   options: DataviewOptions = {},
 ): DataviewRuntime {
   const resolved = resolveDataviewOptions(options);
+  const dependenciesBySlug = new Map<string, readonly OutputDependency[]>();
 
   return {
     async resolve(manifest, diagnostics, context = {}) {
+      dependenciesBySlug.clear();
       const hasBlocks = manifest.entries.some(
         (entry) =>
           entry.html.includes(DATAVIEW_ATTRIBUTE) ||
@@ -71,6 +75,7 @@ export function createDataviewRuntime(
           continue;
         }
 
+        const deps: OutputDependency[] = [];
         const html = replacePlaceholders(
           entry,
           {
@@ -89,11 +94,18 @@ export function createDataviewRuntime(
           diagnostics,
           notes,
           buildTime,
+          deps,
         );
+        if (deps.length > 0) {
+          dependenciesBySlug.set(entry.slug, deps);
+        }
         if (html === entry.html) continue;
 
         entry.html = html;
       }
+    },
+    dependenciesFor(slug) {
+      return dependenciesBySlug.get(slug) ?? [];
     },
   };
 }
@@ -158,6 +170,7 @@ function replacePlaceholders(
   diagnostics: Diagnostic[],
   notes: ReadonlyMap<string, DataviewNote>,
   buildTime: Date,
+  dependencies: OutputDependency[],
 ): string {
   if (entry.html.includes(DATAVIEWJS_MARKER)) {
     diagnostics.push({
@@ -190,6 +203,7 @@ function replacePlaceholders(
       return renderDataviewError(message, source, options);
     }
 
+    dependencies.push(...dataviewSpecDependencies(parsed.spec));
     try {
       const selection = selectDataviewEntries(
         parsed.spec,
@@ -207,6 +221,33 @@ function replacePlaceholders(
       return renderDataviewError(message, source, options);
     }
   });
+}
+
+function dataviewSpecDependencies(spec: DataviewSpec): OutputDependency[] {
+  const first = spec.commands?.[0];
+  if (first?.kind !== "from") return [{ type: "global" }];
+  const extracted = extractPositiveFromDependencies(first.from);
+  return extracted ?? [{ type: "global" }];
+}
+
+function extractPositiveFromDependencies(
+  from: NonNullable<DataviewSpec["from"]>,
+): OutputDependency[] | undefined {
+  if (from.kind === "source") {
+    if (from.source.kind === "tag") {
+      return [{ type: "tag", tag: from.source.value.replace(/^#/, "") }];
+    }
+    if (from.source.kind === "folder") {
+      return [{ type: "folder", folder: from.source.value }];
+    }
+    return undefined;
+  }
+  if (from.kind === "or") {
+    const left = extractPositiveFromDependencies(from.left);
+    const right = extractPositiveFromDependencies(from.right);
+    return left && right ? [...left, ...right] : undefined;
+  }
+  return undefined;
 }
 
 function reportInvalid(

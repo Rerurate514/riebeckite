@@ -66,6 +66,7 @@ export function bases(options: BasesOptions = {}) {
     extendMarkdownPipeline: (pipeline) => {
       pipeline.use(remarkBases, { language });
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: (context) => {
       runtime.resolve(context.manifest, context.diagnostics, context.config);
     },

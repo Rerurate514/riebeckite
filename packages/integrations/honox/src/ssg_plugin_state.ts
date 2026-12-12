@@ -27,6 +27,11 @@ export type PendingOutputCache = {
   publicDir: string | false | undefined;
   configFile: string | undefined;
   publicationFingerprint?: string;
+  publicationSnapshot?: {
+    readonly entries: readonly unknown[];
+    readonly redirects: readonly unknown[];
+    readonly outputs: readonly unknown[];
+  };
   outputPlanInput: {
     inventory: SsgOutputChangeSet["affected"];
     affectedPaths: ReadonlySet<string>;

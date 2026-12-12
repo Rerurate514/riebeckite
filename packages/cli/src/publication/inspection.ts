@@ -16,6 +16,7 @@ import {
 import type { RiebeckiteProject } from "../application_root.js";
 import { readPublicationArtifact } from "./artifact.js";
 import { loadPublicationManifest } from "./manifest.js";
+import { readPublicationSnapshotCache } from "./snapshot_cache.js";
 import {
   publicationStateFile,
   readPublicationApprovals,
@@ -68,7 +69,16 @@ export async function inspectPublication(
     (options.at === undefined
       ? new Date()
       : resolvePublishingBuildTime(options.at));
-  const manifest = await loadPublicationManifest(project, buildTime);
+  const cachedSnapshot =
+    options.useBuildTime && options.at === undefined
+      ? await readPublicationSnapshotCache(project, {
+          markerCompletedAt: artifact.markerCompletedAt,
+          markerPublicationFingerprint: artifact.markerPublicationFingerprint,
+        })
+      : undefined;
+  const manifest = cachedSnapshot
+    ? undefined
+    : await loadPublicationManifest(project, buildTime);
   const history = await readPublicationHistory(project);
   const durableState = await readPublicationState(project, options.stateFile);
   const stateLocation = publicationStateFile(project, options.stateFile);
@@ -88,11 +98,27 @@ export async function inspectPublication(
       "Publication state is missing; using the local history snapshot. Restore the publication state branch for durable change detection.",
     );
   }
+  const snapshotData = cachedSnapshot
+    ? {
+        entries: cachedSnapshot.entries,
+        redirects: cachedSnapshot.redirects,
+        outputs: cachedSnapshot.outputs,
+      }
+    : (() => {
+        if (!manifest) {
+          throw new Error("Publication manifest was not loaded.");
+        }
+        return {
+          entries: publicationEntriesFromManifest(manifest),
+          redirects: publicationRedirectsFromManifest(manifest),
+          outputs: publicationOutputsFromManifest(manifest),
+        };
+      })();
   const plan = createPublicationPlan({
     buildTime,
-    entries: publicationEntriesFromManifest(manifest),
-    redirects: publicationRedirectsFromManifest(manifest),
-    outputs: publicationOutputsFromManifest(manifest),
+    entries: snapshotData.entries,
+    redirects: snapshotData.redirects,
+    outputs: snapshotData.outputs,
     ...(previous === undefined ? {} : { previous }),
     approvals,
     workflow: options.workflow,

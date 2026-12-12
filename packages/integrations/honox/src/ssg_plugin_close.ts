@@ -4,6 +4,7 @@ import {
   findOversizedAssets,
   formatBytes,
 } from "./ssg/build_output.js";
+import { saveClientBuildCache } from "./ssg/client_build_cache.js";
 import {
   fingerprintDirectory,
   fingerprintOutputDirectory,
@@ -15,9 +16,11 @@ import {
   measureSync,
   writeSsgOutputMetrics,
 } from "./ssg/runtime_metrics.js";
+import { parseSsgShard, writeShardManifest } from "./ssg/shard.js";
 import {
   assertRequiredOutputsWereGenerated,
   writePublicationMarker,
+  writePublicationSnapshotFile,
 } from "./ssg_plugin_helpers.js";
 import type { SsgPluginLogger, SsgPluginState } from "./ssg_plugin_state.js";
 
@@ -117,6 +120,17 @@ export async function closeSsgBundle(
       0,
       process.memoryUsage().rss - outputPlanRssBefore,
     );
+    const shard = parseSsgShard();
+    if (shard) {
+      await writeShardManifest(
+        outputCache.outDir,
+        shard,
+        Object.keys(finalOutputInventory),
+      );
+      await state.artifactWriter.publish();
+      published = true;
+      return;
+    }
     assertRequiredOutputsWereGenerated(outputPlanComparison);
     const publicDir = outputCache.publicDir;
     outputCache.state.publicDirectory = publicDir
@@ -141,14 +155,41 @@ export async function closeSsgBundle(
         }`,
       );
     }
+    if (
+      outputCache.state.bundleFingerprint &&
+      outputCache.configFile &&
+      outputCache.state.clientManifestFingerprint
+    ) {
+      await saveClientBuildCache({
+        root: state.resolvedConfig.root,
+        sourceDirectory: outputCache.outDir,
+        bundleFingerprint: outputCache.state.bundleFingerprint,
+        configFile: outputCache.configFile,
+      });
+    }
     await state.artifactWriter.publish();
     published = true;
-    await writePublicationMarker({
+    const markerCompletedAt = await writePublicationMarker({
       root: state.resolvedConfig.root,
       outputDirectory,
       publicationFingerprint: outputCache.publicationFingerprint,
       artifactFingerprint,
       warn: (message) => plugin.warn(message),
+    });
+    const contentConfig = (
+      outputCache.content as
+        | {
+            pipelineOptions?: { config?: { content?: { directory?: string } } };
+          }
+        | undefined
+    )?.pipelineOptions?.config;
+    await writePublicationSnapshotFile({
+      root: state.resolvedConfig.root,
+      contentRoot: contentConfig?.content?.directory,
+      configFile: outputCache.configFile,
+      markerCompletedAt,
+      publicationFingerprint: outputCache.publicationFingerprint,
+      snapshot: outputCache.publicationSnapshot,
     });
   } finally {
     if (!published) await state.artifactWriter?.discard();

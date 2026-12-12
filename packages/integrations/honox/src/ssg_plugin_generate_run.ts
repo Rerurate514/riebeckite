@@ -1,8 +1,10 @@
 import { relative } from "node:path";
+import { runConcurrent } from "./ssg/concurrency.js";
 import { fingerprintOutputContent } from "./ssg/inventory.js";
 import { resolveOutputCacheEntryPath } from "./ssg/output_cache.js";
 import { runSsg } from "./ssg/runner.js";
 import { measure } from "./ssg/runtime_metrics.js";
+import { parseSsgShard } from "./ssg/shard.js";
 import type { SsgGeneration } from "./ssg_plugin_generate_prepare.js";
 import {
   emitGeneratedOutputs,
@@ -89,82 +91,87 @@ export async function runSsgGeneration(
     manifestHookMetrics?.manifestHookDurationMs ?? 0;
   ctx.metrics.manifestHookPlugins = manifestHookMetrics?.byPlugin ?? {};
 
-  const emittedGeneratedOutputCount = await measure(
-    ctx.timingsMs,
-    "generatedOutputs",
-    () =>
-      emitGeneratedOutputs(
-        ctx.module,
-        async (asset) => {
-          if (!ctx.artifactWriter) {
-            throw new Error(
-              "Riebeckite SSG artifact writer was not initialized.",
-            );
-          }
-          const writer = ctx.artifactWriter;
-          await measure(ctx.timingsMs, "outputWrite", () =>
-            writer.write(asset.fileName, asset.source),
-          );
-          const checksum = fingerprintOutputContent(asset.source);
-          ctx.outputChecksums.set(asset.fileName, checksum);
-          ctx.metrics.emittedOutputCount += 1;
-          ctx.nextOutputCache.outputs[asset.fileName] = outputCacheEntryFor(
-            previousOutputCache,
-            asset.fileName,
-            checksum,
-          );
-        },
-        ctx.canUseIncremental
-          ? new Set(
-              (outputChangeSet?.affected ?? [])
-                .filter((output) => output.kind === "generated")
-                .map((output) => output.path),
-            )
-          : undefined,
-        ctx.siteOwnedOutputPaths,
-        (path) => ctx.shadowedOutputs.add(path),
-      ),
-  );
+  const shard = parseSsgShard();
+  const emittedGeneratedOutputCount =
+    shard && shard.index > 1
+      ? 0
+      : await measure(ctx.timingsMs, "generatedOutputs", () =>
+          emitGeneratedOutputs(
+            ctx.module,
+            async (asset) => {
+              if (!ctx.artifactWriter) {
+                throw new Error(
+                  "Riebeckite SSG artifact writer was not initialized.",
+                );
+              }
+              const writer = ctx.artifactWriter;
+              await measure(ctx.timingsMs, "outputWrite", () =>
+                writer.write(asset.fileName, asset.source),
+              );
+              const checksum = fingerprintOutputContent(asset.source);
+              ctx.outputChecksums.set(asset.fileName, checksum);
+              ctx.metrics.emittedOutputCount += 1;
+              ctx.nextOutputCache.outputs[asset.fileName] = outputCacheEntryFor(
+                previousOutputCache,
+                asset.fileName,
+                checksum,
+              );
+            },
+            ctx.canUseIncremental
+              ? new Set(
+                  (outputChangeSet?.affected ?? [])
+                    .filter((output) => output.kind === "generated")
+                    .map((output) => output.path),
+                )
+              : undefined,
+            ctx.siteOwnedOutputPaths,
+            (path) => ctx.shadowedOutputs.add(path),
+          ),
+        );
   if (!outputChangeSet)
     ctx.metrics.candidateOutputCount =
       result.files.length + emittedGeneratedOutputCount;
   if (ctx.canUseIncremental && outputChangeSet && previousOutputCache) {
     await measure(ctx.timingsMs, "unchangedOutputReuse", async () => {
-      for (const output of outputChangeSet.unchanged) {
-        const path = output.path;
-        if (ctx.siteOwnedOutputPaths.has(path)) {
-          ctx.shadowedOutputs.add(path);
-          continue;
-        }
-        const cached = previousOutputCache.outputs[path];
-        if (!cached) continue;
-        if (!ctx.artifactWriter) {
-          throw new Error(
-            "Riebeckite SSG artifact writer was not initialized.",
-          );
-        }
-        const writer = ctx.artifactWriter;
-        await measure(ctx.timingsMs, "outputWrite", () =>
-          writer.copyFileFrom(
-            resolveOutputCacheEntryPath(ctx.outputCachePath, cached),
-            path,
-          ),
-        );
-        ctx.outputChecksums.set(path, cached.checksum);
-        ctx.metrics.emittedOutputCount += 1;
-        ctx.metrics.reusedOutputCount += 1;
-        ctx.nextOutputCache.outputs[path] = cached;
-      }
-    });
-  }
-  if (outputChangeSet) {
-    for (const output of outputChangeSet.removed) {
-      if (ctx.siteOwnedOutputPaths.has(output.path)) continue;
       if (!ctx.artifactWriter) {
         throw new Error("Riebeckite SSG artifact writer was not initialized.");
       }
-      await ctx.artifactWriter.remove(output.path);
-      ctx.metrics.deletedOutputCount += 1;
+      const writer = ctx.artifactWriter;
+      const reusableOutputs = outputChangeSet.unchanged.filter((output) => {
+        if (ctx.siteOwnedOutputPaths.has(output.path)) {
+          ctx.shadowedOutputs.add(output.path);
+          return false;
+        }
+        return previousOutputCache.outputs[output.path] !== undefined;
+      });
+      await runConcurrent(reusableOutputs, 24, async (output) => {
+        const outputPath = output.path;
+        const cached = previousOutputCache.outputs[outputPath];
+        if (!cached) return;
+        await measure(ctx.timingsMs, "outputWrite", () =>
+          writer.copyFileFrom(
+            resolveOutputCacheEntryPath(ctx.outputCachePath, cached),
+            outputPath,
+          ),
+        );
+        ctx.outputChecksums.set(outputPath, cached.checksum);
+        ctx.metrics.emittedOutputCount += 1;
+        ctx.metrics.reusedOutputCount += 1;
+        ctx.nextOutputCache.outputs[outputPath] = cached;
+      });
+    });
+  }
+  if (outputChangeSet && outputChangeSet.removed.length > 0) {
+    if (!ctx.artifactWriter) {
+      throw new Error("Riebeckite SSG artifact writer was not initialized.");
     }
+    const writer = ctx.artifactWriter;
+    const removable = outputChangeSet.removed.filter(
+      (output) => !ctx.siteOwnedOutputPaths.has(output.path),
+    );
+    await runConcurrent(removable, 24, async (output) => {
+      await writer.remove(output.path);
+      ctx.metrics.deletedOutputCount += 1;
+    });
   }
 }

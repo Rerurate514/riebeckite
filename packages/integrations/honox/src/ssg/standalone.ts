@@ -1,8 +1,12 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, type Plugin, type ResolvedConfig } from "vite";
+import {
+  restoreStandaloneSsgBundleFromCache,
+  saveStandaloneSsgBundleToCache,
+} from "./standalone_cache.js";
 import type { SsgModule } from "./types.js";
 
 const standaloneSsgMode = "riebeckite-ssr";
@@ -19,6 +23,8 @@ export async function loadStandaloneSsgBundle(input: {
   readonly entry: string;
   readonly outputDirectory: string;
   readonly clientOutputDirectory?: string;
+  readonly cacheKey?: string;
+  readonly useCache?: boolean;
   readonly config?: Pick<
     ResolvedConfig,
     "define" | "oxc" | "plugins" | "resolve"
@@ -26,6 +32,35 @@ export async function loadStandaloneSsgBundle(input: {
 }): Promise<StandaloneSsgBundle> {
   const root = resolve(input.root);
   const outputDirectory = resolve(input.outputDirectory);
+  const canUseCache =
+    input.useCache !== false &&
+    Boolean(input.cacheKey) &&
+    process.env.RIEBECKITE_SSG_FULL_REGENERATION !== "1" &&
+    process.env.RIEBECKITE_DISABLE_SSR_BUNDLE_CACHE !== "1";
+
+  if (canUseCache && input.cacheKey) {
+    const restored = await restoreStandaloneSsgBundleFromCache({
+      root,
+      cacheKey: input.cacheKey,
+      targetDirectory: outputDirectory,
+    });
+    if (restored) {
+      try {
+        const cachedModule = (await import(
+          standaloneSsgModuleUrl(outputDirectory)
+        )) as SsgModule;
+        if (cachedModule.default) {
+          return { app: cachedModule.default, module: cachedModule };
+        }
+      } catch {
+        // Fall through to clean Vite build if cached bundle failed to load
+      }
+      await rm(outputDirectory, { recursive: true, force: true }).catch(
+        () => undefined,
+      );
+    }
+  }
+
   await mkdir(outputDirectory, { recursive: true });
   await build({
     root,
@@ -68,6 +103,13 @@ export async function loadStandaloneSsgBundle(input: {
     },
     environments: { ssr: { resolve: { noExternal: true } } },
   });
+  if (input.useCache !== false && input.cacheKey) {
+    await saveStandaloneSsgBundleToCache({
+      root,
+      cacheKey: input.cacheKey,
+      sourceDirectory: outputDirectory,
+    });
+  }
   const module = (await import(
     standaloneSsgModuleUrl(outputDirectory)
   )) as SsgModule;

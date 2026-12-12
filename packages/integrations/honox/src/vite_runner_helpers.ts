@@ -3,6 +3,7 @@ import path from "node:path";
 import type { ResolvedRiebeckiteConfig, Tracer } from "@riebeckite/core";
 import type { RiebeckiteConfigLoaderOptions } from "./config_loader.js";
 import { verifyClientBuildArtifacts } from "./ssg/build_output.js";
+import { canReuseCachedClientBuild } from "./ssg/client_build_cache.js";
 import { computeBundleFingerprint } from "./ssg/inventory.js";
 import { loadOutputCacheMetadata } from "./ssg/output_cache.js";
 
@@ -79,16 +80,25 @@ export async function canReuseClientBuild(input: {
   const cache = await loadOutputCacheMetadata(
     path.join(root, ".riebeckite", "ssg-output-cache.json"),
   );
-  if (!cache?.bundleFingerprint || !cache.configFile) return false;
-  if (
-    cache.bundleFingerprint !==
-    (await computeBundleFingerprint(root, cache.configFile))
-  ) {
-    return false;
+  if (cache?.bundleFingerprint && cache.configFile) {
+    const currentFingerprint = await computeBundleFingerprint(
+      root,
+      cache.configFile,
+    );
+    if (
+      cache.bundleFingerprint === currentFingerprint &&
+      (await verifyClientBuildArtifacts({
+        outDir: input.outputDirectory,
+        expectedInventory: cache.finalOutputInventory ?? {},
+      }))
+    ) {
+      return true;
+    }
   }
-  return await verifyClientBuildArtifacts({
-    outDir: input.outputDirectory,
-    expectedInventory: cache.finalOutputInventory ?? {},
+  return await canReuseCachedClientBuild({
+    root,
+    computeFingerprint: (configFile) =>
+      computeBundleFingerprint(root, configFile),
   });
 }
 

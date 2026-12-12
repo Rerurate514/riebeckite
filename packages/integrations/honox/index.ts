@@ -7,6 +7,11 @@ export {
   fingerprintDirectory,
   fingerprintOutputDirectory,
 } from "./src/ssg/inventory.js";
+export type { SsgShardSpec } from "./src/ssg/shard.js";
+export {
+  mergeSsgShardDirectories,
+  parseSsgShard,
+} from "./src/ssg/shard.js";
 export {
   createRiebeckiteSsg,
   defaultSsgEntry,

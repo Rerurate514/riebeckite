@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Tracer } from "@riebeckite/core";
 import { build, createServer, type Plugin } from "vite";
 import { loadRiebeckiteConfig, resolveHonoxConfig } from "./config_loader.js";
+import { restoreClientBuildCacheTo } from "./ssg/client_build_cache.js";
 import { createClientManifestPlugin } from "./ssg/standalone.js";
 import {
   findWorkspaceRoot,
@@ -127,7 +128,28 @@ export async function buildHonoxApplication(
       ".riebeckite",
       "build-output-client",
     );
-    if (!options.reuseClientBuild) {
+    const resolvedOutDir = path.resolve(
+      options.outputDirectory ?? path.join(root, "dist"),
+    );
+    let clientReusedFromDist = false;
+    let clientReusedFromCache = false;
+    if (options.reuseClientBuild) {
+      const distManifest = path.join(resolvedOutDir, ".vite", "manifest.json");
+      const distHasManifest = await fs
+        .stat(distManifest)
+        .then((info) => info.isFile())
+        .catch(() => false);
+      if (distHasManifest) {
+        clientReusedFromDist = true;
+      } else {
+        await fs.rm(clientOutputDirectory, { recursive: true, force: true });
+        clientReusedFromCache = await restoreClientBuildCacheTo({
+          root,
+          targetDirectory: clientOutputDirectory,
+        });
+      }
+    }
+    if (!clientReusedFromDist && !clientReusedFromCache) {
       await runTraced(options.tracer, "integration.honox.client_build", () =>
         build({ root, mode: "client" }),
       );
@@ -138,12 +160,8 @@ export async function buildHonoxApplication(
       "client-build",
     );
     await fs.rm(stableClientDirectory, { recursive: true, force: true });
-    const sourceManifest = options.reuseClientBuild
-      ? path.join(
-          path.resolve(options.outputDirectory ?? path.join(root, "dist")),
-          ".vite",
-          "manifest.json",
-        )
+    const sourceManifest = clientReusedFromDist
+      ? path.join(resolvedOutDir, ".vite", "manifest.json")
       : path.join(clientOutputDirectory, ".vite", "manifest.json");
     try {
       await fs.mkdir(path.join(stableClientDirectory, ".vite"), {

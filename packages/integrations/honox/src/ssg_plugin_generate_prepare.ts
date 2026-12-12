@@ -19,6 +19,7 @@ import {
 } from "./ssg/output_cache.js";
 import { measure } from "./ssg/runtime_metrics.js";
 import { loadStandaloneSsgBundle } from "./ssg/standalone.js";
+import { computeStandaloneSsgCacheKey } from "./ssg/standalone_cache.js";
 import type {
   OutputCacheDecision,
   SsgOutputChangeSet,
@@ -59,12 +60,26 @@ export async function prepareSsgGeneration(
     plugin,
     `SSR noExternal=${formatSsrNoExternal()} · client manifest ${state.clientBuildArtifacts ? "restored" : "not found"}`,
   );
+  const appFingerprint = await measure(timingsMs, "appFingerprint", () =>
+    computeAppFingerprint(config.root, config.configFile),
+  );
+  const bundleFingerprint = await measure(timingsMs, "bundleFingerprint", () =>
+    computeBundleFingerprint(config.root, config.configFile, appFingerprint),
+  );
+  const standaloneCacheKey = computeStandaloneSsgCacheKey({
+    root: config.root,
+    entry: state.entry,
+    bundleFingerprint,
+    clientManifestFingerprint: state.clientBuildArtifacts?.manifestFingerprint,
+    config,
+  });
   const { app, module } = await measure(timingsMs, "ssrModuleLoad", () =>
     loadStandaloneSsgBundle({
       root: config.root,
       entry: state.entry,
       outputDirectory: bundleDirectory,
       clientOutputDirectory: outDir,
+      cacheKey: standaloneCacheKey,
       config,
     }),
   );
@@ -83,12 +98,6 @@ export async function prepareSsgGeneration(
   ) {
     await state.artifactWriter.copyFrom(previousOutputDirectory);
   }
-  const appFingerprint = await measure(timingsMs, "appFingerprint", () =>
-    computeAppFingerprint(config.root, config.configFile),
-  );
-  const bundleFingerprint = await measure(timingsMs, "bundleFingerprint", () =>
-    computeBundleFingerprint(config.root, config.configFile),
-  );
   const outputCachePath = join(
     config.root,
     ".riebeckite",

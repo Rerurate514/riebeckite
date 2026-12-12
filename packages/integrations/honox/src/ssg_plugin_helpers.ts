@@ -1,4 +1,13 @@
-import { lstat, mkdir, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { OutputCacheState } from "./ssg/output_cache.js";
 import type { GeneratedOutputAsset, SsgModule } from "./ssg/types.js";
@@ -102,14 +111,16 @@ export async function writePublicationMarker(input: {
   readonly outputDirectory: string;
   readonly publicationFingerprint?: string;
   readonly artifactFingerprint?: string;
+  readonly completedAt?: Date;
   readonly warn: (message: string) => void;
-}): Promise<void> {
+}): Promise<string | undefined> {
   const {
     BUILD_OUTPUT_MARKER_FILE,
     createBuildOutputMarker,
     serializeBuildOutputMarker,
   } = await import("@riebeckite/core");
   const path = join(input.root, ".riebeckite", BUILD_OUTPUT_MARKER_FILE);
+  const completedAt = input.completedAt ?? new Date();
   try {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(
@@ -123,16 +134,121 @@ export async function writePublicationMarker(input: {
           ...(input.artifactFingerprint === undefined
             ? {}
             : { artifactFingerprint: input.artifactFingerprint }),
-          completedAt: new Date(),
+          completedAt,
         }),
       ),
       "utf8",
     );
+    return completedAt.toISOString();
   } catch (error) {
     input.warn(
       `Could not write the publication marker; publish will rebuild before deploying. ${
         error instanceof Error ? error.message : String(error)
       }`,
     );
+    return undefined;
   }
+}
+
+export async function writePublicationSnapshotFile(input: {
+  readonly root: string;
+  readonly contentRoot?: string;
+  readonly configFile?: string;
+  readonly markerCompletedAt?: string;
+  readonly publicationFingerprint?: string;
+  readonly snapshot?: {
+    readonly entries: readonly unknown[];
+    readonly redirects: readonly unknown[];
+    readonly outputs: readonly unknown[];
+  };
+}): Promise<void> {
+  if (
+    !input.markerCompletedAt ||
+    !input.publicationFingerprint ||
+    !input.snapshot ||
+    !input.contentRoot
+  ) {
+    return;
+  }
+  const buildDir = join(input.root, ".riebeckite", "build");
+  const contentStatePath = join(buildDir, "content-state.json");
+  const contentStateBytes = await readFile(contentStatePath).catch(
+    () => undefined,
+  );
+  if (!contentStateBytes) return;
+  const contentStateChecksum = createHash("sha256")
+    .update(contentStateBytes)
+    .digest("hex");
+  const contentTreeFingerprint = await computeContentTreeStatFingerprint(
+    input.contentRoot,
+    input.configFile,
+  );
+  if (!contentTreeFingerprint) return;
+
+  const targetPath = join(buildDir, "publication-snapshot.json");
+  const tempPath = `${targetPath}.${randomUUID()}.tmp`;
+  const payload = {
+    version: 1,
+    contentStateChecksum,
+    contentTreeFingerprint,
+    markerCompletedAt: input.markerCompletedAt,
+    publicationFingerprint: input.publicationFingerprint,
+    entries: input.snapshot.entries,
+    redirects: input.snapshot.redirects,
+    outputs: input.snapshot.outputs,
+  };
+  try {
+    await mkdir(buildDir, { recursive: true });
+    await writeFile(tempPath, `${JSON.stringify(payload)}\n`, "utf8");
+    await rename(tempPath, targetPath);
+  } catch {
+    await rm(tempPath, { force: true }).catch(() => undefined);
+  }
+}
+
+async function computeContentTreeStatFingerprint(
+  contentRoot: string,
+  configFile?: string,
+): Promise<string | undefined> {
+  const hash = createHash("sha256");
+  if (configFile) {
+    const info = await lstat(configFile).catch(() => undefined);
+    if (info?.isFile()) {
+      hash.update(`config:${info.size}:${info.mtimeMs}\0`);
+    }
+  }
+  const files: { rel: string; size: number; mtimeMs: number }[] = [];
+  const walk = async (directory: string, prefix: string): Promise<void> => {
+    const entries = await readdir(directory, { withFileTypes: true }).catch(
+      () => undefined,
+    );
+    if (!entries) return;
+    for (const entry of entries) {
+      if (
+        entry.name === ".riebeckite" ||
+        entry.name === ".git" ||
+        entry.name === "node_modules"
+      ) {
+        continue;
+      }
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const full = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await walk(full, rel);
+      } else if (entry.isFile()) {
+        const info = await lstat(full).catch(() => undefined);
+        if (info?.isFile()) {
+          files.push({ rel, size: info.size, mtimeMs: info.mtimeMs });
+        }
+      }
+    }
+  };
+  const rootInfo = await lstat(contentRoot).catch(() => undefined);
+  if (!rootInfo?.isDirectory()) return undefined;
+  await walk(contentRoot, "");
+  files.sort((left, right) => left.rel.localeCompare(right.rel));
+  for (const file of files) {
+    hash.update(`${file.rel}\0${file.size}\0${file.mtimeMs}\0`);
+  }
+  return hash.digest("hex");
 }

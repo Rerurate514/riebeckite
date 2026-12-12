@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
+import { runConcurrent } from "./concurrency.js";
 import { isMissingDirectoryError } from "./file_system.js";
 import type { NoChangeFastPathOutputMetrics } from "./types.js";
 
@@ -50,9 +51,13 @@ export async function computeAppFingerprint(
 export async function computeBundleFingerprint(
   root: string,
   configFile: string | undefined,
+  precomputedAppFingerprint?: string,
 ): Promise<string> {
   const hash = createHash("sha256");
-  hash.update(await computeAppFingerprint(root, configFile));
+  hash.update(
+    precomputedAppFingerprint ??
+      (await computeAppFingerprint(root, configFile)),
+  );
   const files = [
     ...(await findBundleInputFiles(root)),
     ...(await findLocalPackageInputFiles(root)),
@@ -111,6 +116,7 @@ export async function fingerprintOutputDirectory(
   );
   if (!entries) return {};
   const inventory: Record<string, string> = {};
+  const filesToHash: { file: string; relativePath: string }[] = [];
   for (const entry of entries) {
     const file = join(directory, entry.name);
     const relativePath = join(relativeDirectory, entry.name).replaceAll(
@@ -135,16 +141,19 @@ export async function fingerprintOutputDirectory(
         inventory[relativePath] = knownChecksum;
         continue;
       }
-      const hashedAt = performance.now();
-      const content = await readFile(file);
-      inventory[relativePath] = fingerprintOutputContent(content);
-      if (metrics) {
-        metrics.outputHashValidationDurationMs += performance.now() - hashedAt;
-        metrics.outputFilesHashed += 1;
-        metrics.outputBytesHashed += content.length;
-      }
+      filesToHash.push({ file, relativePath });
     }
   }
+  await runConcurrent(filesToHash, 24, async ({ file, relativePath }) => {
+    const hashedAt = performance.now();
+    const content = await readFile(file);
+    inventory[relativePath] = fingerprintOutputContent(content);
+    if (metrics) {
+      metrics.outputHashValidationDurationMs += performance.now() - hashedAt;
+      metrics.outputFilesHashed += 1;
+      metrics.outputBytesHashed += content.length;
+    }
+  });
   return inventory;
 }
 

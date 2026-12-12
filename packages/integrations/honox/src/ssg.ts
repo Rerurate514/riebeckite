@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import type { Plugin } from "vite";
 import { type RiebeckiteSsgOptions, riebeckiteSsg } from "./ssg_plugin.js";
 
@@ -27,8 +28,10 @@ export function riebeckiteSsgExtensionMap(): Record<string, string> {
 export function createRiebeckiteSsg(
   options: RiebeckiteSsgOptions = {},
 ): Plugin {
+  const defaultConcurrency = Math.max(4, Math.min(16, availableParallelism()));
   return riebeckiteSsg({
     ...options,
+    concurrency: options.concurrency ?? defaultConcurrency,
     entry: options.entry ?? defaultSsgEntry,
     extensionMap: {
       ...riebeckiteSsgExtensionMap(),

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { runConcurrent } from "./concurrency.js";
 import { resolveWithinDirectory } from "./file_system.js";
 import {
   isRegularFile,
@@ -51,9 +52,10 @@ export async function matchingOutputChecksums(
 ): Promise<ReadonlyMap<string, string>> {
   const checksums = new Map<string, string>();
   if (!stats) return checksums;
-  for (const [outputPath, checksum] of Object.entries(inventory)) {
+  const entries = Object.entries(inventory);
+  await runConcurrent(entries, 32, async ([outputPath, checksum]) => {
     const expected = stats[outputPath];
-    if (!expected) continue;
+    if (!expected) return;
     const info = await lstat(
       resolveWithinDirectory(
         outputDirectory,
@@ -68,7 +70,7 @@ export async function matchingOutputChecksums(
     ) {
       checksums.set(outputPath, checksum);
     }
-  }
+  });
   return checksums;
 }
 
@@ -77,7 +79,8 @@ export async function collectOutputFileStats(
   inventory: Readonly<Record<string, string>>,
 ): Promise<Record<string, OutputFileStats>> {
   const stats: Record<string, OutputFileStats> = {};
-  for (const outputPath of Object.keys(inventory)) {
+  const paths = Object.keys(inventory);
+  await runConcurrent(paths, 32, async (outputPath) => {
     const info = await lstat(
       resolveWithinDirectory(
         outputDirectory,
@@ -91,7 +94,7 @@ export async function collectOutputFileStats(
         modifiedAtMs: info.mtimeMs,
       };
     }
-  }
+  });
   return stats;
 }
 

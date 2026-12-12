@@ -1,5 +1,6 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
+import { runConcurrent } from "./concurrency.js";
 import {
   assertSafeLogicalOutputPath,
   ensureOutputCacheEntriesDirectory,
@@ -28,8 +29,9 @@ export async function saveOutputCacheEntries(
   timingsMs: Record<string, number> | undefined,
 ): Promise<Record<string, OutputCacheEntry>> {
   await ensureOutputCacheEntriesDirectory(directory);
-  const entries: Record<string, OutputCacheEntry> = {};
-  for (const outputPath of Object.keys(outputs).sort()) {
+  const sortedPaths = Object.keys(outputs).sort();
+  const resolved = new Map<string, OutputCacheEntry>();
+  await runConcurrent(sortedPaths, 24, async (outputPath) => {
     assertSafeLogicalOutputPath(outputPath);
     const existing = outputs[outputPath];
     if (existing.cachePath && existing.checksum) {
@@ -44,8 +46,8 @@ export async function saveOutputCacheEntries(
         join(directory, existing.cachePath),
       );
       if (cached) {
-        entries[outputPath] = cached;
-        continue;
+        resolved.set(outputPath, cached);
+        return;
       }
     }
     const source = resolveOutputCacheFile(outputDirectory, outputPath);
@@ -58,16 +60,24 @@ export async function saveOutputCacheEntries(
       if (!cachedChecksum) {
         throw new Error(`Could not checksum cached output: ${outputPath}`);
       }
-      entries[outputPath] = await withOutputCacheEntryStat(
-        { cachePath, checksum: cachedChecksum },
-        destination,
+      resolved.set(
+        outputPath,
+        await withOutputCacheEntryStat(
+          { cachePath, checksum: cachedChecksum },
+          destination,
+        ),
       );
-      continue;
+      return;
     }
-    entries[outputPath] = await withOutputCacheEntryStat(
-      { cachePath, checksum },
-      destination,
+    resolved.set(
+      outputPath,
+      await withOutputCacheEntryStat({ cachePath, checksum }, destination),
     );
+  });
+  const entries: Record<string, OutputCacheEntry> = {};
+  for (const outputPath of sortedPaths) {
+    const entry = resolved.get(outputPath);
+    if (entry) entries[outputPath] = entry;
   }
   return entries;
 }

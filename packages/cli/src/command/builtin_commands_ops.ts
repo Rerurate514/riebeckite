@@ -36,14 +36,40 @@ export function buildCommand(): CliCommandDefinition {
       cliBoolean("full", {
         description: "Run the full production build.",
       }),
+      cliString("shard", {
+        description:
+          "Render only one shard of routes for parallel CI builds (e.g. 1/4).",
+        valueName: "index/total",
+      }),
+      cliString("merge-shards", {
+        description:
+          "Merge sharded build output directories into the site output directory.",
+        valueName: "directory",
+        repeatable: true,
+      }),
     ],
+    validate(input) {
+      if (
+        input.options.shard &&
+        Array.isArray(input.options.mergeShards) &&
+        input.options.mergeShards.length > 0
+      ) {
+        return "--shard cannot be combined with --merge-shards.";
+      }
+      return undefined;
+    },
     examples: [
       cliExample("riebeckite build"),
       cliExample("riebeckite build --full"),
+      cliExample("riebeckite build --shard 1/4"),
     ],
     async handler(context, input) {
       const { runBuild } = await import("../commands/build.js");
-      await runBuild(await project(context), { full: input.options.full });
+      await runBuild(await project(context), {
+        full: input.options.full,
+        shard: input.options.shard,
+        mergeShards: input.options.mergeShards as readonly string[] | undefined,
+      });
     },
   });
 }

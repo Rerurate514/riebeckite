@@ -1,5 +1,8 @@
 import { useSiteContext, useUiLabels } from "@riebeckite/ui";
+import { raw } from "hono/html";
+import { renderToString } from "hono/jsx/dom/server";
 import { navigationLabels } from "../src/labels.js";
+import { isStaticNavigation } from "../src/navigation.js";
 import type { NavigationItem } from "../src/types.js";
 
 export type SidebarNavigationProps = {
@@ -51,7 +54,8 @@ export function SidebarNavigation(props: SidebarNavigationProps) {
       ) : null}
       <SidebarItems
         items={props.items}
-        path={path}
+        path={normalizePath(stripLanguagePrefix(path, language))}
+        labels={labels}
         language={language}
         collapsible={collapsible}
         nativeDetails={nativeDetails}
@@ -63,6 +67,7 @@ export function SidebarNavigation(props: SidebarNavigationProps) {
 }
 
 type SidebarItemsProps = {
+  readonly labels: { collapse: string; expand: string };
   readonly items: readonly NavigationItem[];
   readonly path: string;
   readonly language?: string;
@@ -72,33 +77,58 @@ type SidebarItemsProps = {
   readonly keyPath: string;
 };
 
+const inactiveLeaves = new WeakMap<
+  NavigationItem,
+  { keyPath: string; html: ReturnType<typeof raw> }
+>();
+
 function SidebarItems(props: SidebarItemsProps) {
+  const reuse = isStaticNavigation();
   return (
     <ul class="rb-sidebar-navigation__list">
-      {props.items.map((item, index) => (
-        <SidebarItem
-          item={item}
-          path={props.path}
-          language={props.language}
-          collapsible={props.collapsible}
-          nativeDetails={props.nativeDetails}
-          autoExpandActive={props.autoExpandActive}
-          keyPath={`${props.keyPath}/${item.href ?? `group-${index}`}`}
-          key={`${item.href ?? item.label}-${index}`}
-        />
-      ))}
+      {props.items.map((item, index) => {
+        const keyPath = `${props.keyPath}/${item.href ?? `group-${index}`}`;
+        const active = item.href
+          ? isActive(item.href, props.path, props.language)
+          : false;
+        if (!reuse || active || item.children?.length) {
+          return (
+            <SidebarItem
+              {...props}
+              item={item}
+              active={active}
+              keyPath={keyPath}
+              key={`${item.href ?? item.label}-${index}`}
+            />
+          );
+        }
+        const cached = inactiveLeaves.get(item);
+        if (cached?.keyPath === keyPath) return cached.html;
+        const html = raw(
+          renderToString(
+            <SidebarItem
+              {...props}
+              item={item}
+              active={false}
+              keyPath={keyPath}
+            />,
+          ),
+        );
+        inactiveLeaves.set(item, { keyPath, html });
+        return html;
+      })}
     </ul>
   );
 }
 
 function SidebarItem(
-  props: Omit<SidebarItemsProps, "items"> & { readonly item: NavigationItem },
+  props: Omit<SidebarItemsProps, "items"> & {
+    readonly item: NavigationItem;
+    readonly active: boolean;
+  },
 ) {
   const children = props.item.children ?? [];
-  const labels = useUiLabels(navigationLabels);
-  const active = props.item.href
-    ? isActive(props.item.href, props.path, props.language)
-    : false;
+  const { labels, active } = props;
   const activeBranch =
     active ||
     children.some((item) => containsActive(item, props.path, props.language));
@@ -184,10 +214,9 @@ function containsActive(
   );
 }
 
-function isActive(href: string, path: string, language?: string): boolean {
+function isActive(href: string, current: string, language?: string): boolean {
   if (!href.startsWith("/")) return false;
   const target = normalizePath(stripLanguagePrefix(href, language));
-  const current = normalizePath(stripLanguagePrefix(path, language));
   return current === target;
 }
 

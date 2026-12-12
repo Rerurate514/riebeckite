@@ -67,13 +67,17 @@
     "tsx": "^4.22.4"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "executableFiles": [
+      "native/bin/riebeckite-inventory"
+    ]
   },
   "files": [
     "LICENSE",
     "README.md",
     "README_ja.md",
     "dist",
+    "native/bin",
     "style.css"
   ],
   "scripts": {

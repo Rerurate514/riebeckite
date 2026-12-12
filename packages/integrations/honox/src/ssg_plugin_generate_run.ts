@@ -22,6 +22,11 @@ export async function runSsgGeneration(
 ): Promise<void> {
   const outputChangeSet = ctx.outputChangeSet;
   const previousOutputCache = ctx.previousOutputCache;
+  const inspectHtml =
+    process.env.RIEBECKITE_SSG_DIAGNOSTICS === "1" ||
+    ctx.module.config?.plugins?.some(
+      (plugin) => typeof plugin.inspectGeneratedHtml === "function",
+    );
   const result = await measure(ctx.timingsMs, "toSSG", () =>
     runSsg({
       app: ctx.app,
@@ -48,7 +53,8 @@ export async function runSsgGeneration(
           ctx.metrics.renderedOutputCount += 1;
           ctx.metrics.renderedRouteCount += 1;
           ctx.metrics.htmlOutputCount += 1;
-          ctx.generatedHtml.push({ path: fileName, html: data });
+          if (inspectHtml)
+            ctx.generatedHtml.push({ path: fileName, html: data });
         } else {
           ctx.metrics.assetOutputCount += 1;
         }
@@ -58,10 +64,11 @@ export async function runSsgGeneration(
           );
         }
         const writer = ctx.artifactWriter;
+        const bytes = typeof data === "string" ? Buffer.from(data) : data;
         await measure(ctx.timingsMs, "outputWrite", () =>
-          writer.write(fileName, data),
+          writer.write(fileName, bytes),
         );
-        const checksum = fingerprintOutputContent(data);
+        const checksum = fingerprintOutputContent(bytes);
         ctx.outputChecksums.set(fileName, checksum);
         ctx.metrics.emittedOutputCount += 1;
         ctx.nextOutputCache.outputs[fileName] = outputCacheEntryFor(

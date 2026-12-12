@@ -175,7 +175,6 @@ Riebeckite は、Markdown を HTML に変換した結果を次の場所に保存
 .riebeckite/build/content-state.json
 .riebeckite/ssg-output-cache.json
 .riebeckite/ssg-output-cache.entries
-.riebeckite/ssg-output-cache.fast-path.json
 ```
 
 `dist/` はキャッシュしません。生成されたワークフローはこれらを実行間で復元するため、CI でもローカルと同じ増分 [[glossary/ssg|SSG]] が働きます。復元した出力キャッシュが整合性やフィンガープリントの検証に通らない場合は破棄し、すべての出力を生成し直します。

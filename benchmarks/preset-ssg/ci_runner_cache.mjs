@@ -36,17 +36,13 @@ export async function saveOutputCache(siteRoot, cacheStore) {
   const target = path.join(cacheStore, "output-cache");
   await fs.mkdir(target, { recursive: true });
   let bytes = 0;
-  for (const name of [
-    "ssg-output-cache.json",
-    "ssg-output-cache.fast-path.json",
-  ]) {
-    const source = path.join(stateRoot, name);
-    try {
-      await fs.copyFile(source, path.join(target, name));
-      bytes += (await fs.stat(source)).size;
-    } catch (error) {
-      if (error?.code !== "ENOENT") throw error;
-    }
+  const name = "ssg-output-cache.json";
+  const source = path.join(stateRoot, name);
+  try {
+    await fs.copyFile(source, path.join(target, name));
+    bytes += (await fs.stat(source)).size;
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
   }
   const entries = path.join(stateRoot, "ssg-output-cache.entries");
   try {
@@ -79,15 +75,11 @@ export async function restoreCache(cacheStore, siteRoot) {
   if (cacheOutput) {
     const source = path.join(cacheStore, "output-cache");
     const stateRoot = path.join(siteRoot, ".riebeckite");
-    for (const name of [
-      "ssg-output-cache.json",
-      "ssg-output-cache.fast-path.json",
-    ]) {
-      try {
-        await fs.copyFile(path.join(source, name), path.join(stateRoot, name));
-      } catch (error) {
-        if (error?.code !== "ENOENT") throw error;
-      }
+    const name = "ssg-output-cache.json";
+    try {
+      await fs.copyFile(path.join(source, name), path.join(stateRoot, name));
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
     }
     try {
       await fs.cp(

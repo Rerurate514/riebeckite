@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
+import { createHash, hash, subtle } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
 import { runConcurrent } from "./concurrency.js";
 import { isMissingDirectoryError } from "./file_system.js";
+import { nativeInventory } from "./native_inventory.js";
 import type { NoChangeFastPathOutputMetrics } from "./types.js";
 
 const APP_FINGERPRINT_IGNORED_DIRECTORIES = new Set([
@@ -110,7 +111,7 @@ export function fingerprintOutputInventory(
 }
 
 export function fingerprintOutputContent(content: string | Uint8Array): string {
-  return createHash("sha256").update(content).digest("hex");
+  return hash("sha256", content);
 }
 
 export async function fingerprintOutputDirectory(
@@ -119,6 +120,10 @@ export async function fingerprintOutputDirectory(
   metrics?: NoChangeFastPathOutputMetrics,
   knownChecksums?: ReadonlyMap<string, string>,
 ): Promise<Record<string, string>> {
+  if (!relativeDirectory && !metrics && !knownChecksums) {
+    const inventory = await nativeInventory(directory);
+    if (inventory) return inventory;
+  }
   const entries = await readdir(directory, { withFileTypes: true }).catch(
     (error: unknown) => {
       if (isMissingDirectoryError(error)) return undefined;
@@ -158,7 +163,10 @@ export async function fingerprintOutputDirectory(
   await runConcurrent(filesToHash, 24, async ({ file, relativePath }) => {
     const hashedAt = performance.now();
     const content = await readFile(file);
-    inventory[relativePath] = fingerprintOutputContent(content);
+    inventory[relativePath] =
+      content.length >= 64 * 1024 && content.length <= 1024 * 1024
+        ? Buffer.from(await subtle.digest("SHA-256", content)).toString("hex")
+        : fingerprintOutputContent(content);
     if (metrics) {
       metrics.outputHashValidationDurationMs += performance.now() - hashedAt;
       metrics.outputFilesHashed += 1;

@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { listArg, parseArgs, positiveIntegerArg } from "./ci_runner_report.mjs";
+import { scenarioNames } from "./lib.mjs";
 
 export const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

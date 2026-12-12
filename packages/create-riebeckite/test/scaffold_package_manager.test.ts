@@ -33,7 +33,9 @@ test("pnpm sites use pnpm in package metadata, docs, and workflows", async () =>
     assert.ok(workspace.startsWith("# pnpm skips install scripts"));
 
     const workflow = await read(".github/workflows/publish.yml");
-    assert.ok(workflow.includes("cache: pnpm"));
+    assert.ok(
+      workflow.includes("hashFiles('pnpm-lock.yaml') != '' && 'pnpm' || ''"),
+    );
     assert.ok(workflow.includes("pnpm install --frozen-lockfile"));
     assert.ok(workflow.includes("run: ./node_modules/.bin/riebeckite build"));
     assert.ok(!workflow.includes("run: npm exec"));

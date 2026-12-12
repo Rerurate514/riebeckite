@@ -236,7 +236,7 @@ test("pnpm workflows set up pnpm and install its lockfile", () => {
     /pnpm\/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4\.3\.0/,
   );
   assert.match(text, /version: 11\.5\.3/);
-  assert.match(text, /cache: pnpm/);
+  assert.ok(text.includes("hashFiles('pnpm-lock.yaml') != '' && 'pnpm' || ''"));
   assert.match(text, /if \[ -f pnpm-lock\.yaml \]; then/);
   assert.match(text, /pnpm install --frozen-lockfile --prefer-offline/);
   assert.ok(text.includes("hashFiles('pnpm-lock.yaml')"));
@@ -339,9 +339,7 @@ function assertWorkflowContract(workflow: string): void {
 }
 
 function assertBuildStateCacheContract(workflow: string): void {
-  const cacheStepStart = workflow.indexOf(
-    "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
-  );
+  const cacheStepStart = workflow.indexOf("Restore Riebeckite build state");
   assert.ok(cacheStepStart >= 0, "workflow must restore a Actions cache");
   const cacheStepEnd = workflow.indexOf("\n\n", cacheStepStart);
   const cacheStep = workflow.slice(
@@ -352,16 +350,18 @@ function assertBuildStateCacheContract(workflow: string): void {
   for (const cachePath of [
     ".riebeckite/cache",
     ".riebeckite/build/content-state.json",
-    ".riebeckite/build/publication-snapshot.json",
     ".riebeckite/ssg-output-cache.json",
     ".riebeckite/ssg-output-cache.entries",
-    ".riebeckite/ssg-output-cache.fast-path.json",
   ]) {
     assert.ok(
       cacheStep.includes(cachePath),
       `build-state cache must include ${cachePath}`,
     );
   }
+  assert.doesNotMatch(
+    cacheStep,
+    /publication-snapshot\.json|ssg-output-cache\.fast-path\.json/,
+  );
   assert.ok(
     !cacheStep.includes("dist"),
     "build-state cache must never include dist/ so the deploy artifact stays authoritative",
@@ -430,9 +430,7 @@ function assertBuildStateCacheContract(workflow: string): void {
   );
 
   const installIndex = workflow.indexOf("npm ci");
-  const restoreIndex = workflow.indexOf(
-    "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
-  );
+  const restoreIndex = cacheStepStart;
   const checkIndex = workflow.indexOf("./node_modules/.bin/riebeckite check");
   const buildIndex = workflow.indexOf("./node_modules/.bin/riebeckite build");
   const gateIndex = workflow.indexOf(
@@ -448,9 +446,15 @@ function assertBuildStateCacheContract(workflow: string): void {
       restoreIndex < checkIndex &&
       checkIndex < buildIndex &&
       buildIndex < gateIndex &&
-      gateIndex < deployIndex &&
+      gateIndex < workflow.indexOf("Use prepared Wrangler") &&
+      workflow.indexOf("Use prepared Wrangler") < deployIndex &&
       deployIndex < recordIndex,
     "workflow must check the built artifact before deploying and record only after deploy",
+  );
+  assert.ok(
+    workflow.includes("riebeckite-wrangler-v1-") &&
+      workflow.includes("steps.wrangler.outputs.cache-hit != 'true'") &&
+      workflow.indexOf("Prepare Wrangler") < buildIndex,
   );
   assert.ok(
     workflow.includes('RIEBECKITE_IGNORE_FS_TIMESTAMPS: "1"'),
@@ -469,6 +473,7 @@ function assertBuildStateCacheContract(workflow: string): void {
   const bundleKey = extractCacheKey(bundleStep);
   const [bundlePrefix] = extractRestoreKeys(bundleStep);
   assert.ok(bundleKey.startsWith(bundlePrefix));
+  assert.ok(bundlePrefix.includes("steps.node.outputs.node-version"));
   assert.ok(
     workflow.includes("RIEBECKITE_REMOTE_CACHE_URL") &&
       workflow.includes("RIEBECKITE_REMOTE_CACHE_TOKEN"),

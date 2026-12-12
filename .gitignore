@@ -6,6 +6,8 @@ website/app/.riebeckite/
 website/.riebeckite/
 .riebeckite-config-*/
 packages/**/dist/
+packages/integrations/honox/native/target/
+packages/integrations/honox/native/bin/
 packages/**/LICENSE
 .ci-build-metadata.json
 tests/plugin-dx/**/dist/

@@ -1,6 +1,11 @@
 import { useSiteContext, useUiLabels } from "@riebeckite/ui";
+import { raw } from "hono/html";
+import { renderToString } from "hono/jsx/dom/server";
 import { navigationLabels } from "../src/labels.js";
-import { resolveSiteNavigation } from "../src/navigation.js";
+import {
+  isStaticNavigation,
+  resolveSiteNavigation,
+} from "../src/navigation.js";
 import type { NavigationItem } from "../src/types.js";
 
 export type SiteNavProps = {
@@ -39,13 +44,11 @@ export type MobileSiteNavProps = SiteNavProps & {
 export function SiteNav(props: SiteNavProps) {
   const site = useSiteContext();
   const labels = useUiLabels(navigationLabels);
-  const navigation = site
-    ? resolveSiteNavigation(
-        site.config,
-        site.manifest,
-        props.language ?? site.language,
-      )
-    : null;
+  const language = props.language ?? site?.language;
+  const navigation =
+    site && !props.items
+      ? resolveSiteNavigation(site.config, site.manifest, language)
+      : null;
   const placement = props.placement ?? "primary";
   const items = (props.items ?? navigation?.[placement] ?? []).filter(
     (item) => !props.omitHome || item.href !== "/",
@@ -59,8 +62,7 @@ export function SiteNav(props: SiteNavProps) {
     >
       <NavigationItems
         items={items}
-        path={path}
-        language={props.language ?? site?.language}
+        path={normalizePath(stripLanguagePrefix(path, language))}
         localizeHref={props.localizeHref}
       />
     </nav>
@@ -81,22 +83,36 @@ export function MobileSiteNav(props: MobileSiteNavProps) {
 type NavigationItemsProps = {
   readonly items: readonly NavigationItem[];
   readonly path: string;
-  readonly language?: string;
   readonly localizeHref?: (href: string) => string;
   readonly nested?: boolean;
 };
 
+const inactiveLeaves = new WeakMap<NavigationItem, ReturnType<typeof raw>>();
+
 function NavigationItems(props: NavigationItemsProps) {
+  const reuse = !props.localizeHref && isStaticNavigation();
   return (
     <ul class={props.nested ? "rb-nav__list rb-nav__children" : "rb-nav__list"}>
-      {props.items.map((item) => (
-        <NavigationItemView
-          item={item}
-          path={props.path}
-          language={props.language}
-          localizeHref={props.localizeHref}
-        />
-      ))}
+      {props.items.map((item) => {
+        const active = item.href ? isActive(item.href, props.path) : false;
+        if (!reuse || active || item.children?.length) {
+          return <NavigationItemView {...props} item={item} active={active} />;
+        }
+        let leaf = inactiveLeaves.get(item);
+        if (!leaf) {
+          leaf = raw(
+            renderToString(
+              <NavigationItemView
+                item={item}
+                path={props.path}
+                active={false}
+              />,
+            ),
+          );
+          inactiveLeaves.set(item, leaf);
+        }
+        return leaf;
+      })}
     </ul>
   );
 }
@@ -104,13 +120,12 @@ function NavigationItems(props: NavigationItemsProps) {
 type NavigationItemViewProps = {
   readonly item: NavigationItem;
   readonly path: string;
-  readonly language?: string;
+  readonly active: boolean;
   readonly localizeHref?: (href: string) => string;
 };
 
 function NavigationItemView(props: NavigationItemViewProps) {
-  const { item, path, language, localizeHref } = props;
-  const active = item.href ? isActive(item.href, path, language) : false;
+  const { item, path, active, localizeHref } = props;
   const href = item.href ? (localizeHref?.(item.href) ?? item.href) : undefined;
 
   return (
@@ -146,7 +161,6 @@ function NavigationItemView(props: NavigationItemViewProps) {
         <NavigationItems
           items={item.children}
           path={path}
-          language={language}
           localizeHref={localizeHref}
           nested
         />
@@ -155,10 +169,9 @@ function NavigationItemView(props: NavigationItemViewProps) {
   );
 }
 
-function isActive(href: string, path: string, language?: string): boolean {
+function isActive(href: string, current: string): boolean {
   if (!href.startsWith("/")) return false;
   const target = normalizePath(href);
-  const current = normalizePath(stripLanguagePrefix(path, language));
   if (target === "/") return current === target;
   return current === target || current.startsWith(`${target}/`);
 }

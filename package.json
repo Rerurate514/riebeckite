@@ -8,6 +8,7 @@
     "dev": "pnpm --filter @riebeckite/web dev",
     "build": "pnpm build:packages && pnpm --filter @riebeckite/web build",
     "build:packages": "node scripts/build_packages.mjs",
+    "build:native": "node scripts/build_native.mjs",
     "bump:version": "node scripts/bump_version.mjs",
     "check": "biome check .",
     "check:fix": "biome check --write .",

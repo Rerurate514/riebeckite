@@ -6,6 +6,7 @@ import {
   type ContentManifestEntry,
   type ContentSource,
   createContentManifest,
+  createPublicContentView,
   resolveConfig,
 } from "@riebeckite/core";
 import { assertGoldenJson } from "@riebeckite/test";
@@ -13,6 +14,7 @@ import {
   buildRelatedPosts,
   CO_CITATION_WEIGHT,
   DIRECT_LINK_WEIGHT,
+  getRelatedPosts,
   isEligibleRelatedEntry,
   resolveRelatedPostsOptions,
   SHARED_TAG_WEIGHT,
@@ -133,6 +135,36 @@ test("ranks by score, then title, then slug", async () => {
   assert.deepEqual(
     related.map((item) => item.title),
     ["Alpha", "Beta", "Gamma"],
+  );
+});
+
+test("limited public results keep late higher scores and break ties by title and slug", async () => {
+  const files: Record<string, string> = {
+    "source.md": "---\npublish: true\ntags: [x, y]\n---\n# Source",
+  };
+  for (const [slug, title] of Object.entries({
+    a: "Zulu",
+    b: "Oscar",
+    c: "Bravo",
+    d: "Delta",
+    e: "Alpha",
+    f: "Alpha",
+    z: "Zulu",
+  })) {
+    files[`${slug}.md`] =
+      `---\npublish: true\ntitle: ${title}\ntags: [${slug === "z" ? "x, y" : "x"}]\n---\n# ${title}`;
+  }
+  const view = createPublicContentView(await manifestOf(files));
+  const entry = view.findDiscoverableBySlug("source");
+  assert.ok(entry);
+  const results = await getRelatedPosts({
+    view,
+    entry,
+    options: resolveRelatedPostsOptions({ limit: 2 }),
+  });
+  assert.deepEqual(
+    results.map((item) => item.slug),
+    ["z", "e"],
   );
 });
 

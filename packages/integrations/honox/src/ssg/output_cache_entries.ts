@@ -1,6 +1,7 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { runConcurrent } from "./concurrency.js";
+import { nativeInventory } from "./native_inventory.js";
 import {
   assertSafeLogicalOutputPath,
   ensureOutputCacheEntriesDirectory,
@@ -109,6 +110,10 @@ export async function validateOutputCacheEntries(
     const directory = outputCacheEntriesPath(outputCachePath);
     if (!(await isSafeOutputCacheEntriesDirectory(directory))) return false;
     const entriesToValidate = Object.entries(entries);
+    const inventory =
+      process.env.GITHUB_ACTIONS === "true"
+        ? await nativeInventory(directory)
+        : undefined;
     let nextEntryIndex = 0;
     let valid = true;
     const validateEntry = async (): Promise<void> => {
@@ -130,14 +135,19 @@ export async function validateOutputCacheEntries(
           valid = false;
           return;
         }
-        if (entry.size === info.size && entry.modifiedAtMs === info.mtimeMs) {
+        if (
+          !inventory &&
+          entry.size === info.size &&
+          entry.modifiedAtMs === info.mtimeMs
+        ) {
           continue;
         }
-        if (
-          (await measure(timingsMs, "outputCacheEntryChecksum", () =>
-            checksumFile(path),
-          )) !== entry.checksum
-        ) {
+        const checksum = inventory
+          ? inventory[entry.cachePath]
+          : await measure(timingsMs, "outputCacheEntryChecksum", () =>
+              checksumFile(path),
+            );
+        if (checksum !== entry.checksum) {
           valid = false;
           return;
         }

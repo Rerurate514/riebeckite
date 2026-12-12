@@ -24,6 +24,7 @@ import {
   withPreviousDependencies,
 } from "./output_dependency_queries.js";
 import {
+  createContentQueryChecker,
   findChangedDerivedQuery,
   findChangedDerivedView,
   findOutputChangeReason,
@@ -92,12 +93,26 @@ export function determineOutputChanges(input: {
   const changedExternal = changedExternalDependencies(input);
   const changedExternalScopes = changedExternalDependencyScopes(input);
   const changedProjections = collectChangedProjections(input, changedContent);
-  const affected = new Map<string, OutputDescriptor>();
+  const affected: OutputDescriptor[] = [];
   const unchanged: OutputDescriptor[] = [];
   const reasons = new Map<string, OutputChangeReason>();
+  const queryChanged = createContentQueryChecker(
+    input.previousState?.manifestEntries ?? [],
+    input.manifest.entries,
+  );
 
   for (const output of current) {
     const previousOutput = previous.get(output.path);
+    if (!previousOutput || output.kind !== previousOutput.kind) {
+      affected.push(output);
+      reasons.set(
+        output.path,
+        previousOutput
+          ? { type: "kind-changed", previousKind: previousOutput.kind }
+          : { type: "new-output" },
+      );
+      continue;
+    }
     const reason =
       findChangedDerivedView(output, previousOutput) ??
       findChangedDerivedQuery(output, previousOutput) ??
@@ -112,29 +127,14 @@ export function determineOutputChanges(input: {
         changedExternalScopes,
         currentPublicLocations,
         previousPublicLocations,
-        input.previousState?.manifestEntries ?? [],
-        input.manifest.entries,
+        queryChanged,
         changedProjections,
       );
     if (reason) {
-      affected.set(output.path, output);
+      affected.push(output);
       reasons.set(output.path, reason);
     } else {
       unchanged.push(output);
-    }
-  }
-
-  for (const output of current) {
-    const previousOutput = previous.get(output.path);
-    if (!previousOutput) {
-      affected.set(output.path, output);
-      reasons.set(output.path, { type: "new-output" });
-    } else if (output.kind !== previousOutput.kind) {
-      affected.set(output.path, output);
-      reasons.set(output.path, {
-        type: "kind-changed",
-        previousKind: previousOutput.kind,
-      });
     }
   }
 
@@ -147,20 +147,15 @@ export function determineOutputChanges(input: {
     current.some((output) =>
       output.dependencies.some((dependency) => dependency.type === "unknown"),
     );
-  const affectedValues = [...affected.values()].sort(compareOutput);
-  const unchangedValues = unchanged
-    .filter((output) => !affected.has(output.path))
-    .sort(compareOutput);
-
   return {
-    affected: affectedValues,
+    affected,
     removed: removed.sort(compareOutput),
-    unchanged: unchangedValues,
+    unchanged,
     fullRegenerationRequired,
     candidateOutputCount: current.length,
-    affectedOutputCount: affectedValues.length,
+    affectedOutputCount: affected.length,
     removedOutputCount: removed.length,
-    unchangedOutputCount: unchangedValues.length,
+    unchangedOutputCount: unchanged.length,
     reasons,
   };
 }

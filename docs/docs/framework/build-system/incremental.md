@@ -160,7 +160,7 @@ was used:
 
 ### Caching in GitHub Actions
 
-For [[guides/deployment/github-actions|GitHub Actions]], cache the incremental build state and the output cache — `.riebeckite/cache`, `.riebeckite/build/content-state.json`, `.riebeckite/ssg-output-cache.json`, its `.riebeckite/ssg-output-cache.entries` directory, and the `.riebeckite/ssg-output-cache.fast-path.json` sidecar — but not `dist/`. The generated Cloudflare workflow restores all of these between runs so CI gets the same incremental [[glossary/ssg|SSG]] as a local build. A restored output cache that fails its integrity or fingerprint checks is discarded and every output is re-rendered. See [GitHub Actions](../../guides/deployment/github-actions.md).
+For [[guides/deployment/github-actions|GitHub Actions]], cache `.riebeckite/cache`, `.riebeckite/build/content-state.json`, `.riebeckite/ssg-output-cache.json` and `.riebeckite/ssg-output-cache.entries`, but not `dist/`. The generated Cloudflare workflow restores these paths between runs so CI gets the same incremental [[glossary/ssg|SSG]] as a local build. A restored output cache that fails its integrity or fingerprint checks is discarded and every output is re-rendered. See [GitHub Actions](../../guides/deployment/github-actions.md).
 
 ## Output-level incremental SSG
 

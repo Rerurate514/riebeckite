@@ -100,15 +100,17 @@ if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 
 `package-lock.json` がコミットされていれば、`npm ci` がそのロックファイルどおりにインストールします。ない場合は失敗せず `npm install` にフォールバックします。
 
+依存パッケージのインストール中に Wrangler 4 の最新版を確認します。サイト側に Wrangler がなければ、OS、CPU アーキテクチャ、Node.js のバージョンが一致する専用キャッシュから、そのバージョンを復元します。キャッシュがないときは、サイトのキャッシュ復元やビルドと並行してインストールします。`publish gate` が成功したら、デプロイ用に Wrangler のリンクを作成します。準備に失敗した場合は、デプロイアクションがインストールを引き継ぎます。
+
 ### 5. Riebeckite のビルド状態を復元する
 
-生成されるワークフローは `actions/cache` を2回実行します。1回目は増分 [[glossary/ssg|SSG]] に必要な状態と出力を復元します。
+サイトのビルド用に、さらに `actions/cache` を2回実行します。1回目は増分 [[glossary/ssg|SSG]] に必要な状態と出力を復元します。
 
 - `.riebeckite/cache`：Markdown とプラグインの処理キャッシュ
 - `.riebeckite/build/content-state.json`：[[glossary/incremental-build|増分ビルド]]の状態
-- `.riebeckite/build/publication-snapshot.json`：前回の公開時のスナップショット
 - `.riebeckite/ssg-output-cache.json` と `.riebeckite/ssg-output-cache.entries`：SSG [[glossary/output-cache|出力キャッシュ]]。描画済みのルートとファイル、およびそのエントリの blob を保持します
-- `.riebeckite/ssg-output-cache.fast-path.json`：変更なしのファストパスを検証するためのサイドカー
+
+公開時のスナップショットと変更がないことを検証するファイルは、ビルド時に作り直します。Linux x64 では、変更の影響を受ける出力を判定する間に、同梱の Rust 製ツールが SHA-256 を検証します。ツールが使えない場合は Node.js で検証します。
 
 キャッシュキーは、ランナーの OS、Node.js のバージョン、`package-lock.json` のハッシュ、`riebeckite.config.ts` のハッシュで範囲を絞り、実行ごとの世代として保存されます。
 
@@ -120,13 +122,13 @@ riebeckite-build-v2-<os>-node<node>-<lockfile hash>-<config hash>-<run id>-<run 
 
 エントリがその場で上書きされることはありません。各実行が新しい世代を保存し、古い世代は GitHub が自動的に削除します。[[glossary/cache|キャッシュ]]は OS や Node.js のバージョンをまたいで共有されないため、環境が変われば互換性のないエントリを再利用せず、コールドビルドになります。`dist/` はキャッシュしません。
 
-2回目は `.riebeckite/client-build-cache` と `.riebeckite/ssg-bundle-cache` を復元します。記事だけを編集した場合、バンドルのキーは変わりません。キーが完全に一致するキャッシュがなければ、GitHub Actions は OS、Node.js のバージョン、ロックファイルのハッシュが一致する最新のキャッシュを探します。Riebeckite は各バンドルを再利用する前に、ビルドの入力が変わっていないかを検証します。
+2回目は `.riebeckite/client-build-cache` と `.riebeckite/ssg-bundle-cache` を復元します。記事だけを編集した場合、バンドルのキーは変わりません。キーが完全に一致するキャッシュがなければ、GitHub Actions は OS、CPU アーキテクチャ、Node.js のパッチバージョンまで含めたバージョン、ロックファイルのハッシュが一致する最新のキャッシュを探します。Riebeckite は各バンドルを再利用する前に、ビルドの入力が変わっていないかを検証します。
 
 Riebeckite が復元した出力キャッシュを拒否した場合（キャッシュがない、キャッシュが壊れている、アプリケーションのフィンガープリントが変わった、`unknown` の[[glossary/output-dependency|出力依存関係]]がある、全体を再生成する必要がある、キャッシュされたエントリのない出力がある）は、すべての出力を描画し直して `dist/` を最初から書き直します。そのため、古いキャッシュや不完全なキャッシュがデプロイに混入することはありません。キャッシュミスは安全で、コールドビルドになるだけです。
 
 ビルド後は、新しいキャッシュ世代が自動的に保存されます。ビルドログの `Persistent content cache` 行にある `hits`、`misses`、`bypasses` はコンテンツ処理を再利用したかどうかを、`SSG outputs` 行の `rendered`、`reused`、`removed` は描画済み出力を再利用したかどうかを示します。
 
-`.riebeckite/` を削除するか、ワークフローのキャッシュ手順を外すと、次回はコールドビルドになりますが、出力の正しさには影響しません。コンテンツキャッシュは残したまま、出力キャッシュの転送だけを省きたい場合は、キャッシュ手順から `.riebeckite/ssg-output-cache*` の3つのパスを外してください。次回はすべての出力が再描画されます。
+`.riebeckite/` を削除するか、ワークフローのキャッシュ手順を外すと、次回はコールドビルドになりますが、出力の正しさには影響しません。コンテンツキャッシュは残したまま、出力キャッシュの転送だけを省きたい場合は、キャッシュ手順から `.riebeckite/ssg-output-cache*` の2つのパスを外してください。次回はすべての出力が再描画されます。
 
 ワークフローは復元・保存したキャッシュのサイズも出力するので、転送コストを確認できます。キャッシュの保存に失敗した場合や省略された場合でも、デプロイは実行されます。
 

@@ -142,6 +142,43 @@ test("content-query affects only its owner for referenced properties", () => {
   assert.deepEqual(paths(result.unchanged), ["other.html"]);
 });
 
+test("repeated queries distinguish properties, unknown reads and build generations", () => {
+  const previous = manifest(
+    ["a", "b", "c", "d", "note"].map((slug) => entry(slug)),
+  );
+  const current = manifest(
+    previous.entries.map((item) =>
+      item.slug === "note"
+        ? { ...item, frontmatter: { ...item.frontmatter, status: "published" } }
+        : item,
+    ),
+  );
+  const dependencies: ContentOutputDependencyResolver = ({ entry }) => [
+    {
+      type: "content-query",
+      properties: [
+        entry.slug === "c" || entry.slug === "d" ? "status" : "file.title",
+      ],
+      unknown: entry.slug === "b",
+    },
+  ];
+  const changed = changes(
+    previous,
+    current,
+    { changed: ["note.md"] },
+    [],
+    dependencies,
+  );
+  assert.deepEqual(paths(changed.affected), [
+    "b.html",
+    "c.html",
+    "d.html",
+    "note.html",
+  ]);
+  const stable = changes(current, current, {}, [], dependencies);
+  assert.deepEqual(paths(stable.affected), ["b.html"]);
+});
+
 test("content-query tracks discoverable candidate additions and removals", () => {
   const dependency: ContentOutputDependencyResolver = ({ entry }) =>
     entry.slug === "base"

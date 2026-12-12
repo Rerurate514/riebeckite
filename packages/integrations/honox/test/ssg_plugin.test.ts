@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +13,7 @@ import {
   fingerprintOutputDirectory,
   fingerprintOutputInventory,
 } from "../src/ssg/inventory.js";
+import { nativeInventory } from "../src/ssg/native_inventory.js";
 import {
   loadOutputCacheMetadata,
   validateOutputCache,
@@ -36,12 +38,50 @@ test("output inventory fingerprint matches directory fingerprint", async () => {
   );
   await fs.mkdir(path.join(directory, "nested"));
   await fs.writeFile(path.join(directory, "index.html"), "index");
-  await fs.writeFile(path.join(directory, "nested", "asset.bin"), "asset");
+  const asset = Buffer.alloc(256 * 1024, 0xff);
+  await fs.writeFile(path.join(directory, "nested", "asset.bin"), asset);
 
   const inventory = await fingerprintOutputDirectory(directory);
   assert.equal(
+    inventory["nested/asset.bin"],
+    createHash("sha256").update(asset).digest("hex"),
+  );
+  assert.equal(
     fingerprintOutputInventory(inventory),
     await fingerprintDirectory(directory),
+  );
+});
+
+test("native and Node inventories agree on binary files, unusual names and symlinks", {
+  skip:
+    process.platform !== "linux" ||
+    process.arch !== "x64" ||
+    !existsSync(new URL("../native/bin/riebeckite-inventory", import.meta.url)),
+}, async (t) => {
+  const directory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "riebeckite-native-"),
+  );
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  await fs.mkdir(path.join(directory, "記事"));
+  const file = path.join(directory, "記事", "a\nb");
+  await fs.writeFile(file, Buffer.alloc(300000, 0xff));
+  await fs.symlink(file, path.join(directory, "link"));
+  await fs.writeFile(path.join(directory, "empty"), "");
+  const expected = await fingerprintOutputDirectory(
+    directory,
+    "",
+    createNoChangeFastPathOutputMetrics(),
+  );
+  assert.deepEqual(await nativeInventory(directory), expected);
+  await fs.writeFile(file, Buffer.alloc(300000));
+  assert.notDeepEqual(await nativeInventory(directory), expected);
+  assert.deepEqual(
+    await nativeInventory(directory),
+    await fingerprintOutputDirectory(
+      directory,
+      "",
+      createNoChangeFastPathOutputMetrics(),
+    ),
   );
 });
 

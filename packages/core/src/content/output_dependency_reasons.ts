@@ -20,8 +20,7 @@ export function findOutputChangeReason(
   changedExternalScopes: ReadonlyMap<string, ExternalDependencyScope>,
   currentPublicLocations: ReadonlyMap<string, ContentManifestEntry>,
   previousPublicLocations: ReadonlyMap<string, ContentManifestEntry>,
-  previousEntries: readonly ContentManifestEntry[],
-  currentEntries: readonly ContentManifestEntry[],
+  queryChanged: (dependency: ContentQuery) => boolean,
   changedProjections: ReadonlySet<
     Extract<OutputDependency, { type: "projection" }>["projection"]
   >,
@@ -34,10 +33,7 @@ export function findOutputChangeReason(
       return { type: "external", id: dependency.id };
     if (dependency.type === "global" && changedContent.size > 0)
       return { type: "global" };
-    if (
-      dependency.type === "content-query" &&
-      isContentQueryAffected(dependency, previousEntries, currentEntries)
-    )
+    if (dependency.type === "content-query" && queryChanged(dependency))
       return {
         type: "content-query",
         properties: dependency.properties,
@@ -103,6 +99,11 @@ export function findChangedDerivedView(
   output: OutputDescriptor,
   previous: OutputDescriptor | undefined,
 ): OutputChangeReason | undefined {
+  if (
+    !output.dependencies.some(isDerivedViewDependency) &&
+    !previous?.dependencies.some(isDerivedViewDependency)
+  )
+    return;
   const current = new Map(
     output.dependencies
       .filter(isDerivedViewDependency)
@@ -136,6 +137,11 @@ export function findChangedDerivedQuery(
   output: OutputDescriptor,
   previous: OutputDescriptor | undefined,
 ): OutputChangeReason | undefined {
+  if (
+    !output.dependencies.some(isDerivedQueryDependency) &&
+    !previous?.dependencies.some(isDerivedQueryDependency)
+  )
+    return;
   const current = output.dependencies
     .filter(isDerivedQueryDependency)
     .map((dependency) => `${dependency.id}\0${dependency.fingerprint}`)
@@ -157,8 +163,32 @@ export function findChangedDerivedQuery(
   return { type: "derived-query", id };
 }
 
-export function isContentQueryAffected(
-  dependency: Extract<OutputDependency, { type: "content-query" }>,
+type ContentQuery = Extract<OutputDependency, { type: "content-query" }>;
+
+export function createContentQueryChecker(
+  previousEntries: readonly ContentManifestEntry[],
+  currentEntries: readonly ContentManifestEntry[],
+) {
+  const results = new Map<string, boolean>();
+  return (dependency: ContentQuery) => {
+    const key = JSON.stringify([
+      dependency.unknown ?? false,
+      dependency.properties,
+    ]);
+    const cached = results.get(key);
+    if (cached !== undefined) return cached;
+    const changed = isContentQueryAffected(
+      dependency,
+      previousEntries,
+      currentEntries,
+    );
+    results.set(key, changed);
+    return changed;
+  };
+}
+
+function isContentQueryAffected(
+  dependency: ContentQuery,
   previousEntries: readonly ContentManifestEntry[],
   currentEntries: readonly ContentManifestEntry[],
 ): boolean {

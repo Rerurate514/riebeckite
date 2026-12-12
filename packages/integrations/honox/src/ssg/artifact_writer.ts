@@ -71,8 +71,12 @@ export async function createBuildArtifactWriter(input: {
     async copyFileFrom(source, path) {
       ensureOpen(completed);
       const target = resolveArtifactPath(stagingDirectory, path);
-      await mkdir(dirname(target), { recursive: true });
-      await rm(target, { force: true });
+      try {
+        return await link(source, target);
+      } catch {
+        await mkdir(dirname(target), { recursive: true });
+        await rm(target, { force: true });
+      }
       try {
         await link(source, target);
       } catch {

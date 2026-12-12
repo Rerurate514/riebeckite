@@ -125,7 +125,7 @@ flowchart TD
 
 1. バージョン、未公開の変更エントリ、タグが存在しないことを検証します。
 2. `scripts/bump_version.mjs` で全公開パッケージのバージョンを更新します。
-3. `pnpm build:packages` でパッケージをビルドします。
+3. `pnpm build:packages` でパッケージを、`pnpm build:native` で Linux x64 用のチェックサム検証ツールをビルドします。リリース担当者は `rustup` を用意してください。Rust のバージョンと musl ターゲットは `packages/integrations/honox/native/rust-toolchain.toml` で固定しています。サイトの利用者は Rust をインストールする必要がありません。
 4. scaffold のゴールデンスナップショットを再生成し、リポジトリのチェックを実行します。
 5. 各パッケージの公開ファイルを `release-artifacts.json` と比較し、変更されたパッケージが未公開の変更エントリに無い場合は停止します。
 6. npm にそのバージョンで公開済みのパッケージを問い合わせます。

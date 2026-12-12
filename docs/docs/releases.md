@@ -26,6 +26,13 @@ The Unreleased section lists changes that are merged but not yet published to np
 - More plugins support skipping unchanged builds. Incremental builds track which pages depend on queries and views, and reuse rendered diagrams, code blocks, slides, and social preview images.
   Packages: `@riebeckite/plugin-analytics`, `@riebeckite/plugin-bases`, `@riebeckite/plugin-canvas`, `@riebeckite/plugin-code-enhance`, `@riebeckite/plugin-d2`, `@riebeckite/plugin-dataview`, `@riebeckite/plugin-diff`, `@riebeckite/plugin-discord-embed`, `@riebeckite/plugin-excalibrain`, `@riebeckite/plugin-flashcards`, `@riebeckite/plugin-gallery`, `@riebeckite/plugin-graphviz`, `@riebeckite/plugin-icons`, `@riebeckite/plugin-kanban`, `@riebeckite/plugin-l10n`, `@riebeckite/plugin-marp`, `@riebeckite/plugin-mermaid`, `@riebeckite/plugin-og-image`, `@riebeckite/plugin-query`, `@riebeckite/plugin-rename`, `@riebeckite/plugin-series`, `@riebeckite/plugin-ux`, `@riebeckite/plugin-vault-heatmap`, `@riebeckite/plugin-webmention`
 
+- Static builds reuse navigation, breadcrumb lookups and recent posts across pages, and rank related posts without sorting every candidate. Incremental builds evaluate identical content queries once per build and restore unchanged files with fewer filesystem operations.
+
+  On Linux x64, a bundled Rust helper verifies SHA-256 checksums in parallel for publication checks and restored GitHub Actions outputs. Node.js handles verification when the helper is unavailable. Site authors do not need Rust.
+
+  New GitHub Actions workflows prepare Wrangler while installing dependencies and building the site, check the publication state branch when verifying the source revision, and transfer fewer cache files. Existing sites can copy the updated revision, Node.js setup, installation, state and cache restoration, and Wrangler preparation steps from the matching npm or pnpm template into `.github/workflows/publish.yml`.
+  Packages: `@riebeckite/cli`, `@riebeckite/core`, `@riebeckite/honox`, `@riebeckite/plugin-breadcrumbs`, `@riebeckite/plugin-navigation`, `@riebeckite/plugin-recent-posts`, `@riebeckite/plugin-related-posts`, `create-riebeckite`
+
 ## 0.3.3 - 2026-11-30
 
 ### Fixed

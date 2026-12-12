@@ -138,6 +138,19 @@ export function buildNavigation(
   };
 }
 
+const navigationByManifest = new WeakMap<
+  ContentManifest,
+  { plugin: object; languages: Map<string | undefined, SiteNavigation> }
+>();
+
+export function isStaticNavigation(): boolean {
+  return (
+    typeof process !== "undefined" &&
+    (process.env.RIEBECKITE_SSG_FULL_REGENERATION === "1" ||
+      process.env.RIEBECKITE_SSG_SKIP_UNCHANGED === "1")
+  );
+}
+
 export function resolveSiteNavigation(
   source: NavigationSource,
   manifest: ContentManifest,
@@ -148,11 +161,21 @@ export function resolveSiteNavigation(
       candidate.name === NAVIGATION_PLUGIN_NAME && candidate.enabled !== false,
   );
   if (!plugin) return null;
-  return buildNavigation(
+  const reuse = isStaticNavigation();
+  let cache = reuse ? navigationByManifest.get(manifest) : undefined;
+  if (reuse && cache?.plugin !== plugin) {
+    cache = { plugin, languages: new Map() };
+    navigationByManifest.set(manifest, cache);
+  }
+  const cached = cache?.languages.get(language);
+  if (cached) return cached;
+  const navigation = buildNavigation(
     selectEntriesByLanguage(manifest.discoverableEntries, language),
     (plugin.options as NavigationOptions | undefined) ?? {},
     manifest.icons?.folders ?? {},
   );
+  cache?.languages.set(language, navigation);
+  return navigation;
 }
 
 export function validateNavigationOptions(

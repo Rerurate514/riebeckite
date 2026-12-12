@@ -84,11 +84,41 @@ export async function prepareSsgGeneration(
     }),
   );
 
-  const outputChangeSet = await measure<SsgOutputChangeSet | undefined>(
-    timingsMs,
-    "outputDependencyResolution",
-    async () => module.content?.getOutputChangeSet(),
+  const outputCachePath = join(
+    config.root,
+    ".riebeckite",
+    "ssg-output-cache.json",
   );
+  const warn = (message: string) => plugin.warn(message);
+  let previousOutputCache = await loadOutputCacheMetadata(
+    outputCachePath,
+    timingsMs,
+    warn,
+  );
+  const appFingerprintMatch =
+    previousOutputCache?.appFingerprint === appFingerprint &&
+    previousOutputCache.bundleFingerprint === bundleFingerprint;
+  const clientManifestFingerprintMatch =
+    previousOutputCache?.clientManifestFingerprint ===
+    state.clientBuildArtifacts?.manifestFingerprint;
+  const [outputChangeSet, validated] = await Promise.all([
+    measure<SsgOutputChangeSet | undefined>(
+      timingsMs,
+      "outputDependencyResolution",
+      async () => module.content?.getOutputChangeSet(),
+    ),
+    process.env.GITHUB_ACTIONS === "true" &&
+    previousOutputCache &&
+    appFingerprintMatch &&
+    clientManifestFingerprintMatch
+      ? validateOutputCache(
+          previousOutputCache,
+          outputCachePath,
+          timingsMs,
+          warn,
+        )
+      : undefined,
+  ]);
   const previousOutputDirectory = state.publicationOutputDirectory;
   if (
     !state.clientBuildArtifacts &&
@@ -98,16 +128,6 @@ export async function prepareSsgGeneration(
   ) {
     await state.artifactWriter.copyFrom(previousOutputDirectory);
   }
-  const outputCachePath = join(
-    config.root,
-    ".riebeckite",
-    "ssg-output-cache.json",
-  );
-  let previousOutputCache = await loadOutputCacheMetadata(
-    outputCachePath,
-    timingsMs,
-    (message) => plugin.warn(message),
-  );
   const siteOwnedOutputPaths = await measure(
     timingsMs,
     "siteOwnedOutputs",
@@ -139,12 +159,8 @@ export async function prepareSsgGeneration(
     changeSetRequiresFullRegeneration:
       outputChangeSet?.fullRegenerationRequired ?? true,
     outputCacheLoaded: previousOutputCache !== undefined,
-    appFingerprintMatch:
-      previousOutputCache?.appFingerprint === appFingerprint &&
-      previousOutputCache.bundleFingerprint === bundleFingerprint,
-    clientManifestFingerprintMatch:
-      previousOutputCache?.clientManifestFingerprint ===
-      state.clientBuildArtifacts?.manifestFingerprint,
+    appFingerprintMatch,
+    clientManifestFingerprintMatch,
     uncoveredUnchangedCount,
   };
   let outputCacheRejectionReason =
@@ -152,12 +168,15 @@ export async function prepareSsgGeneration(
   if (
     outputCacheRejectionReason === undefined &&
     previousOutputCache &&
-    !(await validateOutputCache(
-      previousOutputCache,
-      outputCachePath,
-      timingsMs,
-      (message) => plugin.warn(message),
-    ))
+    !(
+      validated ??
+      (await validateOutputCache(
+        previousOutputCache,
+        outputCachePath,
+        timingsMs,
+        warn,
+      ))
+    )
   ) {
     previousOutputCache = undefined;
     outputCacheDecision = {

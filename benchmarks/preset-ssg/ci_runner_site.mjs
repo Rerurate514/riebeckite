@@ -113,19 +113,16 @@ export async function linkWorkspacePackages(siteRoot) {
       );
     }
   }
-  await fs.symlink(
-    await fs.realpath(
-      path.join(
-        root,
-        "packages",
-        "plugins",
-        "mermaid",
-        "node_modules",
-        "puppeteer",
-      ),
+  await linkJunctionIfAbsent(
+    path.join(
+      root,
+      "packages",
+      "plugins",
+      "mermaid",
+      "node_modules",
+      "puppeteer",
     ),
     path.join(nodeModulesDirectory, "puppeteer"),
-    "junction",
   );
   await linkJunctionIfAbsent(
     path.join(
@@ -165,7 +162,7 @@ export async function invokeBuild(siteRoot, label) {
     [
       "--import",
       "tsx",
-      fileURLToPath(import.meta.url),
+      fileURLToPath(new URL("./ci-runner.mjs", import.meta.url)),
       "--buildOnce",
       JSON.stringify({ siteRoot, label, metricsEnabled: true }),
     ],

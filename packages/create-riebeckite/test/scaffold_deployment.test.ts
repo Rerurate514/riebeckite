@@ -84,9 +84,9 @@ test("every scaffold preset supports external content and content-push dispatch"
       );
       assertWorkflowContract(workflow);
       assert.match(workflow, /Check out the external content repository/);
-      assert.match(workflow, /repository: octo-org\/notes/);
+      assert.match(workflow, /CONTENT_REPOSITORY: "octo-org\/notes"/);
       assert.match(workflow, /RIEBECKITE_CONTENT_READ_TOKEN \|\| github.token/);
-      assert.match(workflow, /path: content/);
+      assert.match(workflow, /mv -T "\$RUNNER_TEMP\/external-content" content/);
       assert.match(notify, /owner: "octo-org"/);
       assert.match(notify, /repo: "site"/);
       assert.match(notify, /SITE_DISPATCH_TOKEN/);
@@ -177,6 +177,7 @@ test("the generated workflow is rendered from the packaged deployment template",
   const normalized = generatedText.replaceAll("\r\n", "\n");
   const expected = template
     .replace("{{contentCheckout}}", "")
+    .replace("{{contentReady}}", "")
     .replace("{{schedule}}", "")
     .replaceAll(
       "{{cloudflareApiToken}}",
@@ -204,6 +205,7 @@ test("the generated workflow is rendered from the packaged deployment template",
   );
   for (const placeholder of [
     "{{contentCheckout}}",
+    "{{contentReady}}",
     "{{schedule}}",
     "{{cloudflareApiToken}}",
     "{{cloudflareAccountId}}",
@@ -292,11 +294,15 @@ test("the external-content workflow and notify template render without leaking p
     typeof notify.content === "string"
       ? notify.content
       : new TextDecoder().decode(notify.content);
-  assert.ok(workflowText.includes("repository: octo-org/notes"));
+  assert.match(
+    workflowText,
+    /Check out the external content repository.*Install dependencies.*Restore Riebeckite bundle cache.*Verify external content checkout.*publish gate/s,
+  );
   assert.ok(notifyText.includes('owner: "octo-org"'));
   assert.ok(notifyText.includes('repo: "site"'));
   for (const placeholder of [
     "{{contentCheckout}}",
+    "{{contentReady}}",
     "{{contentRepository}}",
     "{{contentReadToken}}",
     "{{siteDispatchToken}}",

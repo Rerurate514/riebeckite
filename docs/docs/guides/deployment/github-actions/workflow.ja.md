@@ -26,7 +26,8 @@ flowchart TD
 
     Start --> CheckoutSite
     CheckoutSite --> CheckoutContent
-    CheckoutContent --> Node
+    CheckoutSite --> Node
+    CheckoutContent --> Check
     Node --> Install
     Install --> Cache
     Cache --> Check
@@ -58,7 +59,7 @@ GitHub ランナー
 
 コンテンツが同じリポジトリにある場合、この追加手順は不要です。
 
-別リポジトリを使っている場合は、コンテンツリポジトリを `content/` へチェックアウトします。
+別リポジトリを使う場合、ランナーは Node.js のセットアップ、パッケージのインストール、キャッシュの復元と並行して `main` の最新リビジョンを取得します。取得に成功したら、Riebeckite の実行前に `content/` へ移動します。インストール時のスクリプトでは `content/` を参照できません。取得に失敗した場合はビルドを中止します。
 
 ```text id="1rhw6a"
 ランナー

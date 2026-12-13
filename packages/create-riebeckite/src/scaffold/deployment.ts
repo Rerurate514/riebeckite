@@ -107,6 +107,12 @@ function renderDeployWorkflow(
   const values = workflowPackageManagerValues(packageManager);
   return substituteSecrets(readDeploymentTemplate("publish.yml"))
     .replace("{{contentCheckout}}", contentCheckout)
+    .replace(
+      "{{contentReady}}",
+      contentRepository === undefined
+        ? ""
+        : `${readDeploymentTemplate("content-ready.yml").trimEnd()}\n\n`,
+    )
     .replace("{{schedule}}", renderSchedule(schedule))
     .split("{{packageManagerSetup}}")
     .join(values.setup)

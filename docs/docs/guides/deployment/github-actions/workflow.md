@@ -26,7 +26,8 @@ flowchart TD
 
     Start --> CheckoutSite
     CheckoutSite --> CheckoutContent
-    CheckoutContent --> Node
+    CheckoutSite --> Node
+    CheckoutContent --> Check
     Node --> Install
     Install --> Cache
     Cache --> Check
@@ -52,11 +53,7 @@ This contains the Riebeckite config, the application, plugin/theme settings, `pa
 
 When the content is in the same repository, this extra step is not needed.
 
-When you use a separate repository, the content repository is checked out into:
-
-```text
-content/
-```
+For a separate repository, the runner fetches the tip of `main` while setting up Node.js, installing packages and restoring caches. It moves the completed checkout into `content/` before running Riebeckite. Install scripts cannot rely on `content/` being present. A failed checkout stops the build.
 
 ```text
 Runner

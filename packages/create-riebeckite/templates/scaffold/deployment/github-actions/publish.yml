@@ -137,7 +137,7 @@ jobs:
           restore-keys: |
             riebeckite-bundles-v1-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('{{lockfile}}') }}-
 
-      - name: Report restored Riebeckite cache
+{{contentReady}}      - name: Report restored Riebeckite cache
         shell: bash
         run: |
           if [ -d .riebeckite ]; then

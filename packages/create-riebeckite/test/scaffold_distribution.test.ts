@@ -276,6 +276,7 @@ test("packed @riebeckite/cli scaffolds from the installed create-riebeckite pack
       .readFileSync(installedDeployTemplate, "utf8")
       .replaceAll("\r\n", "\n")
       .replace("{{contentCheckout}}", "")
+      .replace("{{contentReady}}", "")
       .replace("{{schedule}}", "")
       .replaceAll(
         "{{cloudflareApiToken}}",

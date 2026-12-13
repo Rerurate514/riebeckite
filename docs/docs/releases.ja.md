@@ -38,6 +38,9 @@ Unreleased は、マージ済みでまだ npm に公開されていない変更�
   New GitHub Actions workflows use a compact binary build cache and invoke prepared Wrangler directly after the publication gate. Existing workflows keep working. Sites with independent routes can opt into parallel HTML rendering with `RIEBECKITE_SSG_WORKERS=2` or `4`.
   Packages: `@riebeckite/core`, `@riebeckite/honox`, `@riebeckite/plugin-breadcrumbs`, `create-riebeckite`
 
+- New GitHub Actions workflows fetch external content while setting up Node.js, installing dependencies and restoring caches. The checkout must succeed before the build starts. Install scripts run before `content/` is available.
+  Packages: `create-riebeckite`
+
 ## 0.3.3 - 2026-11-30
 
 ### Fixed

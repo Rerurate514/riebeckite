@@ -1,0 +1,7 @@
+      - name: Verify external content checkout
+        shell: bash
+        run: |
+          flock "$RUNNER_TEMP/content.lock" true
+          cat "$RUNNER_TEMP/content.log"
+          test -f "$RUNNER_TEMP/content.ok"
+          mv -T "$RUNNER_TEMP/external-content" content

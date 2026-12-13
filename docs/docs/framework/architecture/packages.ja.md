@@ -171,5 +171,9 @@ CLI は必要に応じて Core やインテグレーションの機能を呼び�
 | `@riebeckite/graph` | 共有の力学グラフエンジン、フィルター、グループ、設定。 |
 | `@riebeckite/diagram` | ダイアグラムプラグイン向けの共有基盤。 |
 | `@riebeckite/test` | 共有テストユーティリティと汎用の外部サイト E2E エンジン。 |
+| `@riebeckite/ai` | AI 連携の設定（生成ガイダンス、Skills、クライアント向け MCP 設定）と変更ポリシー。 |
+| `@riebeckite/mcp` | ローカル開発ブリッジ向け MCP サーバー。 |
+| `@riebeckite/og-image` | 静的 PNG の OG 画像レンダリング基盤。 |
+| `@riebeckite/git-history` | Riebeckite プラグイン向けの Git リポジトリアクセス共有基盤。 |
 | `create-riebeckite` | 公式スターターテンプレートから新しい Riebeckite サイトを作成する。 |
 | `packages/integrations/*` | フレームワーク、バンドラー、プラットフォームのアダプター（`@riebeckite/honox`、`@riebeckite/analytics-cloudflare`、`@riebeckite/webmention-cloudflare` など）。 |

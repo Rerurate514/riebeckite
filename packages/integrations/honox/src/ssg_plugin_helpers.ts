@@ -153,6 +153,7 @@ export async function writePublicationMarker(input: {
 
 export async function writePublicationSnapshotFile(input: {
   readonly root: string;
+  readonly contentStatePath: string;
   readonly contentRoot: string;
   readonly configFile: string;
   readonly markerCompletedAt?: string;
@@ -171,9 +172,8 @@ export async function writePublicationSnapshotFile(input: {
     return;
   }
   const buildDir = join(input.root, ".riebeckite", "build");
-  const contentStatePath = join(buildDir, "content-state.json");
   const [contentStateBytes, contentTreeFingerprint] = await Promise.all([
-    readFile(contentStatePath).catch(() => undefined),
+    readFile(input.contentStatePath).catch(() => undefined),
     computeContentTreeFingerprint(input.contentRoot, input.configFile),
   ]);
   if (!contentStateBytes || !contentTreeFingerprint) return;

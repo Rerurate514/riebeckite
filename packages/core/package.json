@@ -30,7 +30,8 @@
     "LICENSE",
     "README.md",
     "README_ja.md",
-    "dist"
+    "dist",
+    "native/bin"
   ],
   "publishConfig": {
     "access": "public"

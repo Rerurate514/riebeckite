@@ -7,6 +7,10 @@ import {
   CONTENT_BUILD_STATE_VERSION,
   type ContentBuildState,
 } from "./content_build_state.js";
+import {
+  decodeBuildState,
+  encodeBuildState,
+} from "./content_build_state_binary.js";
 import { isNotFoundError, isRecord } from "./content_build_state_guards.js";
 import type { ContentBuildStateStatus } from "./content_build_state_types.js";
 import {
@@ -16,13 +20,21 @@ import {
 
 const MAX_CONTENT_BUILD_STATE_BYTES = 64 * 1024 * 1024;
 
+async function readState(statePath: string): Promise<unknown> {
+  if (!statePath.endsWith(".bin"))
+    return JSON.parse(await fs.readFile(statePath, "utf8"));
+  const data = await fs.readFile(statePath);
+  if (data.length > MAX_CONTENT_BUILD_STATE_BYTES) return;
+  return decodeBuildState(data);
+}
+
 export async function loadContentBuildState(
   statePath: string,
 ): Promise<ContentBuildState | undefined> {
   try {
     const metadata = await fs.stat(statePath);
     if (metadata.size > MAX_CONTENT_BUILD_STATE_BYTES) return undefined;
-    const parsed: unknown = JSON.parse(await fs.readFile(statePath, "utf8"));
+    const parsed = await readState(statePath);
     return isContentBuildState(parsed) ? parsed : undefined;
   } catch {
     return undefined;
@@ -34,7 +46,7 @@ export async function readContentBuildStateStatus(
 ): Promise<ContentBuildStateStatus> {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(await fs.readFile(statePath, "utf8"));
+    parsed = await readState(statePath);
   } catch (error) {
     if (isNotFoundError(error)) return { kind: "missing", path: statePath };
     if (error instanceof SyntaxError) {
@@ -94,7 +106,9 @@ export async function saveContentBuildState(
   try {
     await fs.writeFile(
       temporaryPath,
-      serializeContentBuildState(state, MAX_CONTENT_BUILD_STATE_BYTES),
+      statePath.endsWith(".bin")
+        ? encodeBuildState(state, MAX_CONTENT_BUILD_STATE_BYTES)
+        : serializeContentBuildState(state, MAX_CONTENT_BUILD_STATE_BYTES),
       "utf8",
     );
     await fs.rename(temporaryPath, statePath);
@@ -109,7 +123,11 @@ export function resolveContentBuildStatePath(
   contentDirectory: string | undefined,
 ): string {
   if (config?.buildDirectory) {
-    return path.join(config.buildDirectory, "build", "content-state.json");
+    const file =
+      process.env.RIEBECKITE_BINARY_BUILD_STATE === "1"
+        ? "content-state.bin"
+        : "content-state.json";
+    return path.join(config.buildDirectory, "build", file);
   }
   const directory =
     config?.content.directory ?? contentDirectory ?? process.cwd();

@@ -5,6 +5,7 @@ import { resolveOutputCacheEntryPath } from "./ssg/output_cache.js";
 import { runSsg } from "./ssg/runner.js";
 import { measure } from "./ssg/runtime_metrics.js";
 import { parseSsgShard } from "./ssg/shard.js";
+import { standaloneSsgModuleUrl } from "./ssg/standalone.js";
 import type { SsgGeneration } from "./ssg_plugin_generate_prepare.js";
 import {
   emitGeneratedOutputs,
@@ -30,6 +31,12 @@ export async function runSsgGeneration(
   const result = await measure(ctx.timingsMs, "toSSG", () =>
     runSsg({
       app: ctx.app,
+      bundleUrl:
+        (ctx.canUseIncremental
+          ? (outputChangeSet?.affected.length ?? 0)
+          : ctx.inventoryPaths.size) >= 128
+          ? standaloneSsgModuleUrl(ctx.bundleDirectory)
+          : undefined,
       outDir: ctx.outDir,
       incremental: ctx.canUseIncremental,
       plugins: options.plugins,

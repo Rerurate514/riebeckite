@@ -149,7 +149,7 @@ import { config } from ${JSON.stringify(riebeckiteConfigModuleId)};
 export const content = new ContentManager(
   createContentSource(config.content),
   [],
-  { config, plugins: config.plugins, isDevelopment: import.meta.env.DEV, staticRendering: ${staticRendering} },
+  { config, plugins: config.plugins, isDevelopment: import.meta.env.DEV, staticRendering: ${staticRendering}${staticRendering ? ', commitBuildState: process.env.RIEBECKITE_RENDER_WORKER !== "1"' : ""} },
 );
 `;
   }

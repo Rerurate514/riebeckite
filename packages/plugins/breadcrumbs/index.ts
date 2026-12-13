@@ -115,10 +115,11 @@ function breadcrumbOutputDependencies(
     if (location.type === "content") {
       dependencies.push({ type: "public-location", pathname });
     } else if (location.type === "generated") {
-      const folder = [...manifest.folderLocations.values()].find(
-        (candidate) => candidate.pathname === location.pathname,
-      )?.folder;
-      if (folder) dependencies.push({ type: "folder", folder });
+      dependencies.push({
+        type: "derived-query",
+        id: `breadcrumbs:${pathname}`,
+        fingerprint: location.pathname,
+      });
     }
   }
   return dependencies;

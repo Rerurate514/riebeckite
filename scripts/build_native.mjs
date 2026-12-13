@@ -22,3 +22,24 @@ mkdirSync(join(cwd, "bin"), { recursive: true });
 const output = join(cwd, "bin", name);
 copyFileSync(join(targetDir, target, "release", name), output);
 chmodSync(output, 0o755);
+
+const core = resolve(import.meta.dirname, "../packages/core/native");
+mkdirSync(join(core, "bin"), { recursive: true });
+execFileSync(
+  "rustc",
+  [
+    "--edition=2021",
+    "--crate-type=cdylib",
+    "--target=wasm32-unknown-unknown",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "strip=symbols",
+    "-C",
+    "panic=abort",
+    join(core, "lib.rs"),
+    "-o",
+    join(core, "bin", "content.wasm"),
+  ],
+  { cwd, stdio: "inherit" },
+);

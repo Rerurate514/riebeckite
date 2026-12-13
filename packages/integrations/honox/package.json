@@ -78,6 +78,7 @@
     "README_ja.md",
     "dist",
     "native/bin",
+    "render_worker.mjs",
     "style.css"
   ],
   "scripts": {

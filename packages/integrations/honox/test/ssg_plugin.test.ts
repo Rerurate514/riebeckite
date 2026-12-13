@@ -141,6 +141,46 @@ test("SSG runner rejects a route that responds with a server error", async () =>
   assert.equal(output.size, 0);
 });
 
+test("parallel SSG delegates requests and propagates worker failures", {
+  skip: os.availableParallelism() < 2,
+}, async (t) => {
+  const previous = process.env.RIEBECKITE_SSG_WORKERS;
+  t.after(() => {
+    if (previous === undefined) delete process.env.RIEBECKITE_SSG_WORKERS;
+    else process.env.RIEBECKITE_SSG_WORKERS = previous;
+  });
+  process.env.RIEBECKITE_SSG_WORKERS = "2";
+  const app = new Hono();
+  app.get("/", (c) => c.html("main"));
+  app.get("/other", (c) => c.html("main"));
+  const outputs = new Set<string>();
+  const run = (module: string) =>
+    runSsg({
+      app,
+      bundleUrl: `data:text/javascript,${encodeURIComponent(module)}`,
+      outDir: "/virtual-output",
+      incremental: false,
+      write: async (_, data) => {
+        outputs.add(String(data));
+      },
+    });
+  const result = await run(`
+    import { threadId } from "node:worker_threads";
+    export default { request: () => new Response(String(threadId)) };
+  `);
+  assert.equal(result.success, true);
+  assert.equal(outputs.size, 2);
+  assert.ok([...outputs].every((id) => Number(id) > 0));
+  const failed = await run('throw new Error("render failed")');
+  assert.equal(failed.success, false);
+  assert.match(String(failed.error), /render failed/);
+  const rejected = await run(
+    'export default { request: async () => { throw new Error("request failed") } }',
+  );
+  assert.equal(rejected.success, false);
+  assert.match(String(rejected.error), /request failed/);
+});
+
 test("output cache reuse is rejected whenever a safety condition fails", () => {
   const reusable: OutputCacheDecision = {
     changeSetPresent: true,

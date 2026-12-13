@@ -6,6 +6,7 @@ website/app/.riebeckite/
 website/.riebeckite/
 .riebeckite-config-*/
 packages/**/dist/
+packages/core/native/bin/
 packages/integrations/honox/native/target/
 packages/integrations/honox/native/bin/
 packages/**/LICENSE

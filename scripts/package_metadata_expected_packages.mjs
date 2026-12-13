@@ -28,7 +28,7 @@ export function expectedFixedPackageMetadata(directory) {
   if (directory === "packages/core") {
     return {
       ...publishingMetadata(directory, false),
-      files: ["LICENSE", "README.md", "README_ja.md", "dist"],
+      files: ["LICENSE", "README.md", "README_ja.md", "dist", "native/bin"],
       scripts: {
         build: "node ../../scripts/build_package.mjs",
         test: 'node --import tsx --test "test/*.test.ts"',
@@ -191,7 +191,19 @@ export function expectedFixedPackageMetadata(directory) {
   if (directory === "packages/integrations/honox") {
     return {
       ...publishingMetadata(directory, ["./style.css"]),
-      files: ["LICENSE", "README.md", "README_ja.md", "dist", "style.css"],
+      publishConfig: {
+        access: "public",
+        executableFiles: ["native/bin/riebeckite-inventory"],
+      },
+      files: [
+        "LICENSE",
+        "README.md",
+        "README_ja.md",
+        "dist",
+        "native/bin",
+        "render_worker.mjs",
+        "style.css",
+      ],
       scripts: {
         build: "node ../../../scripts/build_package.mjs",
         test: 'node --max-old-space-size=4096 --import tsx --test --test-concurrency=1 "test/*.test.ts"',

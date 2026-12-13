@@ -32,7 +32,7 @@ SSG のメトリクスは結果を `outputCacheDecision`（条件ごとの判定
 
 ## 永続化
 
-生成される GitHub Actions ワークフローは、出力キャッシュ（`.riebeckite/ssg-output-cache.json` と `.riebeckite/ssg-output-cache.entries`）を、コンテンツキャッシュとビルド状態と一緒に復元します。これにより CI は実行間で描画済み出力を再利用できます。復元した状態が一致しなければ Riebeckite が検証してすべての出力を描画し直すため、転送しても安全です。完全な再生成を強制するには `.riebeckite/build/content-state.json` と `.riebeckite/ssg-output-cache.json` を削除します。ワークフローの詳細は[GitHub Actions](../guides/deployment/github-actions.ja.md)にあります。
+生成される GitHub Actions ワークフローは、出力キャッシュ（`.riebeckite/ssg-output-cache.json` と `.riebeckite/ssg-output-cache.entries`）を、コンテンツキャッシュとビルド状態と一緒に復元します。これにより CI は実行間で描画済み出力を再利用できます。復元した状態が一致しなければ Riebeckite が検証してすべての出力を描画し直すため、転送しても安全です。すべての出力を作り直すには、[ビルド状態](build-state.ja.md)のファイルと `.riebeckite/ssg-output-cache.json` を削除します。ワークフローの詳細は[GitHub Actions](../guides/deployment/github-actions.ja.md)にあります。
 
 ## 関連用語
 

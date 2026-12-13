@@ -98,14 +98,14 @@ if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 
 When `package-lock.json` is committed, `npm ci` installs exactly that lockfile. Without one, the workflow falls back to `npm install` instead of failing.
 
-The workflow looks up the current Wrangler 4 version during installation. Unless the site already provides Wrangler, it restores that exact version from a separate cache keyed by OS, architecture and Node.js version. On a miss, installation runs alongside cache restoration and the build. Only after `publish gate` succeeds does the workflow link Wrangler for the deploy action. If preparation fails, the action handles installation.
+The workflow looks up the current Wrangler 4 version during installation. Unless the site already provides Wrangler, it restores that exact version from a separate cache keyed by OS, architecture and Node.js version. On a miss, installation runs alongside cache restoration and the build. The deployment step waits for Wrangler only after `publish gate` succeeds.
 
 ### 5. Restore Riebeckite build state
 
 Two further `actions/cache` steps handle the site build. The first restores the state and outputs for incremental [[glossary/ssg|SSG]]:
 
 - `.riebeckite/cache` — the Markdown and plugin processing cache
-- `.riebeckite/build/content-state.json` — incremental build state
+- `.riebeckite/build/content-state.bin` — incremental build state (`RIEBECKITE_BINARY_BUILD_STATE=1` for the entire job; older workflows use `content-state.json`)
 - `.riebeckite/ssg-output-cache.json` and `.riebeckite/ssg-output-cache.entries` — the SSG output cache (rendered routes and files, plus their entry blobs)
 
 The build regenerates the publication snapshot and no-change validation file. On Linux x64, a bundled Rust helper checks SHA-256 hashes while Riebeckite determines which outputs changed. If the helper is unavailable, Node.js handles verification.
@@ -154,6 +154,8 @@ Once `check` succeeds, it runs:
 ./node_modules/.bin/riebeckite build
 ```
 
+For sites whose routes can render independently, set the Actions variable `RIEBECKITE_SSG_WORKERS` to `2` or `4` to try parallel rendering. Each worker loads the server module separately. Leave it unset if plugins rely on shared mutable state or one-time initialization. Builds with fewer than 128 candidate outputs or custom Hono SSG plugins use the standard renderer.
+
 Riebeckite generates the publishable:
 
 ```text
@@ -183,16 +185,12 @@ For an existing site, update `.github/workflows/publish.yml` after upgrading Rie
 
 ### 9. Deploy to Cloudflare Workers
 
-Finally it deploys to Cloudflare Workers using:
-
-```text
-cloudflare/wrangler-action@v3
-```
+The workflow runs the prepared `wrangler deploy` directly. If the site provides Wrangler or preparation failed, `cloudflare/wrangler-action@v3` handles deployment instead. A failed deployment stops the workflow without retrying through the other path.
 
 ```mermaid
 flowchart LR
     Dist["dist/"]
-    Wrangler["wrangler-action"]
+    Wrangler["Wrangler"]
     Workers["Cloudflare Workers"]
     Site["Public site"]
 

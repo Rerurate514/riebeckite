@@ -349,7 +349,7 @@ function assertBuildStateCacheContract(workflow: string): void {
 
   for (const cachePath of [
     ".riebeckite/cache",
-    ".riebeckite/build/content-state.json",
+    ".riebeckite/build/content-state.bin",
     ".riebeckite/ssg-output-cache.json",
     ".riebeckite/ssg-output-cache.entries",
   ]) {
@@ -437,6 +437,13 @@ function assertBuildStateCacheContract(workflow: string): void {
     "./node_modules/.bin/riebeckite publish gate",
   );
   const deployIndex = workflow.indexOf("cloudflare/wrangler-action");
+  const preparedDeploy = workflow.indexOf(
+    '"$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy',
+  );
+  assert.ok(gateIndex < preparedDeploy && preparedDeploy < deployIndex);
+  assert.match(workflow, /if: steps\.prepared\.outputs\.ready == 'true'/);
+  assert.match(workflow, /if: steps\.prepared\.outputs\.ready != 'true'/);
+  assert.ok(workflow.includes('RIEBECKITE_BINARY_BUILD_STATE: "1"'));
   const recordIndex = workflow.indexOf(
     "./node_modules/.bin/riebeckite publish record",
   );

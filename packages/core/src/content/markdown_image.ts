@@ -3,6 +3,7 @@ import { unified } from "unified";
 import type { Node } from "unist";
 import { splitOnce } from "../utils/markdown.js";
 import { isImagePath, normalizeContentPath } from "./attachment.js";
+import { simpleMarkdownLinks } from "./native_content.js";
 
 export type MarkdownImage = {
   readonly path: string;
@@ -61,6 +62,13 @@ export function extractMarkdownImages(
   sourceSlug: string,
 ): readonly MarkdownImage[] {
   if (!markdown.includes("![")) return [];
+  const simple = simpleMarkdownLinks(markdown);
+  if (simple)
+    return uniqueImages(
+      simple.flatMap(({ image, url }) =>
+        image ? (resolveMarkdownImage(url, sourceSlug) ?? []) : [],
+      ),
+    );
   const tree = unified().use(remarkParse).parse(markdown);
   const definitions = new Map<string, string>();
   const references: string[] = [];

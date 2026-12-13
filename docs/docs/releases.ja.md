@@ -33,6 +33,11 @@ Unreleased は、マージ済みでまだ npm に公開されていない変更�
   New GitHub Actions workflows prepare Wrangler while installing dependencies and building the site, check the publication state branch when verifying the source revision, and transfer fewer cache files. Existing sites can copy the updated revision, Node.js setup, installation, state and cache restoration, and Wrangler preparation steps from the matching npm or pnpm template into `.github/workflows/publish.yml`.
   Packages: `@riebeckite/cli`, `@riebeckite/core`, `@riebeckite/honox`, `@riebeckite/plugin-breadcrumbs`, `@riebeckite/plugin-navigation`, `@riebeckite/plugin-recent-posts`, `@riebeckite/plugin-related-posts`, `create-riebeckite`
 
+- Editing a note no longer invalidates sibling pages just because their breadcrumbs link to the same generated folder. A bundled Rust WebAssembly module handles large dependency graphs and simple Markdown links and images, with the existing parsers available for other inputs.
+
+  New GitHub Actions workflows use a compact binary build cache and invoke prepared Wrangler directly after the publication gate. Existing workflows keep working. Sites with independent routes can opt into parallel HTML rendering with `RIEBECKITE_SSG_WORKERS=2` or `4`.
+  Packages: `@riebeckite/core`, `@riebeckite/honox`, `@riebeckite/plugin-breadcrumbs`, `create-riebeckite`
+
 ## 0.3.3 - 2026-11-30
 
 ### Fixed

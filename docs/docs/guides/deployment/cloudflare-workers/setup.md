@@ -28,7 +28,7 @@ my-site/
 
 Cloudflare Workers serves the files from `dist/`. Build-time state such as `.riebeckite/` and plugin caches is not published.
 
-Incremental processing happens during `riebeckite build` on your machine or GitHub Actions runner. Wrangler then uploads the newly generated `dist/` as Workers Static Assets; Workers do not perform incremental builds. The generated GitHub Actions workflow persists `.riebeckite/cache` and `.riebeckite/build/content-state.json` for this build step, never `dist/`.
+Incremental processing happens during `riebeckite build` on your machine or GitHub Actions runner. Wrangler then uploads the newly generated `dist/` as Workers Static Assets; Workers do not perform incremental builds. The generated GitHub Actions workflow caches `.riebeckite/cache`, `.riebeckite/build/content-state.bin` and the SSG output cache, but not `dist/`. Older workflows use `content-state.json`.
 
 ## 1. Create a Cloudflare account
 

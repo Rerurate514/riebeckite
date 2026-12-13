@@ -4,6 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { CONTENT_BUILD_STATE_VERSION } from "../src/content/content_build_state.js";
+import {
+  decodeBuildState,
+  encodeBuildState,
+} from "../src/content/content_build_state_binary.js";
 import { serializeContentBuildState } from "../src/content/content_build_state_io.js";
 import { loadContentBuildState } from "../src/content/content_build_state_store.js";
 
@@ -34,6 +38,20 @@ test("oversized build state drops only the oldest history needed to fit", () => 
     provenanceHistory: [latest],
   });
   assert.equal(state.provenanceHistory.length, 3);
+  const binary = encodeBuildState(state, Infinity);
+  assert.deepEqual(decodeBuildState(binary), state);
+  assert.ok(binary.length < Buffer.byteLength(JSON.stringify(state)));
+  assert.deepEqual(
+    decodeBuildState(encodeBuildState(state, binary.length - 1)),
+    expected,
+  );
+  assert.throws(() => decodeBuildState(binary.subarray(0, -1)), SyntaxError);
+  assert.equal(
+    decodeBuildState(Buffer.concat([binary, Buffer.from([0])])),
+    undefined,
+  );
+  binary[4] = 255;
+  assert.equal(decodeBuildState(binary), undefined);
 });
 
 test("corrupted output state safely falls back to a cold content build", async (t) => {

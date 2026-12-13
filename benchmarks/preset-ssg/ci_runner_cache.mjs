@@ -3,14 +3,14 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { cacheOutput } from "./ci_runner_config.mjs";
 
+export const stateName =
+  process.env.RIEBECKITE_BINARY_BUILD_STATE === "1"
+    ? "content-state.bin"
+    : "content-state.json";
+
 export async function saveCache(siteRoot, cacheStore) {
   const zip = path.join(cacheStore, "cache");
-  const stateFile = path.join(
-    siteRoot,
-    ".riebeckite",
-    "build",
-    "content-state.json",
-  );
+  const stateFile = path.join(siteRoot, ".riebeckite", "build", stateName);
   const started = performance.now();
   await fs.cp(path.join(siteRoot, ".riebeckite", "cache"), zip, {
     recursive: true,
@@ -18,7 +18,7 @@ export async function saveCache(siteRoot, cacheStore) {
   const contentCacheBytes = await directorySize(zip);
   await fs.mkdir(path.dirname(cacheStore), { recursive: true });
   const contentStateBytes = (await fs.stat(stateFile)).size;
-  await fs.copyFile(stateFile, path.join(cacheStore, "content-state.json"));
+  await fs.copyFile(stateFile, path.join(cacheStore, stateName));
   const outputCacheBytes = cacheOutput
     ? await saveOutputCache(siteRoot, cacheStore)
     : 0;
@@ -69,8 +69,8 @@ export async function restoreCache(cacheStore, siteRoot) {
     },
   );
   await fs.copyFile(
-    path.join(cacheStore, "content-state.json"),
-    path.join(siteRoot, ".riebeckite", "build", "content-state.json"),
+    path.join(cacheStore, stateName),
+    path.join(siteRoot, ".riebeckite", "build", stateName),
   );
   if (cacheOutput) {
     const source = path.join(cacheStore, "output-cache");

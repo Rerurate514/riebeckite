@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { resolveConfig } from "@riebeckite/core";
+import { resolveConfig, resolveContentBuildStatePath } from "@riebeckite/core";
 import { writePublicationSnapshotFile } from "../../integrations/honox/src/ssg_plugin_helpers.js";
 import type { RiebeckiteProject } from "../src/application_root.js";
 import { readPublicationSnapshotCache } from "../src/publication/snapshot_cache.js";
@@ -45,12 +45,6 @@ test("publication snapshot cache hits on unchanged content and invalidates on ed
     "export default {};\n",
     "utf8",
   );
-  await fs.writeFile(
-    path.join(buildDir, "content-state.json"),
-    JSON.stringify({ version: 24, entries: {}, contentIndex: {} }),
-    "utf8",
-  );
-
   const config = resolveConfig({
     site: { title: "Test", baseUrl: "https://example.com" },
   });
@@ -68,10 +62,20 @@ test("publication snapshot cache hits on unchanged content and invalidates on ed
     },
   };
 
+  const contentStatePath = resolveContentBuildStatePath(
+    project.config,
+    contentRoot,
+  );
+  await fs.writeFile(
+    contentStatePath,
+    JSON.stringify({ version: 24, entries: {}, contentIndex: {} }),
+    "utf8",
+  );
   const markerCompletedAt = "2026-01-10T00:00:00.000Z";
   await writePublicationSnapshotFile({
     root,
     contentRoot,
+    contentStatePath,
     configFile: project.configPath,
     markerCompletedAt,
     publicationFingerprint: "pub-fp-1",

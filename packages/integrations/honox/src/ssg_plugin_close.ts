@@ -31,9 +31,8 @@ export async function closeSsgBundle(
 ): Promise<void> {
   if (!state.resolvedConfig) return;
   if (state.resolvedConfig.mode === "client") return;
-  const { buildOutputPlan, compareOutputPlan } = await import(
-    "@riebeckite/core"
-  );
+  const { buildOutputPlan, compareOutputPlan, resolveContentBuildStatePath } =
+    await import("@riebeckite/core");
   const outputDirectory = state.publicationOutputDirectory;
   if (!outputDirectory) {
     throw new Error(
@@ -184,6 +183,10 @@ export async function closeSsgBundle(
     if (!application || application.config.content.source) return;
     await writePublicationSnapshotFile({
       root: state.resolvedConfig.root,
+      contentStatePath: resolveContentBuildStatePath(
+        application.config,
+        application.contentRoot,
+      ),
       contentRoot: application.contentRoot,
       configFile: application.configFile,
       markerCompletedAt,

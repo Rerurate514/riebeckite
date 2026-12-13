@@ -1,6 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { directorySize, restoreCache, saveCache } from "./ci_runner_cache.mjs";
+import {
+  directorySize,
+  restoreCache,
+  saveCache,
+  stateName,
+} from "./ci_runner_cache.mjs";
 import { keepRunDirectories, workRoot } from "./ci_runner_config.mjs";
 import { medianOf } from "./ci_runner_report.mjs";
 import { createSite, invokeBuild } from "./ci_runner_site.mjs";
@@ -132,8 +137,8 @@ export async function runSample({ preset, size, scenario, run }) {
     );
   if (keepRunDirectories)
     await fs.copyFile(
-      path.join(freshSite, ".riebeckite", "build", "content-state.json"),
-      path.join(runDirectory, "incremental-content-state.json"),
+      path.join(freshSite, ".riebeckite", "build", stateName),
+      path.join(runDirectory, `incremental-${stateName}`),
     );
   await fs.rm(path.join(freshSite, ".riebeckite"), {
     recursive: true,

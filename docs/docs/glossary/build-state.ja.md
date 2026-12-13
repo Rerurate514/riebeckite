@@ -10,7 +10,7 @@ sidebar.hidden: true
 
 ## 場所と内容
 
-`.riebeckite/build/content-state.json` に保存されます。
+通常は `.riebeckite/build/content-state.json` に保存します。新しく生成した GitHub Actions ワークフローなど、`RIEBECKITE_BINARY_BUILD_STATE=1` を設定した環境では `.riebeckite/build/content-state.bin` に保存します。
 エントリ、フィンガープリント、依存関係、パイプラインのフィンガープリント、マニフェストエントリ、出力、外部依存関係、マニフェストフックのキャッシュを保持します。
 次のビルドはこれを読み、増分ビルドの変更セットを計算します。
 

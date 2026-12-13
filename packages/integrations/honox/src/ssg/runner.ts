@@ -1,9 +1,11 @@
 import { defaultExtensionMap, redirectPlugin, toSSG } from "hono/ssg";
+import { renderPool } from "./render_pool.js";
 
 type ToSsgOptions = NonNullable<Parameters<typeof toSSG>[2]>;
 
 export type SsgRunnerOptions = {
   readonly app: Parameters<typeof toSSG>[0];
+  readonly bundleUrl?: string;
   readonly outDir: string;
   readonly write: (path: string, data: string | Uint8Array) => Promise<void>;
   readonly plugins?: ToSsgOptions["plugins"];
@@ -13,27 +15,32 @@ export type SsgRunnerOptions = {
 };
 
 export async function runSsg(options: SsgRunnerOptions) {
-  return await withSsgRenderEnvironment(options.incremental, () =>
-    toSSG(
-      options.app,
-      {
-        writeFile: options.write,
-        mkdir: async () => {},
-      },
-      {
-        dir: options.outDir,
-        plugins: [
-          redirectPlugin(),
-          failOnServerError(),
-          ...(options.plugins ?? []),
-        ],
-        extensionMap: options.extensionMap ?? defaultExtensionMap,
-        ...(options.concurrency === undefined
-          ? {}
-          : { concurrency: options.concurrency }),
-      },
-    ),
-  );
+  return await withSsgRenderEnvironment(options.incremental, async () => {
+    const pool = renderPool(options);
+    try {
+      return await toSSG(
+        pool?.app ?? options.app,
+        {
+          writeFile: options.write,
+          mkdir: async () => {},
+        },
+        {
+          dir: options.outDir,
+          plugins: [
+            redirectPlugin(),
+            failOnServerError(),
+            ...(options.plugins ?? []),
+          ],
+          extensionMap: options.extensionMap ?? defaultExtensionMap,
+          ...(options.concurrency === undefined && !pool
+            ? {}
+            : { concurrency: options.concurrency ?? pool?.count }),
+        },
+      );
+    } finally {
+      await pool?.close();
+    }
+  });
 }
 
 function failOnServerError(): NonNullable<ToSsgOptions["plugins"]>[number] {

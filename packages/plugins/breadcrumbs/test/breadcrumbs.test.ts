@@ -229,6 +229,20 @@ test("declares dependencies for canonical breadcrumb locations", () => {
   ]);
 });
 
+test("tracks the generated ancestor URL independently of sibling content", () => {
+  const entry = makeEntry({ slug: "docs/page" });
+  const manifest = makeManifest([entry]);
+  const resolve = () =>
+    breadcrumbs().resolveContentOutputDependencies?.({ entry, manifest });
+  assert.deepEqual(resolve(), []);
+  manifest.folderLocations.set("docs", { folder: "docs", pathname: "/docs/" });
+  assert.deepEqual(resolve(), [
+    { type: "derived-query", id: "breadcrumbs:/docs", fingerprint: "/docs/" },
+  ]);
+  manifest.folderLocations.clear();
+  assert.deepEqual(resolve(), []);
+});
+
 test("returns an empty trail for an empty slug and ignores stray slashes", () => {
   const empty = makeEntry({ slug: "" });
   assert.deepEqual(

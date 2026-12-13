@@ -32,7 +32,7 @@ This decision is separate from the CLI no-change fast path, which additionally r
 
 ## Persistence
 
-The generated GitHub Actions workflow restores the output cache (`.riebeckite/ssg-output-cache.json` and `.riebeckite/ssg-output-cache.entries`) together with the content cache and build state, so CI reuses rendered output between runs. It is safe to transfer because Riebeckite validates the restored state and re-renders every output when it does not match. Delete `.riebeckite/build/content-state.json` and `.riebeckite/ssg-output-cache.json` to force full output regeneration, and see [GitHub Actions](../guides/deployment/github-actions.md) for the workflow details.
+The generated GitHub Actions workflow restores the output cache (`.riebeckite/ssg-output-cache.json` and `.riebeckite/ssg-output-cache.entries`) together with the content cache and build state, so CI reuses rendered output between runs. It is safe to transfer because Riebeckite validates the restored state and re-renders every output when it does not match. To force full output regeneration, delete the [build state](build-state.md) file and `.riebeckite/ssg-output-cache.json`. See [GitHub Actions](../guides/deployment/github-actions.md) for the workflow details.
 
 ## Related terms
 

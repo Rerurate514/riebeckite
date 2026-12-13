@@ -100,14 +100,14 @@ if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 
 `package-lock.json` がコミットされていれば、`npm ci` がそのロックファイルどおりにインストールします。ない場合は失敗せず `npm install` にフォールバックします。
 
-依存パッケージのインストール中に Wrangler 4 の最新版を確認します。サイト側に Wrangler がなければ、OS、CPU アーキテクチャ、Node.js のバージョンが一致する専用キャッシュから、そのバージョンを復元します。キャッシュがないときは、サイトのキャッシュ復元やビルドと並行してインストールします。`publish gate` が成功したら、デプロイ用に Wrangler のリンクを作成します。準備に失敗した場合は、デプロイアクションがインストールを引き継ぎます。
+依存パッケージのインストール中に Wrangler 4 の最新版を確認します。サイト側に Wrangler がなければ、OS、CPU アーキテクチャ、Node.js のバージョンが一致する専用キャッシュから、そのバージョンを復元します。キャッシュがないときは、サイトのキャッシュ復元やビルドと並行してインストールします。Wrangler の準備完了を待つのは `publish gate` が成功した後です。
 
 ### 5. Riebeckite のビルド状態を復元する
 
 サイトのビルド用に、さらに `actions/cache` を2回実行します。1回目は増分 [[glossary/ssg|SSG]] に必要な状態と出力を復元します。
 
 - `.riebeckite/cache`：Markdown とプラグインの処理キャッシュ
-- `.riebeckite/build/content-state.json`：[[glossary/incremental-build|増分ビルド]]の状態
+- `.riebeckite/build/content-state.bin`：[[glossary/incremental-build|増分ビルド]]の状態（ジョブ全体に `RIEBECKITE_BINARY_BUILD_STATE=1` を設定。従来のワークフローでは `content-state.json`）
 - `.riebeckite/ssg-output-cache.json` と `.riebeckite/ssg-output-cache.entries`：SSG [[glossary/output-cache|出力キャッシュ]]。描画済みのルートとファイル、およびそのエントリの blob を保持します
 
 公開時のスナップショットと変更がないことを検証するファイルは、ビルド時に作り直します。Linux x64 では、変更の影響を受ける出力を判定する間に、同梱の Rust 製ツールが SHA-256 を検証します。ツールが使えない場合は Node.js で検証します。
@@ -162,6 +162,8 @@ check
 ./node_modules/.bin/riebeckite build
 ```
 
+ページを独立して生成できるサイトでは、Actions の変数 `RIEBECKITE_SSG_WORKERS` を `2` または `4` にすると並列生成を試せます。各ワーカーがサーバーモジュールを個別に読み込むため、プラグインが変更可能な状態を共有したり、初期化を一度しか実行できなかったりする場合は未設定にしてください。生成対象が128件未満の場合や Hono のカスタム SSG プラグインを使う場合は、従来どおり生成します。
+
 Riebeckite が公開用の `dist/` を生成します。
 
 ```text id="k2bc05"
@@ -187,16 +189,12 @@ dist/
 
 ### 9. Cloudflare Workers へデプロイする
 
-最後に、`cloudflare/wrangler-action@v3` を使って Cloudflare Workers へデプロイします。
-
-```text id="b6nmf8"
-cloudflare/wrangler-action@v3
-```
+準備した Wrangler で `wrangler deploy` を直接実行します。サイト側に Wrangler がある場合や準備に失敗した場合は、`cloudflare/wrangler-action@v3` でデプロイします。デプロイ自体が失敗したときは、もう一方の方法で再実行せずに停止します。
 
 ```mermaid id="sxq25c"
 flowchart LR
     Dist["dist/"]
-    Wrangler["wrangler-action"]
+    Wrangler["Wrangler"]
     Workers["Cloudflare Workers"]
     Site["公開サイト"]
 

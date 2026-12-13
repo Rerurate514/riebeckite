@@ -172,12 +172,12 @@ Riebeckite は、Markdown を HTML に変換した結果を次の場所に保存
 
 ```text
 .riebeckite/cache
-.riebeckite/build/content-state.json
+.riebeckite/build/content-state.bin
 .riebeckite/ssg-output-cache.json
 .riebeckite/ssg-output-cache.entries
 ```
 
-`dist/` はキャッシュしません。生成されたワークフローはこれらを実行間で復元するため、CI でもローカルと同じ増分 [[glossary/ssg|SSG]] が働きます。復元した出力キャッシュが整合性やフィンガープリントの検証に通らない場合は破棄し、すべての出力を生成し直します。
+`dist/` はキャッシュしません。生成されたワークフローではジョブ全体に `RIEBECKITE_BINARY_BUILD_STATE=1` を設定し、最新の来歴を重複して保存しないようにします。この設定がない既存のワークフローやローカルビルドでは、引き続き `content-state.json` を使います。形式を切り替えるとキャッシュは別になります。復元した出力キャッシュが整合性やフィンガープリントの検証に通らない場合は破棄し、すべての出力を生成し直します。
 
 Cloudflare 用のワークフローについては [GitHub Actions](../../guides/deployment/github-actions.ja.md) を参照してください。
 
@@ -211,7 +211,7 @@ Markdown の処理結果とは別に、Riebeckite は最終的に生成される
 - アプリケーションや設定が変更された
 - どのページに影響する変更なのか判断できない
 
-完全に作り直したい場合は、次のファイルを削除できます。
+すべての出力を作り直すには、次のファイルを削除します。`RIEBECKITE_BINARY_BUILD_STATE=1` を設定している場合は、`content-state.json` の代わりに `content-state.bin` を削除します。
 
 ```text
 .riebeckite/build/content-state.json

@@ -3,6 +3,7 @@
 
 import remarkParse from "remark-parse";
 import { unified } from "unified";
+import { simpleMarkdownLinks } from "./native_content.js";
 
 export type SourceRange = {
   readonly start: number;
@@ -61,8 +62,22 @@ export function extractLinkOccurrences(
   options: LinkOccurrenceOptions = {},
 ): readonly LinkOccurrence[] {
   if (!source.includes("[") && !source.includes("<")) return [];
-  const tree = parser.parse(source) as Node;
-  const markdown = markdownOccurrences(tree, source, options);
+  const simple = simpleMarkdownLinks(source);
+  const tree = simple ? undefined : (parser.parse(source) as Node);
+  const markdown: LinkOccurrence[] = tree
+    ? markdownOccurrences(tree, source, options)
+    : (simple ?? []).map(({ start, destination, end, url, image }) => ({
+        ...options,
+        syntax: image ? "markdown-image" : "markdown-link",
+        nodeRange: { start, end: end + 1 },
+        destinationRange: { start: destination, end },
+        rawDestination: url,
+        normalizedDestination: url,
+        fragment: fragmentOf(url),
+        embed: image,
+        referenceDefinition: false,
+        resolution: "unresolved",
+      }));
   if (!source.includes("[[")) return markdown;
   const protectedRanges = markdown
     .filter(
@@ -71,7 +86,7 @@ export function extractLinkOccurrences(
         occurrence.syntax === "markdown-image",
     )
     .map((occurrence) => occurrence.nodeRange);
-  protectedRanges.push(...codeRanges(tree));
+  if (tree) protectedRanges.push(...codeRanges(tree));
   return [
     ...markdown,
     ...wikiOccurrences(source, options, protectedRanges),

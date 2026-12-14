@@ -53,6 +53,9 @@ export async function prepareSsgGeneration(
     .RIEBECKITE_SSG_METRICS_FILE
     ? {}
     : undefined;
+  if (timingsMs && state.viteBuildStartedAt !== undefined)
+    timingsMs.viteBuildToGenerate =
+      performance.now() - state.viteBuildStartedAt;
   const outDir = resolve(config.root, config.build.outDir);
   let viteClientAssetPaths: string[] = [];
   removeVirtualEntryChunk(bundle, state.resolvedVirtualId);
@@ -95,6 +98,7 @@ export async function prepareSsgGeneration(
           outputDirectory: bundleDirectory,
           clientOutputDirectory: outDir,
           cacheKey: standaloneCacheKey,
+          timingsMs,
           config,
         })
       : importStandaloneSsgBundle(bundleDirectory, state.entry),
@@ -117,7 +121,7 @@ export async function prepareSsgGeneration(
   const clientManifestFingerprintMatch =
     previousOutputCache?.clientManifestFingerprint ===
     state.clientBuildArtifacts?.manifestFingerprint;
-  const [outputChangeSet, validated] = await Promise.all([
+  const [outputChangeSet, validated, siteOwnedOutputPaths] = await Promise.all([
     measure<SsgOutputChangeSet | undefined>(
       timingsMs,
       "outputDependencyResolution",
@@ -134,6 +138,9 @@ export async function prepareSsgGeneration(
           warn,
         )
       : undefined,
+    measure(timingsMs, "siteOwnedOutputs", () =>
+      collectSiteOwnedOutputPaths(config.publicDir),
+    ),
   ]);
   const previousOutputDirectory = state.publicationOutputDirectory;
   if (
@@ -144,11 +151,6 @@ export async function prepareSsgGeneration(
   ) {
     await state.artifactWriter.copyFrom(previousOutputDirectory);
   }
-  const siteOwnedOutputPaths = await measure(
-    timingsMs,
-    "siteOwnedOutputs",
-    () => collectSiteOwnedOutputPaths(config.publicDir),
-  );
   viteClientAssetPaths = [
     ...new Set([...viteClientAssetPaths, ...Object.keys(bundle)]),
   ]

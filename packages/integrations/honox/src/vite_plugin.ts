@@ -69,14 +69,16 @@ export function riebeckite(options: RiebeckiteViteOptions = {}): Plugin[] {
     | undefined;
   const ensureApplication = () =>
     (applicationPromise ??= (async () => {
-      const core = await import("@riebeckite/core");
+      const [core, resolvedApplication] = await Promise.all([
+        import("@riebeckite/core"),
+        resolveHonoxApplication({
+          configRoot: options.configRoot ?? applicationAppRoot,
+          configFile: options.configFile,
+          appRoot: applicationAppRoot,
+          workspaceRoot: options.workspaceRoot,
+        }),
+      ]);
       contentFormatRegistryFactory = core.createContentFormatRegistry;
-      const resolvedApplication = await resolveHonoxApplication({
-        configRoot: options.configRoot ?? applicationAppRoot,
-        configFile: options.configFile,
-        appRoot: applicationAppRoot,
-        workspaceRoot: options.workspaceRoot,
-      });
       resolvedConfig = resolvedApplication.config;
       const resolved = resolvedConfig;
       contentVitePlugins = resolved.plugins.flatMap(
@@ -355,6 +357,7 @@ function contentVitePluginBridge(getPlugins: () => readonly Plugin[]): Plugin {
     },
     async resolveId(source, importer, options) {
       for (const plugin of getPlugins()) {
+        if (!plugin.resolveId) continue;
         const result = await callPluginHook(
           plugin.resolveId,
           this,
@@ -368,6 +371,7 @@ function contentVitePluginBridge(getPlugins: () => readonly Plugin[]): Plugin {
     },
     async load(id, options) {
       for (const plugin of getPlugins()) {
+        if (!plugin.load) continue;
         const result = await callPluginHook(plugin.load, this, id, options);
         if (result != null) return result as never;
       }
@@ -378,6 +382,7 @@ function contentVitePluginBridge(getPlugins: () => readonly Plugin[]): Plugin {
       let map: unknown;
       let transformed = false;
       for (const plugin of getPlugins()) {
+        if (!plugin.transform) continue;
         const result = await callPluginHook(
           plugin.transform,
           this,

@@ -1,11 +1,14 @@
-import { lstat } from "node:fs/promises";
-import { join } from "node:path";
+import { constants } from "node:fs";
+import { copyFile, lstat } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { runConcurrent } from "./concurrency.js";
 import { nativeInventory } from "./native_inventory.js";
 import {
   assertSafeLogicalOutputPath,
   ensureOutputCacheEntriesDirectory,
+  isSafeCacheFileTarget,
   isSafeLogicalOutputPath,
+  isSafeOutputCacheDirectory,
   isSafeOutputCacheEntriesDirectory,
   outputCacheEntriesPath,
   outputCacheEntryName,
@@ -22,6 +25,26 @@ import {
 import { isChecksum } from "./output_cache_validate.js";
 import { measure } from "./runtime_metrics.js";
 
+export async function prepareColdCache(outputCachePath: string) {
+  const directory = outputCacheEntriesPath(outputCachePath);
+  if (
+    !(await isSafeOutputCacheDirectory(dirname(outputCachePath))) ||
+    !(await isSafeCacheFileTarget(outputCachePath)) ||
+    !(await ensureOutputCacheEntriesDirectory(directory))
+  )
+    return;
+  return async (source: string, outputPath: string, checksum: string) => {
+    assertSafeLogicalOutputPath(outputPath);
+    const cachePath = outputCacheEntryName(outputPath);
+    await copyFile(
+      source,
+      join(directory, cachePath),
+      constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL,
+    );
+    return { cachePath, checksum };
+  };
+}
+
 export async function saveOutputCacheEntries(
   directory: string,
   outputDirectory: string,
@@ -29,7 +52,7 @@ export async function saveOutputCacheEntries(
   finalOutputInventory: Readonly<Record<string, string>> | undefined,
   timingsMs: Record<string, number> | undefined,
 ): Promise<Record<string, OutputCacheEntry>> {
-  await ensureOutputCacheEntriesDirectory(directory);
+  const created = await ensureOutputCacheEntriesDirectory(directory);
   const sortedPaths = Object.keys(outputs).sort();
   const resolved = new Map<string, OutputCacheEntry>();
   await runConcurrent(sortedPaths, 24, async (outputPath) => {
@@ -42,19 +65,31 @@ export async function saveOutputCacheEntries(
       ) {
         throw new Error(`Invalid SSG output cache entry: ${outputPath}`);
       }
-      const cached = await existingOutputCacheEntry(
-        existing,
-        join(directory, existing.cachePath),
-      );
-      if (cached) {
-        resolved.set(outputPath, cached);
-        return;
+      if (!created) {
+        const cached = await existingOutputCacheEntry(
+          existing,
+          join(directory, existing.cachePath),
+        );
+        if (cached) {
+          resolved.set(outputPath, cached);
+          return;
+        }
       }
     }
     const source = resolveOutputCacheFile(outputDirectory, outputPath);
     const cachePath = outputCacheEntryName(outputPath);
     const destination = join(directory, cachePath);
-    await replaceOutputCacheEntry(source, destination, timingsMs);
+    if (created) {
+      await measure(timingsMs, "outputCacheEntryCopy", () =>
+        copyFile(
+          source,
+          destination,
+          constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL,
+        ),
+      );
+    } else {
+      await replaceOutputCacheEntry(source, destination, timingsMs);
+    }
     const checksum = finalOutputInventory?.[outputPath];
     if (!checksum) {
       const cachedChecksum = await checksumFile(destination);

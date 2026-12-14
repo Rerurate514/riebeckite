@@ -45,6 +45,31 @@ test("static navigation preserves escaping, active links, rewrites and sidebar k
   assert.match(sidebar("/one", "/"), /data-sidebar-key="root\/\/one\/\/guide"/);
   assert.match(sidebar("/two", "/"), /data-sidebar-key="root\/\/two\/\/guide"/);
   assert.match(sidebar("/two", "/guide"), /aria-current="page"/);
+  const tree = [{ label: "Group", collapsed: true, children: items }];
+  const group = (path: string, nativeDetails = false) =>
+    renderToString(SidebarNavigation({ items: tree, path, nativeDetails }));
+  const closed = group("/");
+  assert.match(closed, /data-sidebar-expanded="false"/);
+  assert.match(group("/", true), /<details/);
+  assert.match(group("/guide"), /data-sidebar-expanded="true"/);
+  assert.match(group("/guide"), /aria-current="page"/);
+  assert.equal(group("/other"), closed);
+  const menu = render({ items: tree, path: "/" });
+  assert.match(
+    render({ items: tree, path: "/guide/sub" }),
+    /aria-current="page"/,
+  );
+  assert.equal(render({ items: tree, path: "/other" }), menu);
+  const localized = [
+    { label: "Group", children: [{ label: "Article", href: "/ja/article/" }] },
+  ];
+  const article = (language: string) =>
+    renderToString(
+      SidebarNavigation({ items: localized, path: "/article", language }),
+    );
+  assert.doesNotMatch(article("en"), /aria-current/);
+  assert.match(article("ja"), /aria-current="page"/);
+  assert.doesNotMatch(article("en"), /aria-current/);
 });
 
 test("SiteNav renders an empty navigation", () => {

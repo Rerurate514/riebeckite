@@ -79,11 +79,12 @@ export function outputCacheEntryName(outputPath: string): string {
 
 export async function ensureOutputCacheEntriesDirectory(
   directory: string,
-): Promise<void> {
-  await mkdir(directory, { recursive: true });
+): Promise<boolean> {
+  const created = await mkdir(directory, { recursive: true });
   if (!(await isSafeOutputCacheEntriesDirectory(directory))) {
     throw new Error(`Unsafe SSG output cache entries directory: ${directory}`);
   }
+  return created !== undefined;
 }
 
 export async function isSafeOutputCacheDirectory(

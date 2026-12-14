@@ -2,7 +2,9 @@ import { getStringProperty, visitElements } from "./hast.js";
 import type { ElementNode, HastNode } from "./types.js";
 
 export function restoreCodeMeta(tree: HastNode) {
+  let hasCode = false;
   visitElements(tree, (node) => {
+    if (node.tagName === "code" || node.tagName === "pre") hasCode = true;
     if (node.tagName !== "pre") return;
     const code = findDirectChild(node, "code");
     if (!code) return;
@@ -13,6 +15,7 @@ export function restoreCodeMeta(tree: HastNode) {
     // here before handing the tree to the highlighter.
     code.data = { ...getRecord(code.data), meta };
   });
+  return hasCode;
 }
 
 export const LANGUAGE_CLASS_PREFIX = "language-";

@@ -24,41 +24,46 @@ export function rehypeCodeEnhance(
   } = {},
 ) {
   const options = input.options ?? {};
-  const prettyCode = rehypePrettyCode({
-    getHighlighter: getDeterministicHighlighter,
-    theme: (options.theme ?? DEFAULT_THEME) as never,
-    keepBackground: false,
-    defaultLang: { block: "text", inline: "text" },
-    onVisitLine(node: ElementNode) {
-      node.properties = {
-        ...node.properties,
-        className: mergeClassName(node.properties?.className, "rr-code__line"),
-      };
-    },
-    onVisitHighlightedLine(node: ElementNode) {
-      if (options.lineHighlight === false) return;
-      node.properties = {
-        ...node.properties,
-        className: mergeClassName(
-          node.properties?.className,
-          "rr-code__line--highlighted",
-        ),
-      };
-    },
-    onVisitHighlightedChars(node: ElementNode) {
-      if (options.lineHighlight === false) return;
-      node.properties = {
-        ...node.properties,
-        className: mergeClassName(
-          node.properties?.className,
-          "rr-code__chars--highlighted",
-        ),
-      };
-    },
-  });
+  const createPrettyCode = () =>
+    rehypePrettyCode({
+      getHighlighter: getDeterministicHighlighter,
+      theme: (options.theme ?? DEFAULT_THEME) as never,
+      keepBackground: false,
+      defaultLang: { block: "text", inline: "text" },
+      onVisitLine(node: ElementNode) {
+        node.properties = {
+          ...node.properties,
+          className: mergeClassName(
+            node.properties?.className,
+            "rr-code__line",
+          ),
+        };
+      },
+      onVisitHighlightedLine(node: ElementNode) {
+        if (options.lineHighlight === false) return;
+        node.properties = {
+          ...node.properties,
+          className: mergeClassName(
+            node.properties?.className,
+            "rr-code__line--highlighted",
+          ),
+        };
+      },
+      onVisitHighlightedChars(node: ElementNode) {
+        if (options.lineHighlight === false) return;
+        node.properties = {
+          ...node.properties,
+          className: mergeClassName(
+            node.properties?.className,
+            "rr-code__chars--highlighted",
+          ),
+        };
+      },
+    });
 
+  let prettyCode: ReturnType<typeof rehypePrettyCode> | undefined;
   return async (tree: HastNode, file: unknown) => {
-    restoreCodeMeta(tree);
+    if (!restoreCodeMeta(tree)) return;
     normalizeCodeLanguages(tree);
     const cacheSession = input.cache
       ? await prepareCodeBlockCache(tree, options, input.cache)
@@ -67,7 +72,8 @@ export function rehypeCodeEnhance(
       !cacheSession ||
       cacheSession.hasUncachedBlocks ||
       cacheSession.hasInlineHighlight;
-    if (shouldRunPrettyCode && typeof prettyCode === "function") {
+    if (shouldRunPrettyCode) {
+      prettyCode ??= createPrettyCode();
       await (
         prettyCode as (tree: HastNode, file: unknown) => Promise<void> | void
       )(tree, file);

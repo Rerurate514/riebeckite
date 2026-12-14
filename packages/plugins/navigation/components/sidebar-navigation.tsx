@@ -3,6 +3,7 @@ import { raw } from "hono/html";
 import { renderToString } from "hono/jsx/dom/server";
 import { navigationLabels } from "../src/labels.js";
 import { isStaticNavigation } from "../src/navigation.js";
+import { navigationTargets, normalizePath } from "../src/navigation_targets.js";
 import type { NavigationItem } from "../src/types.js";
 
 export type SidebarNavigationProps = {
@@ -54,7 +55,7 @@ export function SidebarNavigation(props: SidebarNavigationProps) {
       ) : null}
       <SidebarItems
         items={props.items}
-        path={normalizePath(stripLanguagePrefix(path, language))}
+        path={normalizePath(path, language)}
         labels={labels}
         language={language}
         collapsible={collapsible}
@@ -77,13 +78,21 @@ type SidebarItemsProps = {
   readonly keyPath: string;
 };
 
-const inactiveLeaves = new WeakMap<
+const inactiveItems = new WeakMap<
   NavigationItem,
-  { keyPath: string; html: ReturnType<typeof raw> }
+  { keyPath: string; variant: string; html: ReturnType<typeof raw> }
 >();
 
 function SidebarItems(props: SidebarItemsProps) {
   const reuse = isStaticNavigation();
+  const variant = reuse
+    ? JSON.stringify([
+        props.collapsible,
+        props.nativeDetails,
+        props.labels.collapse,
+        props.labels.expand,
+      ])
+    : "";
   return (
     <ul class="rb-sidebar-navigation__list">
       {props.items.map((item, index) => {
@@ -91,7 +100,12 @@ function SidebarItems(props: SidebarItemsProps) {
         const active = item.href
           ? isActive(item.href, props.path, props.language)
           : false;
-        if (!reuse || active || item.children?.length) {
+        if (
+          !reuse ||
+          active ||
+          (item.children &&
+            navigationTargets(item.children, props.language).has(props.path))
+        ) {
           return (
             <SidebarItem
               {...props}
@@ -102,8 +116,9 @@ function SidebarItems(props: SidebarItemsProps) {
             />
           );
         }
-        const cached = inactiveLeaves.get(item);
-        if (cached?.keyPath === keyPath) return cached.html;
+        const cached = inactiveItems.get(item);
+        if (cached?.keyPath === keyPath && cached.variant === variant)
+          return cached.html;
         const html = raw(
           renderToString(
             <SidebarItem
@@ -114,7 +129,7 @@ function SidebarItems(props: SidebarItemsProps) {
             />,
           ),
         );
-        inactiveLeaves.set(item, { keyPath, html });
+        inactiveItems.set(item, { keyPath, variant, html });
         return html;
       })}
     </ul>
@@ -216,19 +231,8 @@ function containsActive(
 
 function isActive(href: string, current: string, language?: string): boolean {
   if (!href.startsWith("/")) return false;
-  const target = normalizePath(stripLanguagePrefix(href, language));
+  const target = normalizePath(href, language);
   return current === target;
-}
-
-function normalizePath(path: string): string {
-  return path.replace(/\/+$/, "") || "/";
-}
-
-function stripLanguagePrefix(path: string, language?: string): string {
-  if (!language) return path;
-  if (path === `/${language}`) return "/";
-  const prefix = `/${language}/`;
-  return path.startsWith(prefix) ? path.slice(language.length + 1) : path;
 }
 
 function join(...values: Array<string | undefined>): string {

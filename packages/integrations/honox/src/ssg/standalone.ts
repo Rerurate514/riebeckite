@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
+import { measure } from "./runtime_metrics.js";
 import {
   restoreStandaloneSsgBundleFromCache,
   saveStandaloneSsgBundleToCache,
@@ -25,6 +26,7 @@ export async function loadStandaloneSsgBundle(input: {
   readonly clientOutputDirectory?: string;
   readonly cacheKey?: string;
   readonly useCache?: boolean;
+  readonly timingsMs?: Record<string, number>;
   readonly config?: Pick<
     ResolvedConfig,
     "define" | "oxc" | "plugins" | "resolve"
@@ -50,6 +52,7 @@ export async function loadStandaloneSsgBundle(input: {
 
   await mkdir(outputDirectory, { recursive: true });
   const { build } = await import("vite");
+  const buildStartedAt = performance.now();
   await build({
     root,
     configFile: input.config ? false : undefined,
@@ -91,14 +94,21 @@ export async function loadStandaloneSsgBundle(input: {
     },
     environments: { ssr: { resolve: { noExternal: true } } },
   });
+  if (input.timingsMs)
+    input.timingsMs.ssrViteBuild = performance.now() - buildStartedAt;
   if (input.useCache !== false && input.cacheKey) {
-    await saveStandaloneSsgBundleToCache({
-      root,
-      cacheKey: input.cacheKey,
-      sourceDirectory: outputDirectory,
-    });
+    const cacheKey = input.cacheKey;
+    await measure(input.timingsMs, "ssrBundleSave", () =>
+      saveStandaloneSsgBundleToCache({
+        root,
+        cacheKey,
+        sourceDirectory: outputDirectory,
+      }),
+    );
   }
-  return importStandaloneSsgBundle(outputDirectory, input.entry);
+  return measure(input.timingsMs, "ssrBundleImport", () =>
+    importStandaloneSsgBundle(outputDirectory, input.entry),
+  );
 }
 
 export async function importStandaloneSsgBundle(
@@ -142,6 +152,7 @@ const runtimeExternalPackages = new Set([
   "@d2lang/d2",
   "@marp-team/marp-core",
   "@riebeckite/og-image",
+  "shiki",
 ]);
 
 function createRuntimeExternalPlugin(): Plugin {

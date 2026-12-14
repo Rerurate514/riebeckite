@@ -66,6 +66,7 @@ type RestoredConfig = {
 };
 
 export interface SsgPluginState {
+  viteBuildStartedAt?: number;
   virtualId: string;
   resolvedVirtualId: string;
   entry: string;

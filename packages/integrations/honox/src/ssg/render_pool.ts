@@ -2,6 +2,15 @@ import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import type { SsgRunnerOptions } from "./runner.js";
 
+export class TransferredHtml extends Response {
+  constructor(
+    readonly bytesBuffer: ArrayBuffer,
+    init: ResponseInit,
+  ) {
+    super(null, init);
+  }
+}
+
 export function renderPool(options: SsgRunnerOptions) {
   const requested = Number(process.env.RIEBECKITE_SSG_WORKERS);
   if (
@@ -53,7 +62,17 @@ export function renderPool(options: SsgRunnerOptions) {
         pending.delete(id);
         if (error !== undefined) return job.reject(new Error(error));
         try {
-          job.resolve(new Response(body, init));
+          if (
+            options.htmlAsBytes &&
+            body &&
+            new Headers(init.headers).get("content-type")?.split(";")[0] ===
+              "text/html" &&
+            init.status === 200
+          ) {
+            job.resolve(new TransferredHtml(body, init));
+          } else {
+            job.resolve(new Response(body, init));
+          }
         } catch (error) {
           job.reject(error);
         }

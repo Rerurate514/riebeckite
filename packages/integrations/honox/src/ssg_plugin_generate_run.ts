@@ -2,6 +2,7 @@ import { relative } from "node:path";
 import { runConcurrent } from "./ssg/concurrency.js";
 import { fingerprintOutputContent } from "./ssg/inventory.js";
 import { resolveOutputCacheEntryPath } from "./ssg/output_cache.js";
+import { prepareColdCache } from "./ssg/output_cache_entries.js";
 import { runSsg } from "./ssg/runner.js";
 import { measure } from "./ssg/runtime_metrics.js";
 import { parseSsgShard } from "./ssg/shard.js";
@@ -23,6 +24,9 @@ export async function runSsgGeneration(
 ): Promise<void> {
   const outputChangeSet = ctx.outputChangeSet;
   const previousOutputCache = ctx.previousOutputCache;
+  const shard = parseSsgShard();
+  let warmCache: ReturnType<typeof prepareColdCache> | undefined;
+  let cacheFailed = false;
   const inspectHtml =
     process.env.RIEBECKITE_SSG_DIAGNOSTICS === "1" ||
     ctx.module.config?.plugins?.some(
@@ -44,7 +48,8 @@ export async function runSsgGeneration(
       ...(options.concurrency === undefined
         ? {}
         : { concurrency: options.concurrency }),
-      write: async (filePath, data) => {
+      htmlAsBytes: !inspectHtml,
+      write: async (filePath, data, htmlBytes) => {
         const fileName = relative(ctx.outDir, filePath).replaceAll("\\", "/");
         if (!ctx.inventoryPaths.has(fileName)) {
           ctx.honoStaticRoutePaths.add(fileName);
@@ -56,11 +61,14 @@ export async function runSsgGeneration(
         if (ctx.canUseIncremental && ctx.reusablePaths.has(fileName)) {
           return;
         }
-        if (fileName.endsWith(".html") && typeof data === "string") {
+        if (
+          fileName.endsWith(".html") &&
+          (typeof data === "string" || htmlBytes)
+        ) {
           ctx.metrics.renderedOutputCount += 1;
           ctx.metrics.renderedRouteCount += 1;
           ctx.metrics.htmlOutputCount += 1;
-          if (inspectHtml)
+          if (inspectHtml && typeof data === "string")
             ctx.generatedHtml.push({ path: fileName, html: data });
         } else {
           ctx.metrics.assetOutputCount += 1;
@@ -78,11 +86,25 @@ export async function runSsgGeneration(
         const checksum = fingerprintOutputContent(bytes);
         ctx.outputChecksums.set(fileName, checksum);
         ctx.metrics.emittedOutputCount += 1;
-        ctx.nextOutputCache.outputs[fileName] = outputCacheEntryFor(
+        let entry = outputCacheEntryFor(
           previousOutputCache,
           fileName,
           checksum,
         );
+        if (!previousOutputCache && !shard && !cacheFailed && htmlBytes) {
+          try {
+            warmCache ??= prepareColdCache(ctx.outputCachePath);
+            const copy = await warmCache;
+            if (copy) entry = await copy(filePath, fileName, checksum);
+          } catch (error) {
+            if (!cacheFailed)
+              _plugin.warn(
+                `SSG cache copy deferred until publication: ${String(error)}`,
+              );
+            cacheFailed = true;
+          }
+        }
+        ctx.nextOutputCache.outputs[fileName] = entry;
       },
     }),
   );
@@ -105,7 +127,6 @@ export async function runSsgGeneration(
     manifestHookMetrics?.manifestHookDurationMs ?? 0;
   ctx.metrics.manifestHookPlugins = manifestHookMetrics?.byPlugin ?? {};
 
-  const shard = parseSsgShard();
   const emittedGeneratedOutputCount =
     shard && shard.index > 1
       ? 0

@@ -6,6 +6,7 @@ import {
   isStaticNavigation,
   resolveSiteNavigation,
 } from "../src/navigation.js";
+import { navigationTargets, normalizePath } from "../src/navigation_targets.js";
 import type { NavigationItem } from "../src/types.js";
 
 export type SiteNavProps = {
@@ -62,7 +63,7 @@ export function SiteNav(props: SiteNavProps) {
     >
       <NavigationItems
         items={items}
-        path={normalizePath(stripLanguagePrefix(path, language))}
+        path={normalizePath(path, language)}
         localizeHref={props.localizeHref}
       />
     </nav>
@@ -87,7 +88,19 @@ type NavigationItemsProps = {
   readonly nested?: boolean;
 };
 
-const inactiveLeaves = new WeakMap<NavigationItem, ReturnType<typeof raw>>();
+const inactiveItems = new WeakMap<NavigationItem, ReturnType<typeof raw>>();
+
+function containsActive(
+  items: readonly NavigationItem[],
+  path: string,
+): boolean {
+  const targets = navigationTargets(items);
+  if (targets.has(path)) return true;
+  for (let i = path.indexOf("/", 1); i !== -1; i = path.indexOf("/", i + 1)) {
+    if (i > 1 && targets.has(path.slice(0, i))) return true;
+  }
+  return false;
+}
 
 function NavigationItems(props: NavigationItemsProps) {
   const reuse = !props.localizeHref && isStaticNavigation();
@@ -95,12 +108,16 @@ function NavigationItems(props: NavigationItemsProps) {
     <ul class={props.nested ? "rb-nav__list rb-nav__children" : "rb-nav__list"}>
       {props.items.map((item) => {
         const active = item.href ? isActive(item.href, props.path) : false;
-        if (!reuse || active || item.children?.length) {
+        if (
+          !reuse ||
+          active ||
+          (item.children && containsActive(item.children, props.path))
+        ) {
           return <NavigationItemView {...props} item={item} active={active} />;
         }
-        let leaf = inactiveLeaves.get(item);
-        if (!leaf) {
-          leaf = raw(
+        let html = inactiveItems.get(item);
+        if (!html) {
+          html = raw(
             renderToString(
               <NavigationItemView
                 item={item}
@@ -109,9 +126,9 @@ function NavigationItems(props: NavigationItemsProps) {
               />,
             ),
           );
-          inactiveLeaves.set(item, leaf);
+          inactiveItems.set(item, html);
         }
-        return leaf;
+        return html;
       })}
     </ul>
   );
@@ -174,18 +191,6 @@ function isActive(href: string, current: string): boolean {
   const target = normalizePath(href);
   if (target === "/") return current === target;
   return current === target || current.startsWith(`${target}/`);
-}
-
-function normalizePath(path: string): string {
-  return path.replace(/\/+$/, "") || "/";
-}
-
-function stripLanguagePrefix(path: string, language?: string): string {
-  if (!language) return path;
-  if (path === `/${language}`) return "/";
-  const prefix = `/${language}/`;
-  if (path.startsWith(prefix)) return path.slice(language.length + 1);
-  return path;
 }
 
 function joinClassNames(...classNames: Array<string | undefined>): string {

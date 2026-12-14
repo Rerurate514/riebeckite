@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { Hono } from "hono";
+import { ssgParams } from "hono/ssg";
 import {
   computeBundleFingerprint,
   fingerprintDirectory,
@@ -18,6 +19,14 @@ import {
   loadOutputCacheMetadata,
   validateOutputCache,
 } from "../src/ssg/output_cache.js";
+import {
+  prepareColdCache,
+  saveOutputCacheEntries,
+} from "../src/ssg/output_cache_entries.js";
+import {
+  decodeOutput,
+  outputCacheEntriesPath,
+} from "../src/ssg/output_cache_paths.js";
 import { runSsg } from "../src/ssg/runner.js";
 import type { OutputCacheDecision } from "../src/ssg_plugin.js";
 import {
@@ -31,6 +40,33 @@ import {
   shouldApplyRiebeckiteSsg,
   verifyNoChangeFastPath,
 } from "../src/ssg_plugin.js";
+
+test("cold cache copies are independent of published files and reused at finalization", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "riebeckite-cold-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const cache = path.join(root, "cache.json");
+  const source = path.join(root, "page.html");
+  await fs.writeFile(source, "original");
+  const copy = await prepareColdCache(cache);
+  assert.ok(copy);
+  const checksum = fingerprintOutputContent("original");
+  const entry = await copy(source, "page.html", checksum);
+  assert.equal(await prepareColdCache(cache), undefined);
+  await fs.writeFile(source, "edited");
+  assert.equal(
+    Buffer.from(await decodeOutput(cache, entry)).toString(),
+    "original",
+  );
+  await fs.unlink(source);
+  const saved = await saveOutputCacheEntries(
+    outputCacheEntriesPath(cache),
+    root,
+    { "page.html": entry },
+    { "page.html": checksum },
+    undefined,
+  );
+  assert.equal(saved["page.html"].size, 8);
+});
 
 test("output inventory fingerprint matches directory fingerprint", async () => {
   const directory = await fs.mkdtemp(
@@ -122,6 +158,96 @@ test("SSG runner renders without Vite lifecycle state", async () => {
   assert.equal(output.get("/virtual-output/index.html"), "<h1>ok</h1>");
 });
 
+test("SSG HTML bytes preserve text decoding and leave binary routes intact", async () => {
+  const app = new Hono();
+  app.get("/", (c) => c.html("日本語🌱"));
+  app.get("/bom", (c) => c.html("\uFEFFa"));
+  app.get(
+    "/invalid",
+    () =>
+      new Response(Uint8Array.of(255), {
+        headers: { "Content-Type": "text/html" },
+      }),
+  );
+  app.get(
+    "/asset.html",
+    () =>
+      new Response(Uint8Array.of(255), {
+        headers: { "Content-Type": "application/x-asset" },
+      }),
+  );
+  const output = new Map<string, string | Uint8Array>();
+  const result = await runSsg({
+    app,
+    outDir: "/out",
+    incremental: false,
+    htmlAsBytes: true,
+    write: async (path, data, htmlBytes) => {
+      assert.equal(Boolean(htmlBytes), path === "/out/index.html");
+      output.set(path, data);
+    },
+  });
+  assert.equal(result.success, true);
+  assert.deepEqual(
+    output.get("/out/index.html"),
+    new TextEncoder().encode("日本語🌱"),
+  );
+  assert.equal(output.get("/out/bom.html"), "a");
+  assert.equal(output.get("/out/invalid.html"), "\uFFFD");
+  assert.deepEqual(output.get("/out/asset.html"), Uint8Array.of(255));
+});
+
+test("SSG pauses rendering behind slow HTML writes and resumes until completion", async () => {
+  const app = new Hono();
+  const params = Array.from({ length: 128 }, (_, i) => ({ id: String(i) }));
+  app.get("/:id", ssgParams(params), (c) => c.html("page"));
+  let pending = 0;
+  let peak = 0;
+  let completed = 0;
+  const result = await runSsg({
+    app,
+    outDir: "/out",
+    incremental: false,
+    htmlAsBytes: true,
+    concurrency: 4,
+    write: async () => {
+      peak = Math.max(peak, ++pending);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      pending--;
+      completed++;
+    },
+  });
+  assert.equal(result.success, true);
+  assert.equal(completed, 128);
+  assert.equal(peak, 4);
+  assert.deepEqual(
+    result.files,
+    params.map(({ id }) => `/out/${id}.html`),
+  );
+});
+
+test("bounded SSG drains active writes before reporting a failure", async () => {
+  const app = new Hono();
+  app.get("/:id", ssgParams([{ id: "a" }, { id: "b" }]), (c) => c.html("page"));
+  const failure = new Error("write failed");
+  let finished = false;
+  const result = await runSsg({
+    app,
+    outDir: "/out",
+    incremental: false,
+    htmlAsBytes: true,
+    concurrency: 2,
+    write: async (path) => {
+      if (path === "/out/a.html") throw failure;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      finished = true;
+    },
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.error, failure);
+  assert.equal(finished, true);
+});
+
 test("SSG runner rejects a route that responds with a server error", async () => {
   const output = new Map<string, string | Uint8Array>();
   const app = new Hono();
@@ -171,6 +297,19 @@ test("parallel SSG delegates requests and propagates worker failures", {
   assert.equal(result.success, true);
   assert.equal(outputs.size, 2);
   assert.ok([...outputs].every((id) => Number(id) > 0));
+  const html = await runSsg({
+    app,
+    bundleUrl: `data:text/javascript,${encodeURIComponent('export default { request: () => new Response("日本語", {headers: {"Content-Type": "text/html; charset=utf-8"}}) }')}`,
+    outDir: "/virtual-output",
+    incremental: false,
+    htmlAsBytes: true,
+    write: async (_, data, htmlBytes) => {
+      assert.equal(htmlBytes, true);
+      assert.deepEqual(data, new TextEncoder().encode("日本語"));
+    },
+  });
+  assert.equal(html.success, true);
+  assert.equal(html.files.length, 2);
   const failed = await run('throw new Error("render failed")');
   assert.equal(failed.success, false);
   assert.match(String(failed.error), /render failed/);

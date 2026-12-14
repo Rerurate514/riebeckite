@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, hash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import {
   copyFile,
   link,
+  lstat,
   mkdir,
   readdir,
   readFile,
@@ -14,26 +15,47 @@ import {
 import { dirname, join, resolve } from "node:path";
 import type { ResolvedConfig } from "vite";
 import { runConcurrent } from "./concurrency.js";
+import {
+  isRegularFile,
+  isSafeCacheEntry,
+  isSafeLogicalOutputPath,
+  isSafeOutputCacheDirectory,
+} from "./output_cache_paths.js";
 
-const STANDALONE_BUNDLE_CACHE_VERSION = 1;
+const STANDALONE_BUNDLE_CACHE_VERSION = 2;
 const STANDALONE_CACHE_DIR = "ssg-bundle-cache";
 const MAX_RETAINED_BUNDLES = 3;
 
 type StandaloneBundleCacheManifest = {
   readonly version: number;
   readonly cacheKey: string;
-  readonly files: Readonly<Record<string, { readonly size: number }>>;
+  readonly files: Readonly<
+    Record<string, { readonly size: number; readonly checksum: string }>
+  >;
 };
+
+export function standaloneConfigFingerprint(
+  config: Pick<ResolvedConfig, "define" | "oxc" | "plugins" | "resolve">,
+): string {
+  return hash(
+    "sha256",
+    safeStableStringify({
+      define: config.define ?? null,
+      oxc: config.oxc ?? null,
+      plugins: config.plugins.map((plugin) => plugin.name),
+      alias: config.resolve?.alias ?? null,
+      conditions: config.resolve?.conditions ?? null,
+      extensions: config.resolve?.extensions ?? null,
+    }),
+  );
+}
 
 export function computeStandaloneSsgCacheKey(input: {
   readonly root: string;
   readonly entry: string;
   readonly bundleFingerprint: string;
   readonly clientManifestFingerprint?: string;
-  readonly config?: Pick<
-    ResolvedConfig,
-    "define" | "oxc" | "plugins" | "resolve"
-  >;
+  readonly configFingerprint?: string;
 }): string {
   const hash = createHash("sha256");
   hash.update(`standalone-ssg-cache:v${STANDALONE_BUNDLE_CACHE_VERSION}\0`);
@@ -43,18 +65,8 @@ export function computeStandaloneSsgCacheKey(input: {
   hash.update(`entry:${resolve(input.root, input.entry)}\0`);
   hash.update(`bundle:${input.bundleFingerprint}\0`);
   hash.update(`clientManifest:${input.clientManifestFingerprint ?? ""}\0`);
-  if (input.config) {
-    hash.update(
-      `config:${safeStableStringify({
-        define: input.config.define ?? null,
-        oxc: input.config.oxc ?? null,
-        plugins: input.config.plugins.map((plugin) => plugin.name),
-        alias: input.config.resolve?.alias ?? null,
-        conditions: input.config.resolve?.conditions ?? null,
-        extensions: input.config.resolve?.extensions ?? null,
-      })}\0`,
-    );
-  }
+  if (input.configFingerprint)
+    hash.update(`config:${input.configFingerprint}\0`);
   return hash.digest("hex");
 }
 
@@ -67,8 +79,15 @@ export async function restoreStandaloneSsgBundleFromCache(input: {
   readonly cacheKey: string;
   readonly targetDirectory: string;
 }): Promise<boolean> {
+  if (!/^[a-f0-9]{64}$/u.test(input.cacheKey)) return false;
   const entryDir = join(standaloneBundleCacheRoot(input.root), input.cacheKey);
   const manifestPath = join(entryDir, "cache-manifest.json");
+  if (
+    !(await isSafeOutputCacheDirectory(dirname(entryDir))) ||
+    !(await isSafeOutputCacheDirectory(entryDir)) ||
+    !(await isRegularFile(manifestPath))
+  )
+    return false;
   let manifest: StandaloneBundleCacheManifest;
   try {
     const parsed: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
@@ -87,8 +106,11 @@ export async function restoreStandaloneSsgBundleFromCache(input: {
     await mkdir(input.targetDirectory, { recursive: true });
     await runConcurrent(fileEntries, 16, async ([relativePath, expected]) => {
       const source = join(entryDir, relativePath);
-      const info = await stat(source);
-      if (!info.isFile() || info.size !== expected.size) {
+      if (
+        !(await isSafeCacheEntry(entryDir, relativePath)) ||
+        (await lstat(source)).size !== expected.size ||
+        hash("sha256", await readFile(source)) !== expected.checksum
+      ) {
         throw new Error(`Standalone SSR cache entry mismatch: ${relativePath}`);
       }
       const target = join(input.targetDirectory, relativePath);
@@ -111,12 +133,15 @@ export async function saveStandaloneSsgBundleToCache(input: {
   readonly sourceDirectory: string;
 }): Promise<void> {
   const cacheRoot = standaloneBundleCacheRoot(input.root);
+  if (!/^[a-f0-9]{64}$/u.test(input.cacheKey)) return;
   const finalDir = join(cacheRoot, input.cacheKey);
   const tempDir = join(cacheRoot, `.tmp-${input.cacheKey}-${randomUUID()}`);
   try {
+    await mkdir(cacheRoot, { recursive: true });
+    if (!(await isSafeOutputCacheDirectory(cacheRoot))) return;
     await mkdir(tempDir, { recursive: true });
     const relativePaths = await collectRelativeFiles(input.sourceDirectory);
-    const files: Record<string, { size: number }> = {};
+    const files: Record<string, { size: number; checksum: string }> = {};
     await runConcurrent(relativePaths, 16, async (relativePath) => {
       const source = join(input.sourceDirectory, relativePath);
       const target = join(tempDir, relativePath);
@@ -124,7 +149,10 @@ export async function saveStandaloneSsgBundleToCache(input: {
       if (!info.isFile()) return;
       await mkdir(dirname(target), { recursive: true });
       await linkOrClone(source, target);
-      files[relativePath] = { size: info.size };
+      files[relativePath] = {
+        size: info.size,
+        checksum: hash("sha256", await readFile(source)),
+      };
     });
     const manifest: StandaloneBundleCacheManifest = {
       version: STANDALONE_BUNDLE_CACHE_VERSION,
@@ -220,12 +248,13 @@ function isValidManifest(
   }
   return Object.entries(candidate.files).every(
     ([rel, entry]) =>
-      !rel.includes("..") &&
-      !rel.startsWith("/") &&
+      isSafeLogicalOutputPath(rel) &&
       typeof entry === "object" &&
       entry !== null &&
       typeof entry.size === "number" &&
-      Number.isFinite(entry.size) &&
+      Number.isSafeInteger(entry.size) &&
+      typeof entry.checksum === "string" &&
+      /^[a-f0-9]{64}$/u.test(entry.checksum) &&
       entry.size >= 0,
   );
 }

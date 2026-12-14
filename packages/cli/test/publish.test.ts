@@ -153,6 +153,14 @@ test("publish CLI syntax is parsed explicitly", () => {
   const record = resolveInput(["publish", "record", "--trigger", "ci"]);
   assert.equal(record.command.id, "publish record");
   assert.equal(record.options.trigger, "ci");
+  const gate = ["publish", "gate", "--build"];
+  assert.equal(resolveInput(gate).options.build, true);
+  for (const extra of [["--json"], ["--at", "2026-01-10T00:00:00.000Z"]]) {
+    assert.throws(
+      () => resolveInput([...gate, ...extra]),
+      /cannot be combined/,
+    );
+  }
   assert.equal(
     resolveInput(["publish", "plan", "--state-file", "ci/state.json"]).options
       .stateFile,

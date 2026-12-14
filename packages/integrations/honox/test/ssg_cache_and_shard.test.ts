@@ -17,6 +17,7 @@ import {
 import { loadStandaloneSsgBundle } from "../src/ssg/standalone.js";
 import {
   computeStandaloneSsgCacheKey,
+  saveStandaloneSsgBundleToCache,
   standaloneBundleCacheRoot,
 } from "../src/ssg/standalone_cache.js";
 
@@ -64,7 +65,9 @@ test("standalone SSG bundle cache reuses compiled bundle without rebuilding", as
     cacheKey,
     "ssg-server.mjs",
   );
-  await fs.writeFile(cachedServer, "syntax error {{{", "utf8");
+  const source = await fs.readFile(cachedServer, "utf8");
+  assert.match(source, /42/u);
+  await fs.writeFile(cachedServer, source.replace("42", "43"), "utf8");
   const thirdDir = path.join(root, "out-3");
   const third = await loadStandaloneSsgBundle({
     root,
@@ -73,6 +76,27 @@ test("standalone SSG bundle cache reuses compiled bundle without rebuilding", as
     cacheKey,
   });
   assert.equal((third.module as { version?: number }).version, 999);
+
+  const throwing = path.join(root, "throwing");
+  await fs.mkdir(throwing);
+  await fs.writeFile(
+    path.join(throwing, "ssg-server.mjs"),
+    'throw new Error("plugin failed");',
+  );
+  await saveStandaloneSsgBundleToCache({
+    root,
+    cacheKey,
+    sourceDirectory: throwing,
+  });
+  await assert.rejects(
+    loadStandaloneSsgBundle({
+      root,
+      entry: path.join(root, "entry.js"),
+      outputDirectory: path.join(root, "out-4"),
+      cacheKey,
+    }),
+    /plugin failed/u,
+  );
 });
 
 test("independent client build cache validates and restores without dist/", async (t) => {

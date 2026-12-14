@@ -84,7 +84,7 @@ jobs:
           pnpm-version: ${{ env.PNPM_VERSION }}
       - uses: ./.github/actions/build-packages
       - run: pnpm build:native
-      - run: pnpm --filter @riebeckite/core exec node --import tsx --test test/native_content.test.ts
+      - run: pnpm --filter @riebeckite/core exec node --import tsx --test test/native_content.test.ts test/native_engine.test.ts test/output_dependency.test.ts test/incremental_visibility.test.ts test/plugin_outputs_diagnostics.test.ts
       - run: pnpm --filter @riebeckite/honox exec node --import tsx --test test/ssg_plugin.test.ts
       - run: pnpm check:artifacts
       - run: pnpm ci:build-artifact write

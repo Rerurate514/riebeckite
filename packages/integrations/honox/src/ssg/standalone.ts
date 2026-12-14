@@ -1,4 +1,4 @@
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -44,21 +44,8 @@ export async function loadStandaloneSsgBundle(input: {
       cacheKey: input.cacheKey,
       targetDirectory: outputDirectory,
     });
-    if (restored) {
-      try {
-        const cachedModule = (await import(
-          standaloneSsgModuleUrl(outputDirectory)
-        )) as SsgModule;
-        if (cachedModule.default) {
-          return { app: cachedModule.default, module: cachedModule };
-        }
-      } catch {
-        // Fall through to clean Vite build if cached bundle failed to load
-      }
-      await rm(outputDirectory, { recursive: true, force: true }).catch(
-        () => undefined,
-      );
-    }
+    if (restored)
+      return importStandaloneSsgBundle(outputDirectory, input.entry);
   }
 
   await mkdir(outputDirectory, { recursive: true });
@@ -111,11 +98,18 @@ export async function loadStandaloneSsgBundle(input: {
       sourceDirectory: outputDirectory,
     });
   }
+  return importStandaloneSsgBundle(outputDirectory, input.entry);
+}
+
+export async function importStandaloneSsgBundle(
+  outputDirectory: string,
+  entry: string,
+): Promise<StandaloneSsgBundle> {
   const module = (await import(
     standaloneSsgModuleUrl(outputDirectory)
   )) as SsgModule;
   if (!module.default) {
-    throw new Error(`Failed to find a default export from ${input.entry}.`);
+    throw new Error(`Failed to find a default export from ${entry}.`);
   }
   return { app: module.default, module };
 }

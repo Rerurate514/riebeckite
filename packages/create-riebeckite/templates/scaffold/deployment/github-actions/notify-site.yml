@@ -23,22 +23,12 @@ jobs:
           repositories: {{repository}}
           permission-contents: write
 
-      - name: Validate dispatch configuration
+      - name: Notify the site repository
         env:
-          SITE_DISPATCH_TOKEN: ${{ secrets.{{siteDispatchToken}} }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.{{siteDispatchToken}} }}
         run: |
-          if [ -z "$RIEBECKITE_APP_ID" ] && [ -z "$SITE_DISPATCH_TOKEN" ]; then
+          if [ -z "$GH_TOKEN" ]; then
             echo "::error::Configure RIEBECKITE_APP_ID and RIEBECKITE_APP_PRIVATE_KEY, or set {{siteDispatchToken}}."
             exit 1
           fi
-
-      - name: Notify the site repository
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
-        with:
-          github-token: ${{ steps.app-token.outputs.token || secrets.{{siteDispatchToken}} }}
-          script: |
-            await github.rest.repos.createDispatchEvent({
-              owner: "{{owner}}",
-              repo: "{{repository}}",
-              event_type: "content-updated",
-            });
+          gh api --method POST repos/{{owner}}/{{repository}}/dispatches -f event_type=content-updated

@@ -12,6 +12,12 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { runConcurrent } from "./concurrency.js";
 import { resolveWithinDirectory } from "./file_system.js";
+import {
+  isRegularFile,
+  isSafeCacheEntry,
+  isSafeOutputCacheDirectory,
+} from "./output_cache_paths.js";
+import { isOutputInventory } from "./output_cache_validate.js";
 
 const CLIENT_BUILD_CACHE_VERSION = 1;
 const CLIENT_BUILD_CACHE_DIR = "client-build-cache";
@@ -30,6 +36,7 @@ export function clientBuildCacheDirectory(root: string): string {
 export async function saveClientBuildCache(input: {
   readonly root: string;
   readonly sourceDirectory: string;
+  readonly buildPaths?: ReadonlySet<string>;
   readonly bundleFingerprint: string;
   readonly configFile: string;
 }): Promise<void> {
@@ -44,7 +51,13 @@ export async function saveClientBuildCache(input: {
     return;
   }
 
-  const paths = [manifestRel, ...extractManifestAssetPaths(manifestSource)];
+  const paths = [
+    ...new Set([
+      manifestRel,
+      ...extractManifestAssetPaths(manifestSource),
+      ...(input.buildPaths ?? []),
+    ]),
+  ];
   const cacheDir = clientBuildCacheDirectory(input.root);
   const tempDir = join(
     resolve(input.root),
@@ -110,20 +123,34 @@ export async function canReuseCachedClientBuild(input: {
   await runConcurrent(entries, 16, async ([relativePath, expectedHash]) => {
     if (!valid) return;
     try {
-      const content = await readFile(
-        resolveWithinDirectory(
-          cacheDir,
-          relativePath,
-          "Client build cache path",
-        ),
+      const file = resolveWithinDirectory(
+        cacheDir,
+        relativePath,
+        "Client build cache path",
       );
+      if (!(await isSafeCacheEntry(cacheDir, relativePath))) {
+        valid = false;
+        return;
+      }
+      const content = await readFile(file);
       const actualHash = createHash("sha256").update(content).digest("hex");
       if (actualHash !== expectedHash) valid = false;
     } catch {
       valid = false;
     }
   });
-  return valid;
+  if (!valid) return false;
+  try {
+    const source = await readFile(
+      join(cacheDir, ".vite/manifest.json"),
+      "utf8",
+    );
+    return extractManifestAssetPaths(source).every((path) =>
+      Object.hasOwn(metadata.files, path),
+    );
+  } catch {
+    return false;
+  }
 }
 
 export async function restoreClientBuildCacheTo(input: {
@@ -164,6 +191,11 @@ async function readClientBuildCacheMetadata(
   cacheDir: string,
 ): Promise<ClientBuildCacheMetadata | undefined> {
   try {
+    if (
+      !(await isSafeOutputCacheDirectory(cacheDir)) ||
+      !(await isRegularFile(join(cacheDir, "cache-metadata.json")))
+    )
+      return;
     const parsed: unknown = JSON.parse(
       await readFile(join(cacheDir, "cache-metadata.json"), "utf8"),
     );
@@ -179,9 +211,7 @@ async function readClientBuildCacheMetadata(
       candidate.version !== CLIENT_BUILD_CACHE_VERSION ||
       typeof candidate.bundleFingerprint !== "string" ||
       typeof candidate.configFile !== "string" ||
-      typeof candidate.files !== "object" ||
-      candidate.files === null ||
-      Array.isArray(candidate.files)
+      !isOutputInventory(candidate.files)
     ) {
       return undefined;
     }

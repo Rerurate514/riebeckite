@@ -156,6 +156,7 @@ export async function closeSsgBundle(
       );
     }
     if (
+      "plugins" in state.resolvedConfig &&
       outputCache.state.bundleFingerprint &&
       outputCache.configFile &&
       outputCache.state.clientManifestFingerprint
@@ -163,6 +164,7 @@ export async function closeSsgBundle(
       await saveClientBuildCache({
         root: state.resolvedConfig.root,
         sourceDirectory: outputCache.outDir,
+        buildPaths: outputCache.outputPlanInput.viteClientAssetPaths,
         bundleFingerprint: outputCache.state.bundleFingerprint,
         configFile: outputCache.configFile,
       });
@@ -177,9 +179,11 @@ export async function closeSsgBundle(
       warn: (message) => plugin.warn(message),
     });
     const application: ResolvedHonoxApplication | undefined =
-      state.resolvedConfig.plugins
-        .find((plugin) => plugin.name === "riebeckite-host-integration")
-        ?.api?.getApplication();
+      "plugins" in state.resolvedConfig
+        ? state.resolvedConfig.plugins
+            .find((plugin) => plugin.name === "riebeckite-host-integration")
+            ?.api?.getApplication()
+        : state.resolvedConfig.application;
     if (!application || application.config.content.source) return;
     await writePublicationSnapshotFile({
       root: state.resolvedConfig.root,

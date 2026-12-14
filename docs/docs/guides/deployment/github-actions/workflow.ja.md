@@ -18,9 +18,7 @@ flowchart TD
     Node["3. Node.js 22"]
     Install["4. npm ci"]
     Cache["5. Riebeckite のキャッシュを復元"]
-    Check["6. riebeckite check"]
-    Build["7. riebeckite build"]
-    Gate["8. riebeckite publish gate"]
+    Check["6〜8. riebeckite publish gate --build"]
     Deploy["9. Cloudflare へデプロイ"]
     Record["公開状態を記録"]
 
@@ -31,9 +29,7 @@ flowchart TD
     Node --> Install
     Install --> Cache
     Cache --> Check
-    Check --> Build
-    Build --> Gate
-    Gate --> Deploy
+    Check --> Deploy
     Deploy -->|成功| Record
 ```
 
@@ -60,6 +56,12 @@ GitHub ランナー
 コンテンツが同じリポジトリにある場合、この追加手順は不要です。
 
 別リポジトリを使う場合、ランナーは Node.js のセットアップ、パッケージのインストール、キャッシュの復元と並行して `main` の最新リビジョンを取得します。取得に成功したら、Riebeckite の実行前に `content/` へ移動します。インストール時のスクリプトでは `content/` を参照できません。取得に失敗した場合はビルドを中止します。
+
+未取得の Git オブジェクトが256個以上ある場合は、12組に分けて並列に取得します。一部の取得に失敗しても、Git が同じリビジョンをチェックアウトするときに不足分を取得します。既存サイトには、外部コンテンツの取得、取得結果の確認、公開後の暗号化の各ステップをまとめて反映してください。
+
+Git の blob を再利用するには、サイト側の Actions シークレット `RIEBECKITE_CONTENT_CACHE_SECRET` に専用の乱数（`openssl rand -hex 32`）を設定します。毎週（UTC 基準）最初の公開後に暗号化した pack を保存し、以降はその時点からの差分を取得します。復元できない場合は Git から取得します。鍵の変更や破損でキャッシュを作り直すには、Actions 変数 `RIEBECKITE_CONTENT_CACHE_VERSION` の値を変更してください。暗号化の対象は Git の pack のみで、ビルドキャッシュは対象外です。
+
+pack の復元は Node.js のセットアップ前に行います。大きな pack では復元と復号に通常の取得より時間がかかる場合があります。シークレットの設定前後でジョブの概要に記録される取得時間と、公開までの総時間を比較してください。
 
 ```text id="1rhw6a"
 ランナー
@@ -93,7 +95,9 @@ Node.js 22
 
 ### 4. パッケージをインストールする
 
-次のコマンドを実行します。
+標準の npm 構成でロックファイルが v3 の場合、`package.json`、`package-lock.json`、OS、CPU アーキテクチャ、Node.js のバージョンがすべて一致すれば、インストール済みの依存パッケージを再利用します。`node_modules` はビルド前にアーカイブします。Wrangler のバージョン確認は依存パッケージの復元前に開始します。
+
+キャッシュがない場合や展開に失敗した場合、ワークスペース、プロジェクトの `.npmrc`、独自のインストールスクリプトなどを使っている場合は、次のコマンドを実行します。
 
 ```sh id="82x1ig"
 if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
@@ -101,7 +105,9 @@ if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 
 `package-lock.json` がコミットされていれば、`npm ci` がそのロックファイルどおりにインストールします。ない場合は失敗せず `npm install` にフォールバックします。
 
-依存パッケージのインストール中に Wrangler 4 の最新版を確認します。サイト側に Wrangler がなければ、OS、CPU アーキテクチャ、Node.js のバージョンが一致する専用キャッシュから、そのバージョンを復元します。キャッシュがないときは、サイトのキャッシュ復元やビルドと並行してインストールします。Wrangler の準備完了を待つのは `publish gate` が成功した後です。
+依存パッケージを再利用できる npm サイトでは、ランナーに Node.js 22 があればそのまま使います。Wrangler 4 のバージョン確認はリビジョン検証と並行して開始します。サイト側で Wrangler を指定していない場合、同じバージョンの Wrangler を依存パッケージとまとめて復元します。それ以外の構成では必要に応じて専用キャッシュを使います。依存パッケージの展開やインストールと並行してビルドキャッシュを復元します。インストールに失敗した場合はビルド前に停止します。
+
+Puppeteer がある場合、既定ではブラウザもキャッシュし、復元後にインストール処理を再実行します。Mermaid をクライアント側で描画するなど、ビルドにブラウザが不要な場合だけ、Actions 変数 `RIEBECKITE_SKIP_BROWSER_DOWNLOAD` を `true` にするとブラウザの取得を省略できます。
 
 ### 5. Riebeckite のビルド状態を復元する
 
@@ -135,33 +141,17 @@ Riebeckite が復元した出力キャッシュを拒否した場合（キャッ
 
 ### 6. サイトを検証する
 
-次のコマンドを実行します。
+手順6〜8を一つのプロセスで実行し、プロジェクトの設定を一度だけ読み込みます。
 
 ```sh id="e8v6ki"
-./node_modules/.bin/riebeckite check
+./node_modules/.bin/riebeckite publish gate --build
 ```
 
-設定やプラグインの解決に問題があれば、デプロイ前にここで失敗します。
-
-```text id="ryypt0"
-チェックアウト
-   ↓
-インストール
-   ↓
-check
-   ↓
-問題があれば停止
-```
-
-壊れた設定のままデプロイしないための確認です。
+最初に `riebeckite check` と同じ検証を行い、設定やプラグインに問題があれば停止します。
 
 ### 7. サイトをビルドする
 
-`check` が成功したら、次のコマンドを実行します。
-
-```sh id="4brn9u"
-./node_modules/.bin/riebeckite build
-```
+検証に成功したら、CLI が増分ビルドを実行します。
 
 ページを独立して生成できるサイトでは、Actions の変数 `RIEBECKITE_SSG_WORKERS` を `2` または `4` にすると並列生成を試せます。各ワーカーがサーバーモジュールを個別に読み込むため、プラグインが変更可能な状態を共有したり、初期化を一度しか実行できなかったりする場合は未設定にしてください。生成対象が128件未満の場合や Hono のカスタム SSG プラグインを使う場合は、従来どおり生成します。
 
@@ -180,17 +170,13 @@ dist/
 
 ### 8. ビルド成果物と公開の承認状況を確認する
 
-```sh
-./node_modules/.bin/riebeckite publish gate
-```
-
 公開計画と `dist/` のファイルを検証し、承認が必要な場合は承認状況も確認します。検証に失敗すると Wrangler は起動しません。
 
-既存サイトでは、Riebeckite の更新後に `.github/workflows/publish.yml` を編集してください。デプロイ前に `publish validate` と `publish gate` の両方を実行している場合は、`publish gate` だけで十分です。上の例のようにインストール済みの CLI を直接呼び出し、デプロイ成功後には `./node_modules/.bin/riebeckite publish record --trigger ci` を実行してください。
+既存のワークフローも引き続き使えます。Riebeckite を更新したら、`.github/workflows/publish.yml` の `check`、`build`、`publish gate` を `publish gate --build` にまとめられます。ビルド用の環境変数はこのステップに引き継ぎ、デプロイに成功した後でのみ `./node_modules/.bin/riebeckite publish record --trigger ci` を実行してください。
 
 ### 9. Cloudflare Workers へデプロイする
 
-準備した Wrangler で `wrangler deploy` を直接実行します。サイト側に Wrangler がある場合や準備に失敗した場合は、`cloudflare/wrangler-action@v3` でデプロイします。デプロイ自体が失敗したときは、もう一方の方法で再実行せずに停止します。
+サイト側の Wrangler 4 安定版か、準備した Wrangler を直接実行します。Actions のジョブ概要には、アップロードを含む `wrangler deploy` の所要時間が表示されます。実行ファイルがない場合やサイト側のバージョンが対象外の場合は、`cloudflare/wrangler-action@v3` でデプロイします。デプロイ自体が失敗したときは、もう一方の方法で再実行せずに停止します。
 
 ```mermaid id="sxq25c"
 flowchart LR

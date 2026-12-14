@@ -8,6 +8,7 @@ import type {
   SsgOutputChangeSet,
   SsgOutputMetrics,
 } from "./ssg/types.js";
+import type { ResolvedHonoxApplication } from "./vite_runner_helpers.js";
 
 type ToSsgOptions = NonNullable<Parameters<typeof toSSG>[2]>;
 
@@ -51,11 +52,24 @@ export type SsgPluginLogger = {
   info(message: string): void;
 };
 
+type RestoredConfig = {
+  mode: "production";
+  root: string;
+  build: { outDir: string };
+  publicDir: string;
+  configFile: string;
+  application: ResolvedHonoxApplication;
+  bundleDirectory: string;
+  bundleFingerprint: string;
+  appFingerprint: string;
+  previousOutputCache: OutputCacheState;
+};
+
 export interface SsgPluginState {
   virtualId: string;
   resolvedVirtualId: string;
   entry: string;
-  resolvedConfig: ResolvedConfig | undefined;
+  resolvedConfig: ResolvedConfig | RestoredConfig | undefined;
   publicationOutputDirectory: string | undefined;
   clientOutputDirectory: string | undefined;
   artifactWriter: BuildArtifactWriter | undefined;

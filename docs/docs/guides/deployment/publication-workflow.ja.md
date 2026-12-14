@@ -125,10 +125,12 @@ riebeckite publish run       [--execute] [--force] [--trigger <manual|scheduled|
 riebeckite publish approve   <slug...> [--all] [--by <name>]
 riebeckite publish revoke    <slug...> [--all]
 riebeckite publish record    --provider <name> [--state-file <path>]
-riebeckite publish gate      [--json] [--provider <name>] [--state-file <path>]
+riebeckite publish gate      [--json | --build] [--provider <name>] [--state-file <path>]
 ```
 
 `plan` と `status` は読み取り専用です。`validate` は計画にエラーがある場合、またはビルド成果物が計画と一致しない場合に非ゼロで終了します。`run` は `--execute` を付けるまで Dry Run として動作します。
+
+`publish gate --build` は、設定の確認、ビルド、成果物と承認状況の検証を一つのプロセスで実行します。途中で失敗するとその場で停止します。このコマンドではデプロイしません。既存の成果物を `--at` や `--json` 付きで調べる場合は、`--build` を外してください。
 
 `--state-file <path>` または環境変数 `RIEBECKITE_PUBLICATION_STATE` は
 `publication/state.json` を上書きします。永続状態をチェックアウトしたツリーの外に

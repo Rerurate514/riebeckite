@@ -45,6 +45,10 @@ export type ContentBuildCoordinatorDependencies = {
 };
 
 export interface ContentBuildCoordinatorContext {
+  pendingArtifacts?: {
+    provenance: BuildProvenance;
+    save: (latest: BuildProvenance) => Promise<void>;
+  };
   plan: Promise<ContentBuildPlan> | null;
   dependencies: ContentBuildCoordinatorDependencies;
   getPlan(

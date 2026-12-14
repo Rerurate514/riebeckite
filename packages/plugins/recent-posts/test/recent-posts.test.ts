@@ -212,6 +212,48 @@ test("a post date change regenerates the index with only the plugin dependency",
   assert.deepEqual(paths(result.affected), ["index.html", "post.html"]);
 });
 
+test("bounded dependencies reselect the eleventh article when its date enters the top ten", () => {
+  const dependencies = recentPosts({
+    dependencyLimit: 10,
+  }).resolveContentOutputDependencies;
+  assert.ok(dependencies);
+  const previous = [
+    entry("index"),
+    ...Array.from({ length: 11 }, (_, i) =>
+      entry(`post-${i}`, {
+        frontmatter: { date: `2024-01-${String(i + 1).padStart(2, "0")}` },
+      }),
+    ),
+  ];
+  const changed = (date: string) =>
+    determineOutputChanges({
+      manifest: manifest(
+        previous.map((item) =>
+          item.slug === "post-0"
+            ? entry(item.slug, { frontmatter: { date } })
+            : item,
+        ),
+      ),
+      previousState: {
+        version: 1,
+        entries: {},
+        contentIndex: {},
+        manifestEntries: previous,
+        outputs: buildOutputInventory(manifest(previous), [], dependencies),
+      },
+      changeSet: {
+        added: [],
+        changed: ["post-0.md"],
+        removed: [],
+        unchanged: ["index.md"],
+      },
+      affectedContent: { direct: new Set(["post-0"]), dependent: new Set() },
+      contentOutputDependencies: dependencies,
+    });
+  assert.deepEqual(paths(changed("2020-01-01").affected), ["post-0.html"]);
+  assert.ok(paths(changed("2025-01-01").affected).includes("index.html"));
+});
+
 test("RecentPosts renders nothing without posts", async () => {
   assert.equal(renderToString(await RecentPosts({ posts: [] })), "");
   assert.equal(renderToString(await RecentPosts({})), "");

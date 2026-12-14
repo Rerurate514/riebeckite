@@ -11,6 +11,7 @@ import {
   hash,
 } from "./content_cache_io.js";
 import type { CacheKeyInputs } from "./content_cache_types.js";
+import { nativeEngine } from "./native_engine.js";
 
 export function computeContentCacheKey(inputs: CacheKeyInputs): string {
   const { slug, source, frontmatter, pipelineFingerprint } = inputs;
@@ -63,6 +64,7 @@ export function computePipelineFingerprint(
 
   const fingerprintData = {
     compatibilityVersion: CONTENT_CACHE_COMPATIBILITY_VERSION,
+    ...(nativeEngine() ? { markdownParser: "markdown-rs-v1" } : {}),
     sanitize: sanitizeFingerprint,
     plugins: plugins.map((p) => pluginFingerprint(p)),
     content: {

@@ -97,6 +97,15 @@ export type RiebeckitePlugin<TOptions = unknown> = {
   transformAssets?(
     context: PluginAssetTransformContext,
   ): readonly AssetTransformOutput[] | Promise<readonly AssetTransformOutput[]>;
+  outputs?: readonly {
+    readonly path: string;
+    readonly version: string;
+    readonly inputs: readonly string[];
+    readonly select?: (rows: readonly OutputRow[]) => readonly OutputRow[];
+    readonly compute: (
+      rows: readonly OutputRow[],
+    ) => GeneratedOutputContent | Promise<GeneratedOutputContent>;
+  }[];
   planGeneratedOutputs?(
     context: PluginGeneratedOutputPlanContext,
   ):
@@ -157,6 +166,8 @@ export type RiebeckitePlugin<TOptions = unknown> = {
   /** Public API contracts managed by this plugin. */
   apiLifecycle?: readonly ApiLifecycleDefinition[];
 };
+
+type OutputRow = Readonly<Record<string, JsonValue | undefined>>;
 
 export type ContentOutputDependencyResolver = (context: {
   readonly entry: ContentManifestEntry;

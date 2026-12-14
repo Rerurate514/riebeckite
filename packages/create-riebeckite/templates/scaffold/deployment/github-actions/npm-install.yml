@@ -1,0 +1,18 @@
+            archive="$RUNNER_TEMP/npm-modules.tar"
+            if [ "${{ vars.RIEBECKITE_SKIP_BROWSER_DOWNLOAD == 'true' }}" = true ]; then
+              export PUPPETEER_SKIP_DOWNLOAD=true
+            fi
+            if [ "${{ steps.modules.outputs.cache-hit }}" = true ] && [ ! -e node_modules ] &&
+              tar -xf "$archive" && [ -x node_modules/.bin/riebeckite ]; then
+              echo "Restored locked npm dependencies."
+              if [ -f node_modules/puppeteer/package.json ] && [ "${PUPPETEER_SKIP_DOWNLOAD:-}" != true ]; then
+                npm rebuild puppeteer 9>&-
+              fi
+            elif [ -f package-lock.json ]; then
+              npm ci --prefer-offline 9>&-
+              if [ -n "${{ steps.dependencies.outputs.key }}" ]; then
+                tar -cf "$archive" node_modules || rm -f "$archive"
+              fi
+            else
+              npm install 9>&-
+            fi

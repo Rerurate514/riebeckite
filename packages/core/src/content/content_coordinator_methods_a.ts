@@ -8,6 +8,7 @@ import type {
   ContentManifestEntry,
 } from "../types/content_manifest.js";
 import type { ExternalDependencySnapshot } from "../types/external_dependency.js";
+import { updateDependents } from "./affected_content.js";
 import type { ContentBuildCoordinatorContext } from "./content_build_coordinator_context.js";
 import type { ContentBuildPlan } from "./content_build_plan.js";
 import type {
@@ -15,6 +16,8 @@ import type {
   ManifestHookCacheEntry,
 } from "./content_build_state.js";
 import { CONTENT_BUILD_STATE_VERSION } from "./content_build_state.js";
+import { hasHistoryFrames } from "./content_build_state_binary.js";
+import { savePendingBuildState } from "./content_build_state_io.js";
 import {
   loadContentBuildState,
   saveContentBuildState,
@@ -117,9 +120,11 @@ export async function commitImpl(
       ] as const;
     }),
   );
+  const entries = Object.fromEntries(stateEntries);
   const state: ContentBuildState = {
     version: CONTENT_BUILD_STATE_VERSION,
-    entries: Object.fromEntries(stateEntries),
+    entries,
+    dependents: updateDependents(entries, plan.previousState),
     contentIndex: Object.fromEntries(
       [...manifest.contentIndex.entries()].sort(([left], [right]) =>
         left.localeCompare(right),
@@ -141,13 +146,15 @@ export async function commitImpl(
     ...(provenance === undefined
       ? {}
       : {
-          provenanceHistory: appendProvenanceHistory(
-            plan.previousState?.provenanceHistory ??
-              (plan.previousState?.provenance === undefined
-                ? []
-                : [plan.previousState.provenance]),
-            provenance,
-          ),
+          provenanceHistory: hasHistoryFrames(plan.previousState)
+            ? [provenance]
+            : appendProvenanceHistory(
+                plan.previousState?.provenanceHistory ??
+                  (plan.previousState?.provenance === undefined
+                    ? []
+                    : [plan.previousState.provenance]),
+                provenance,
+              ),
         }),
     ...(nextChangeAt
       ? {
@@ -157,7 +164,13 @@ export async function commitImpl(
   };
 
   try {
-    await saveContentBuildState(m.dependencies.buildStatePath, state);
+    delete m.pendingArtifacts;
+    const save = await savePendingBuildState(
+      m.dependencies.buildStatePath,
+      state,
+      plan.previousState,
+    );
+    if (provenance && save) m.pendingArtifacts = { provenance, save };
   } catch (error) {
     m.dependencies.observability.logger.warn(
       "Incremental build state could not be persisted; the next build regenerates every note instead of reusing stale output.",
@@ -176,6 +189,17 @@ export async function attachFinalOutputArtifactsImpl(
   cacheHits: ReadonlySet<string>,
 ): Promise<void> {
   try {
+    const pending = m.pendingArtifacts;
+    if (pending?.provenance.buildId === buildId) {
+      delete m.pendingArtifacts;
+      await pending.save(
+        attachProvenanceArtifacts(pending.provenance, {
+          fingerprints,
+          cacheHits,
+        }),
+      );
+      return;
+    }
     const state = await loadContentBuildState(m.dependencies.buildStatePath);
     if (!state?.provenance || state.provenance.buildId !== buildId) return;
     const provenance = attachProvenanceArtifacts(state.provenance, {

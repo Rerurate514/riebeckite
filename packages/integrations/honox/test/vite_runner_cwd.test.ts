@@ -37,6 +37,27 @@ test("CLI bundle checks match Vite's default production environment", async (t) 
   }
 });
 
+test("bundle reuse distinguishes ordinary Markdown edits from bundled content", async (t) => {
+  const root = await createTemporaryDirectory();
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.mkdir(path.join(root, "content"));
+  await fs.mkdir(path.join(root, "app"));
+  const fingerprint = () => computeBundleFingerprint(root, undefined);
+  const note = path.join(root, "content/note.md");
+  const initial = await fingerprint();
+  await fs.writeFile(note, "plain");
+  assert.equal(await fingerprint(), initial);
+  await fs.writeFile(path.join(root, "content/entry.mdx"), "# Component");
+  assert.notEqual(await fingerprint(), initial);
+  await fs.writeFile(
+    path.join(root, "app/client.ts"),
+    'import note from "../content/note.md?raw";',
+  );
+  const bundled = await fingerprint();
+  await fs.writeFile(note, "revised");
+  assert.notEqual(await fingerprint(), bundled);
+});
+
 test("client bundle reuse requires matching application inputs and manifest", async () => {
   const root = await createTemporaryDirectory();
   const configFile = path.join(root, "vite.config.ts");
@@ -129,6 +150,16 @@ test("client bundle reuse rejects missing, corrupt, and incomplete artifacts", a
     assert.equal(
       await resolveClientBuildSource({ root, outputDirectory }),
       "cache",
+    );
+    const cachedAssets = path.join(
+      root,
+      ".riebeckite/client-build-cache/assets",
+    );
+    await fs.rename(cachedAssets, `${cachedAssets}-moved`);
+    await fs.symlink(`${cachedAssets}-moved`, cachedAssets, "junction");
+    assert.equal(
+      await resolveClientBuildSource({ root, outputDirectory }),
+      undefined,
     );
   } finally {
     await fs.rm(root, { recursive: true, force: true });

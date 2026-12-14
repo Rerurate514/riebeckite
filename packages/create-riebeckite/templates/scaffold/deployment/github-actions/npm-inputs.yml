@@ -1,0 +1,24 @@
+      - name: Check for reusable npm dependencies
+        id: dependencies
+        shell: bash
+        env:
+          LOCK: ${{ steps.revision.outputs.lock }}
+        run: |
+          if [ -n "$LOCK" ] && [ ! -e .npmrc ] && [ ! -e npm-shrinkwrap.json ] && [ ! -e binding.gyp ] &&
+            jq -e '(.workspaces == null) and
+              ((.scripts // {}) | keys | all(test("^(preinstall|install|postinstall|prepublish|preprepare|prepare|postprepare|dependencies)$") | not))' package.json >/dev/null &&
+            jq -e '.lockfileVersion == 3 and (.packages | has("")) and
+              (.packages | del(.[""]) | to_entries | all(
+                (.value.resolved | startswith("https://registry.npmjs.org/")) and
+                .value.integrity and (.value.link | not) and
+                ((.value.hasInstallScript | not) or (.value.resolved | test("^https://registry\\.npmjs\\.org/(esbuild|fsevents)/-/")) or
+                  (.key == "node_modules/puppeteer" and (.value.resolved | startswith("https://registry.npmjs.org/puppeteer/-/"))))
+              ))' package-lock.json >/dev/null; then
+            echo "key=$LOCK-$(sha256sum package.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+            if jq -e '.packages["node_modules/puppeteer"].hasInstallScript' package-lock.json >/dev/null; then
+              echo "browser=true" >> "$GITHUB_OUTPUT"
+            fi
+            if [ "$(node -p 'process.versions.node.split(".")[0]')" = "$NODE_VERSION" ]; then
+              echo "node=$(node -v)" >> "$GITHUB_OUTPUT"
+            fi
+          fi

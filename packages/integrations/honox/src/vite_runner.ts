@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Tracer } from "@riebeckite/core";
-import type { Plugin, ViteDevServer } from "vite";
+import type { ViteDevServer } from "vite";
 import { loadRiebeckiteConfig, resolveHonoxConfig } from "./config_loader.js";
 import { restoreClientBuildCacheTo } from "./ssg/client_build_cache.js";
 import { createClientManifestPlugin } from "./ssg/standalone.js";
@@ -178,21 +178,42 @@ export async function buildHonoxApplication(
       await fs.rm(stableClientDirectory, { recursive: true, force: true });
     }
     await runTraced(options.tracer, "integration.honox.server_build", () =>
-      buildServerWithMetrics(root, options.tracer, [
-        createClientManifestPlugin(root, stableClientDirectory),
-      ]),
+      buildServerWithMetrics(options.tracer, async () => {
+        if (reused && source === "cache" && options.application) {
+          const { buildFromCachedApplication } = await import(
+            "./cached_application.js"
+          );
+          if (
+            await buildFromCachedApplication(
+              options.application,
+              clientOutputDirectory,
+              resolvedOutDir,
+            )
+          ) {
+            options.tracer?.event(
+              "integration.honox.application_cache_hit",
+              {},
+            );
+            return;
+          }
+          options.tracer?.event("integration.honox.application_cache_miss", {});
+        }
+        const { build } = await import("vite");
+        await build({
+          root,
+          plugins: [createClientManifestPlugin(root, stableClientDirectory)],
+        });
+      }),
     );
   });
 }
 
 async function buildServerWithMetrics(
-  root: string,
   tracer: Tracer | undefined,
-  plugins: Plugin[] = [],
+  build: () => Promise<void>,
 ): Promise<void> {
-  const { build } = await import("vite");
   if (!tracer) {
-    await build({ root, plugins });
+    await build();
     return;
   }
 
@@ -206,7 +227,7 @@ async function buildServerWithMetrics(
   if (!previousMetricsFile)
     process.env.RIEBECKITE_SSG_METRICS_FILE = metricsFile;
   try {
-    await build({ root, plugins });
+    await build();
     await reportSsgTimings(tracer, metricsFile);
   } finally {
     if (previousMetricsFile === undefined) {

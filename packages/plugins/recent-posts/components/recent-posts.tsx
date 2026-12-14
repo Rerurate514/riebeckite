@@ -15,6 +15,24 @@ const recentByView = new WeakMap<
   PublicContentView,
   Map<string | undefined, RecentPost[]>
 >();
+const dateFormats = new WeakMap<
+  PublicContentView,
+  Map<string, Intl.DateTimeFormat>
+>();
+
+function dateFormat(view: PublicContentView | undefined, locale: string) {
+  const formats =
+    view && (dateFormats.get(view) ?? new Map<string, Intl.DateTimeFormat>());
+  const cached = formats?.get(locale);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  if (view && formats) dateFormats.set(view, formats.set(locale, formatter));
+  return formatter;
+}
 
 function sitePosts({ manifest, view, language }: SiteContextValue) {
   let byLanguage = recentByView.get(view);
@@ -39,13 +57,9 @@ export default async function RecentPosts(props: Props) {
   const posts = props.posts ?? (site ? sitePosts(site) : []);
   if (posts.length === 0) return html``;
   const variant = props.variant ?? "default";
-  const formatter = new Intl.DateTimeFormat(
+  const formatter = dateFormat(
+    site?.view,
     props.locale ?? site?.language ?? "en-US",
-    {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    },
   );
 
   return (

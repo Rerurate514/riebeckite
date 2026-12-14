@@ -15,6 +15,7 @@ export function isOutputCacheState(value: unknown): value is OutputCacheState {
     version?: unknown;
     appFingerprint?: unknown;
     bundleFingerprint?: unknown;
+    standaloneConfigFingerprint?: unknown;
     clientManifestFingerprint?: unknown;
     outputs?: unknown;
     finalOutputInventory?: unknown;
@@ -24,6 +25,8 @@ export function isOutputCacheState(value: unknown): value is OutputCacheState {
   };
   return (
     candidate.version === 4 &&
+    (candidate.standaloneConfigFingerprint === undefined ||
+      isChecksum(candidate.standaloneConfigFingerprint)) &&
     (candidate.appFingerprint === undefined ||
       typeof candidate.appFingerprint === "string") &&
     (candidate.bundleFingerprint === undefined ||

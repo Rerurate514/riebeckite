@@ -28,8 +28,12 @@ export function riebeckiteSsgExtensionMap(): Record<string, string> {
 export function createRiebeckiteSsg(
   options: RiebeckiteSsgOptions = {},
 ): Plugin {
+  return riebeckiteSsg(resolveSsgOptions(options));
+}
+
+export function resolveSsgOptions(options: RiebeckiteSsgOptions = {}) {
   const defaultConcurrency = Math.max(4, Math.min(16, availableParallelism()));
-  return riebeckiteSsg({
+  return {
     ...options,
     concurrency: options.concurrency ?? defaultConcurrency,
     entry: options.entry ?? defaultSsgEntry,
@@ -37,5 +41,5 @@ export function createRiebeckiteSsg(
       ...riebeckiteSsgExtensionMap(),
       ...options.extensionMap,
     },
-  });
+  };
 }

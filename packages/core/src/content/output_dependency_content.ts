@@ -6,9 +6,7 @@ import type { ContentBuildState } from "./content_build_state.js";
 import type { ContentChangeSet } from "./content_change_set.js";
 import { isMarkdownPath, toSlug } from "./output_dependency_util.js";
 
-export function collectChangedContent(input: {
-  readonly manifest: ContentManifest;
-  readonly previousState: ContentBuildState | undefined;
+export function contentRoots(input: {
   readonly changeSet: ContentChangeSet;
   readonly affectedContent: {
     readonly direct: ReadonlySet<string>;
@@ -16,7 +14,7 @@ export function collectChangedContent(input: {
   };
   readonly contentPathToSlug?: (path: string) => string | undefined;
 }): Set<string> {
-  const changed = new Set([
+  return new Set([
     ...input.affectedContent.direct,
     ...input.affectedContent.dependent,
     ...input.changeSet.removed.flatMap((path) => {
@@ -26,6 +24,15 @@ export function collectChangedContent(input: {
       return slug === undefined ? [] : [slug];
     }),
   ]);
+}
+
+export function collectChangedContent(
+  input: Parameters<typeof contentRoots>[0] & {
+    readonly manifest: ContentManifest;
+    readonly previousState: ContentBuildState | undefined;
+  },
+): Set<string> {
+  const changed = contentRoots(input);
   const previousEntries = input.previousState?.manifestEntries ?? [];
   const currentEntries = input.manifest.entries;
   const previousBySlug = new Map(

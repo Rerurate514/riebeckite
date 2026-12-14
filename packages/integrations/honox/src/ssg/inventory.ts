@@ -34,6 +34,7 @@ export async function computeAppFingerprint(
   }
   files.sort();
   const hash = createHash("sha256");
+  let importsContent = false;
   for (const file of files) {
     let content: Buffer;
     try {
@@ -45,7 +46,15 @@ export async function computeAppFingerprint(
     hash.update("\0");
     hash.update(content);
     hash.update("\0");
+    if (
+      /\.(?:[cm]?[jt]sx?|css)$/iu.test(file) &&
+      /(?:\.md\b|import\.meta\.glob)/iu.test(content.toString("utf8"))
+    ) {
+      importsContent = true;
+    }
   }
+  if (importsContent)
+    hash.update(await fingerprintDirectory(join(root, "content")));
   return hash.digest("hex");
 }
 
@@ -55,17 +64,33 @@ export async function computeBundleFingerprint(
   precomputedAppFingerprint?: string,
 ): Promise<string> {
   const hash = createHash("sha256");
+  hash.update(`${process.version}:${process.platform}:${process.arch}\0`);
   hash.update(
     precomputedAppFingerprint ??
       (await computeAppFingerprint(root, configFile)),
   );
+  const [contentFiles, configFiles, localFiles] = await Promise.all([
+    readdir(join(root, "content"), {
+      recursive: true,
+      withFileTypes: true,
+    }).catch(() => []),
+    readdir(root),
+    findLocalPackageInputFiles(root),
+  ]);
   const files = [
+    join(root, "tsconfig.json"),
+    ...configFiles
+      .filter((name) => /^\.?postcss/u.test(name))
+      .map((name) => join(root, name)),
+    ...contentFiles
+      .filter((file) => file.isFile() && /\.mdx$/iu.test(file.name))
+      .map((file) => join(file.parentPath, file.name)),
     ...[".env", ".env.client", ".env.production"].flatMap((name) => [
       join(root, name),
       join(root, `${name}.local`),
     ]),
-    ...(await findBundleInputFiles(root)),
-    ...(await findLocalPackageInputFiles(root)),
+    ...findBundleInputFiles(root),
+    ...localFiles,
   ].sort();
   const batchSize = 16;
   for (let i = 0; i < files.length; i += batchSize) {
@@ -207,7 +232,7 @@ async function collectAppFiles(
   }
 }
 
-async function findBundleInputFiles(root: string): Promise<string[]> {
+function findBundleInputFiles(root: string): string[] {
   const files: string[] = [];
   for (let directory = root; ; directory = dirname(directory)) {
     for (const name of [
@@ -251,6 +276,9 @@ async function findLocalPackageInputFiles(root: string): Promise<string[]> {
     if (!dependencies || typeof dependencies !== "object") continue;
     for (const [name, specifier] of Object.entries(dependencies)) {
       if (typeof specifier !== "string") continue;
+      if (/^(?:@[\w.-]+\/)?[\w-][\w.-]*$/u.test(name)) {
+        files.push(join(root, "node_modules", name, "package.json"));
+      }
       const directory = localPackageDirectory(root, specifier);
       if (directory) {
         await collectPackageFiles(directory, files);

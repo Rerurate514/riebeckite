@@ -7,10 +7,13 @@ import type { OutputDependency } from "../types/output_dependency.js";
 import type { ContentOutputDependencyResolver } from "../types/plugin.js";
 import type { ContentBuildState } from "./content_build_state.js";
 import type { ContentChangeSet } from "./content_change_set.js";
+import { nativeEngine } from "./native_engine.js";
 import {
   collectChangedContent,
   collectChangedFolders,
   collectChangedTags,
+  contentRoots,
+  linkTargets,
 } from "./output_dependency_content.js";
 import {
   changedExternalDependencies,
@@ -73,23 +76,16 @@ export function determineOutputChanges(input: {
       (entry) => entry.publishing.routable,
     ),
   );
-  const changedContent = collectChangedContent(input);
+  const engine = nativeEngine();
+  const changedContent = engine
+    ? contentRoots(input)
+    : collectChangedContent(input);
   const refreshedContent = collectRefreshedContent(input);
   const changedFiles = new Set([
     ...input.changeSet.added,
     ...input.changeSet.changed,
     ...input.changeSet.removed,
   ]);
-  const changedTags = collectChangedTags(
-    input.previousState,
-    input.manifest,
-    changedContent,
-  );
-  const changedFolders = collectChangedFolders(
-    input.previousState,
-    input.manifest,
-    changedContent,
-  );
   const changedExternal = changedExternalDependencies(input);
   const changedExternalScopes = changedExternalDependencyScopes(input);
   const changedProjections = collectChangedProjections(input, changedContent);
@@ -100,7 +96,95 @@ export function determineOutputChanges(input: {
     input.previousState?.manifestEntries ?? [],
     input.manifest.entries,
   );
+  if (engine) {
+    const prior = [...previous.values()];
+    const queries = new Map<string, [boolean, readonly string[]]>();
+    let needsOwners = false;
+    const dependencies = new Map<string, number>();
+    const lists: (readonly OutputDependency[])[] = [];
+    const pack = (output: OutputDescriptor) => {
+      const key = JSON.stringify(output.dependencies);
+      let index = dependencies.get(key);
+      if (index === undefined) {
+        index = dependencies.size;
+        dependencies.set(key, index);
+        lists.push(output.dependencies);
+      }
+      return [output.kind, output.path, index];
+    };
+    for (const list of [current, prior]) {
+      for (const output of list) {
+        for (const dep of output.dependencies) {
+          if (dep.type === "public-location") needsOwners = true;
+          if (dep.type !== "content-query" || !queryChanged(dep)) continue;
+          const key = [dep.unknown ?? false, dep.properties] as const;
+          queries.set(JSON.stringify(key), [...key]);
+        }
+      }
+    }
+    const owners = (map: typeof currentPublicLocations) =>
+      Object.fromEntries(Array.from(map, ([key, value]) => [key, value.slug]));
+    const notes = [
+      ...(input.previousState?.manifestEntries ?? []),
+      ...input.manifest.entries,
+    ].map((entry) => [
+      entry.slug,
+      entry.tags,
+      changedContent.has(entry.slug) ? linkTargets(entry) : [],
+    ]);
+    const data = engine.outputGraph(
+      JSON.stringify({
+        current: current.map(pack),
+        previous: prior.map(pack),
+        dependencies: lists,
+        changes: {
+          content: [...changedContent],
+          refreshed: [...refreshedContent],
+          notes,
+          previous_count: input.previousState?.manifestEntries?.length ?? 0,
+          files: [...changedFiles],
+          external: [...changedExternal],
+          scopes: [...changedExternalScopes],
+          projections: [...changedProjections],
+          queries: [...queries.values()],
+          locations: needsOwners ? owners(currentPublicLocations) : {},
+          prior_locations: needsOwners ? owners(previousPublicLocations) : {},
+        },
+      }),
+    );
+    const [changed, deleted, full]: [
+      [number, OutputChangeReason][],
+      number[],
+      boolean,
+    ] = JSON.parse(data);
+    const byIndex = new Map(changed);
+    for (const [index, output] of current.entries()) {
+      const reason = byIndex.get(index);
+      if (reason) {
+        affected.push(output);
+        reasons.set(output.path, reason);
+      } else unchanged.push(output);
+    }
+    const removed = new Set(deleted);
+    return outputChanges(
+      affected,
+      unchanged,
+      prior.filter((_, index) => removed.has(index)),
+      reasons,
+      full || (input.externalDependencyFailures?.length ?? 0) > 0,
+    );
+  }
 
+  const changedTags = collectChangedTags(
+    input.previousState,
+    input.manifest,
+    changedContent,
+  );
+  const changedFolders = collectChangedFolders(
+    input.previousState,
+    input.manifest,
+    changedContent,
+  );
   for (const output of current) {
     const previousOutput = previous.get(output.path);
     if (!previousOutput || output.kind !== previousOutput.kind) {
@@ -147,12 +231,28 @@ export function determineOutputChanges(input: {
     current.some((output) =>
       output.dependencies.some((dependency) => dependency.type === "unknown"),
     );
+  return outputChanges(
+    affected,
+    unchanged,
+    removed,
+    reasons,
+    fullRegenerationRequired,
+  );
+}
+
+function outputChanges(
+  affected: OutputDescriptor[],
+  unchanged: OutputDescriptor[],
+  removed: OutputDescriptor[],
+  reasons: Map<string, OutputChangeReason>,
+  fullRegenerationRequired: boolean,
+): OutputChangeSet {
   return {
     affected,
     removed: removed.sort(compareOutput),
     unchanged,
     fullRegenerationRequired,
-    candidateOutputCount: current.length,
+    candidateOutputCount: affected.length + unchanged.length,
     affectedOutputCount: affected.length,
     removedOutputCount: removed.length,
     unchangedOutputCount: unchanged.length,

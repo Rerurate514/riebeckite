@@ -10,6 +10,18 @@ type GeneratedAssetPaths = {
 
 type UniqueStrings = (values: string[]) => string[];
 
+export function writeApplicationStyles(
+  config: ResolvedRiebeckiteConfig,
+  root: string,
+) {
+  const directory = path.join(root, "app/.riebeckite");
+  return writeRiebeckiteAssetEntries(config, {
+    frameworkStyles: path.join(directory, "framework-styles.css"),
+    pluginStyles: path.join(directory, "plugin-styles.css"),
+    themeStyles: path.join(directory, "theme-styles.css"),
+  });
+}
+
 export async function writeRiebeckiteAssetEntries(
   config: ResolvedRiebeckiteConfig,
   paths: GeneratedAssetPaths,

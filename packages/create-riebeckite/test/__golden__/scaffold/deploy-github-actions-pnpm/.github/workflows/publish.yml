@@ -26,10 +26,27 @@ jobs:
       - name: Check out the site repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Verify latest revision
-        id: revision
+      - name: Start Wrangler version lookup
         shell: bash
         run: |
+          if ! jq -e '.dependencies.wrangler // .devDependencies.wrangler' package.json >/dev/null; then
+            exec 9>"$RUNNER_TEMP/version.lock"
+            flock 9
+            (
+              npm view wrangler@4 version --json --fetch-retries=0 --fetch-timeout=5000 |
+                jq -r 'if type == "array" then last else . end' > "$RUNNER_TEMP/wrangler.version"
+            ) </dev/null >"$RUNNER_TEMP/version.log" 2>&1 &
+          fi
+
+      - name: Verify latest revision
+        id: revision
+        env:
+          LOCK_HASH: ${{ hashFiles('pnpm-lock.yaml') }}
+          CONFIG_HASH: ${{ hashFiles('riebeckite.config.ts') }}
+        shell: bash
+        run: |
+          echo "lock=$LOCK_HASH" >> "$GITHUB_OUTPUT"
+          echo "config=$CONFIG_HASH" >> "$GITHUB_OUTPUT"
           refs="$(git ls-remote --exit-code origin "$GITHUB_REF" "refs/heads/$PUBLICATION_STATE_BRANCH")"
           source_sha="$(awk '$2 == ENVIRON["GITHUB_REF"] {print $1}' <<< "$refs")"
           if [ "$(git rev-parse HEAD)" != "$source_sha" ]; then
@@ -45,53 +62,11 @@ jobs:
           version: 11.5.3
       - name: Set up Node.js
         id: node
+        if: steps.dependencies.outputs.node == ''
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: ${{ hashFiles('pnpm-lock.yaml') != '' && 'pnpm' || '' }}
-
-      - name: Install dependencies
-        id: install
-        shell: bash
-        env:
-          npm_config_audit: "false"
-          npm_config_fund: "false"
-        run: |
-          npm view wrangler@4 version --json --fetch-retries=0 --fetch-timeout=5000 > "$RUNNER_TEMP/versions.json" &
-          lookup=$!
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile --prefer-offline
-          else
-            pnpm install
-          fi
-          if wait "$lookup" && [ ! -e node_modules/.bin/wrangler ] &&
-            version="$(jq -r 'if type == "array" then last else . end' "$RUNNER_TEMP/versions.json")" &&
-            [[ "$version" =~ ^4\.[0-9]+\.[0-9]+$ ]]; then
-            echo "wrangler=$version" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Restore Wrangler
-        id: wrangler
-        if: steps.install.outputs.wrangler != ''
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/wrangler
-          key: riebeckite-wrangler-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ steps.install.outputs.wrangler }}
-
-      - name: Prepare Wrangler
-        if: steps.install.outputs.wrangler != '' && steps.wrangler.outputs.cache-hit != 'true'
-        shell: bash
-        env:
-          VERSION: ${{ steps.install.outputs.wrangler }}
-        run: |
-          exec 9>"$RUNNER_TEMP/wrangler.lock"
-          flock 9
-          rm -rf "${RUNNER_TEMP:?}/wrangler"
-          (
-            npm install --prefix "$RUNNER_TEMP/wrangler-new" --cache "$RUNNER_TEMP/wrangler-cache" --no-package-lock --no-audit --no-fund "wrangler@$VERSION" &&
-              mv "$RUNNER_TEMP/wrangler-new" "$RUNNER_TEMP/wrangler"
-          ) </dev/null >"$RUNNER_TEMP/wrangler.log" 2>&1 &
+          cache: ${{ steps.revision.outputs.lock != '' && 'pnpm' || '' }}
 
       - name: Restore publication state
         id: publication-state
@@ -120,6 +95,64 @@ jobs:
             echo "No $PUBLICATION_STATE_BRANCH branch yet; this run publishes from scratch."
           fi
 
+      - name: Resolve Wrangler version
+        id: version
+        shell: bash
+        run: |
+          if flock -w 6 "$RUNNER_TEMP/version.lock" true &&
+            [ -s "$RUNNER_TEMP/wrangler.version" ] &&
+            read -r version < "$RUNNER_TEMP/wrangler.version" &&
+            [[ "$version" =~ ^4\.[0-9]+\.[0-9]+$ ]]; then
+            echo "wrangler=$version" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        shell: bash
+        env:
+          npm_config_audit: "false"
+          npm_config_fund: "false"
+        run: |
+          exec 9>"$RUNNER_TEMP/install.lock"
+          flock 9
+          rm -f "$RUNNER_TEMP/install.ok"
+          (
+            set -e
+            if [ -f pnpm-lock.yaml ]; then
+              pnpm install --frozen-lockfile --prefer-offline
+            else
+              pnpm install
+            fi 9>&-
+            touch "$RUNNER_TEMP/install.ok"
+          ) </dev/null >"$RUNNER_TEMP/install.log" 2>&1 &
+
+      - name: Restore Wrangler
+        id: wrangler
+        if: steps.version.outputs.wrangler != '' && steps.dependencies.outputs.key == ''
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/wrangler
+          key: riebeckite-wrangler-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ steps.version.outputs.wrangler }}
+
+      - name: Prepare Wrangler
+        if: steps.version.outputs.wrangler != '' && steps.wrangler.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.wrangler }}
+        run: |
+          if [ "${{ steps.modules.outputs.cache-hit }}" = true ] &&
+            [ -x "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" ] &&
+            jq -e --arg version "$VERSION" '.version == $version' "$RUNNER_TEMP/wrangler/node_modules/wrangler/package.json" >/dev/null; then
+            exit 0
+          fi
+          exec 9>"$RUNNER_TEMP/wrangler.lock"
+          flock 9
+          rm -rf "${RUNNER_TEMP:?}/wrangler"
+          (
+            npm install --prefix "$RUNNER_TEMP/wrangler-new" --cache "$RUNNER_TEMP/wrangler-cache" --no-package-lock --no-audit --no-fund "wrangler@$VERSION" &&
+              mv "$RUNNER_TEMP/wrangler-new" "$RUNNER_TEMP/wrangler"
+          ) </dev/null >"$RUNNER_TEMP/wrangler.log" 2>&1 &
+
       - name: Restore Riebeckite build state
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         continue-on-error: true
@@ -129,10 +162,10 @@ jobs:
             .riebeckite/build/content-state.bin
             .riebeckite/ssg-output-cache.json
             .riebeckite/ssg-output-cache.entries
-          key: riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('riebeckite.config.ts') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ steps.revision.outputs.lock }}-${{ steps.revision.outputs.config }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('riebeckite.config.ts') }}-
-            riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ steps.revision.outputs.lock }}-${{ steps.revision.outputs.config }}-
+            riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ steps.revision.outputs.lock }}-
 
       - name: Restore Riebeckite bundle cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -141,9 +174,16 @@ jobs:
           path: |
             .riebeckite/client-build-cache
             .riebeckite/ssg-bundle-cache
-          key: riebeckite-bundles-v1-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('package.json', 'riebeckite.config.ts', 'vite.config.*', 'app/**', '.env*') }}
+          key: riebeckite-bundles-v1-${{ runner.os }}-${{ runner.arch }}-node${{ steps.dependencies.outputs.node || steps.node.outputs.node-version }}-${{ steps.revision.outputs.lock }}-${{ hashFiles('package.json', 'riebeckite.config.ts', 'vite.config.*', 'app/**', '.env*') }}
           restore-keys: |
-            riebeckite-bundles-v1-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            riebeckite-bundles-v1-${{ runner.os }}-${{ runner.arch }}-node${{ steps.dependencies.outputs.node || steps.node.outputs.node-version }}-${{ steps.revision.outputs.lock }}-
+
+      - name: Verify dependency installation
+        shell: bash
+        run: |
+          flock "$RUNNER_TEMP/install.lock" true
+          cat "$RUNNER_TEMP/install.log"
+          test -f "$RUNNER_TEMP/install.ok"
 
       - name: Report restored Riebeckite cache
         shell: bash
@@ -154,42 +194,53 @@ jobs:
             echo "Restored Riebeckite cache: 0 bytes (cold build)"
           fi
 
-      - name: Validate configuration and plugins
-        run: ./node_modules/.bin/riebeckite check
-
-      - name: Build the site
+      - name: Check configuration, build and verify publication approvals
         env:
           RIEBECKITE_SSG_WORKERS: ${{ vars.RIEBECKITE_SSG_WORKERS }}
           RIEBECKITE_REMOTE_CACHE_URL: ${{ vars.RIEBECKITE_REMOTE_CACHE_URL }}
           RIEBECKITE_REMOTE_CACHE_TOKEN: ${{ secrets.RIEBECKITE_REMOTE_CACHE_TOKEN }}
-        run: ./node_modules/.bin/riebeckite build
+        run: ./node_modules/.bin/riebeckite publish gate --build
 
       - name: Report Riebeckite cache to save
         shell: bash
         run: |
           echo "Riebeckite cache to save: $(du -sb .riebeckite | cut -f1) bytes"
 
-      - name: Validate the built artifact and check publication approvals
-        run: ./node_modules/.bin/riebeckite publish gate
-
       - name: Use prepared Wrangler
         id: prepared
-        if: steps.install.outputs.wrangler != ''
         shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.wrangler }}
         run: |
           binary="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
-          if flock -w 90 "$RUNNER_TEMP/wrangler.lock" true && [ -x "$binary" ]; then
+          if [ -x node_modules/.bin/wrangler ] &&
+            jq -e '.version | test("^4\\.[0-9]+\\.[0-9]+$")' node_modules/wrangler/package.json >/dev/null; then
+            echo "local=true" >> "$GITHUB_OUTPUT"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ ! -e node_modules/.bin/wrangler ] && [ -n "$VERSION" ] &&
+            flock -w 90 "$RUNNER_TEMP/wrangler.lock" true && [ -x "$binary" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Wrangler preparation failed; the deployment action will retry."
+            echo "Using the deployment action to resolve Wrangler 4."
           fi
 
       - name: Deploy the built assets with prepared Wrangler
         if: steps.prepared.outputs.ready == 'true'
         env:
+          WRANGLER_HIDE_BANNER: "true"
+          WRANGLER_SEND_METRICS: "false"
+          LOCAL_WRANGLER: ${{ steps.prepared.outputs.local }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: '"$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy'
+        shell: bash
+        run: |
+          start=$(date +%s%3N)
+          if [ "$LOCAL_WRANGLER" = true ]; then
+            ./node_modules/.bin/wrangler deploy
+          else
+            "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy
+          fi
+          echo "Wrangler deploy: $(( $(date +%s%3N) - start )) ms" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy the built assets
         if: steps.prepared.outputs.ready != 'true'

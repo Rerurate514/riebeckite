@@ -124,6 +124,12 @@ processed.
 
 State tracks each entry's fingerprint together with its dependencies: the notes it links to (whose resolved permalink it may embed) and the assets it references (whose metadata, such as attachment size, it may render). A changed dependency invalidates the dependent entry and, transitively, its dependents. Added or removed entries change which link targets resolve, so entries that reference an affected target are invalidated as well. On the first build, or when no previous state is available, every note is processed. The `.riebeckite` state directory is build-time state, not content, and is never scanned.
 
+### Native build engine
+
+On Linux x64 with a compatible glibc, Core loads the bundled Rust engine through Node-API. It batches source buffers for BLAKE3 change detection and evaluates content and output dependency graphs. Rayon uses up to eight threads. Published files still use SHA-256. Markdown passes through the existing remark and rehype transforms after parsing. Custom parser extensions, math, and unsupported inputs use the original parser.
+
+With `RIEBECKITE_BINARY_BUILD_STATE=1` or `RIEBECKITE_NATIVE_ENGINE=1`, the engine stores processed notes in `content.sqlite` inside the existing content cache. The build state and publication history stay separate. Existing JSON cache entries remain readable. If SQLite cannot open, the build uses file entries. If the engine cannot load, Core uses the portable implementation. Set `RIEBECKITE_NATIVE_ENGINE=0` to select it explicitly. Changing the fingerprint algorithm can make the next build process notes again.
+
 ## Persistent per-content cache
 
 The processed Markdown result for each note is stored in `.riebeckite/cache/content/v5`. A build without an entry is a **cold build**. Restoring compatible entries before a later build makes it a **warm build**: unchanged notes can reuse their processed HTML and frontmatter while the normal build still generates `dist/`.
@@ -160,7 +166,11 @@ was used:
 
 ### Caching in GitHub Actions
 
-For [[guides/deployment/github-actions|GitHub Actions]], cache `.riebeckite/cache`, `.riebeckite/build/content-state.bin`, `.riebeckite/ssg-output-cache.json` and `.riebeckite/ssg-output-cache.entries`, but not `dist/`. The generated Cloudflare workflow sets `RIEBECKITE_BINARY_BUILD_STATE=1` for the whole job. This stores the latest provenance record only once. Local builds and existing workflows without this setting keep using `content-state.json`. Switching formats starts a separate cache. A restored output cache that fails its integrity or fingerprint checks is discarded and every output is re-rendered. See [GitHub Actions](../../guides/deployment/github-actions.md).
+Build state includes a reverse index of content and file dependencies. When only existing files change, the planner follows links from those files to the notes that depend on them. Adding or removing files also triggers link resolution. The build updates only index entries whose dependencies changed.
+
+For [[guides/deployment/github-actions|GitHub Actions]], cache `.riebeckite/cache`, `.riebeckite/build/content-state.bin`, `.riebeckite/ssg-output-cache.json` and `.riebeckite/ssg-output-cache.entries`, but not `dist/`. The generated Cloudflare workflow sets `RIEBECKITE_BINARY_BUILD_STATE=1` for the whole job. Each build's provenance is compressed separately. The planner verifies checksums and can carry older records forward without decoding them. Local builds and existing workflows without this setting keep using `content-state.json`. Switching formats starts a separate cache. A restored output cache that fails its integrity or fingerprint checks is discarded and every output is re-rendered. See [GitHub Actions](../../guides/deployment/github-actions.md).
+
+The generated workflow also caches `.riebeckite/client-build-cache` and `.riebeckite/ssg-bundle-cache`. On a fresh checkout with the standard Vite configuration, the CLI can run SSG without starting Vite. It verifies the application inputs, public files, build outputs, client manifest and server bundle first. A missing bundle, an unsupported configuration or a checksum mismatch sends the build through Vite. `build --full` always rebuilds. Use `RIEBECKITE_SSG_DIAGNOSTICS=1` to inspect cache decisions.
 
 ## Output-level incremental SSG
 

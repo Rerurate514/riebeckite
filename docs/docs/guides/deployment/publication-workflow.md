@@ -125,10 +125,12 @@ riebeckite publish run       [--execute] [--force] [--trigger <manual|scheduled|
 riebeckite publish approve   <slug...> [--all] [--by <name>]
 riebeckite publish revoke    <slug...> [--all]
 riebeckite publish record    --provider <name> [--state-file <path>]
-riebeckite publish gate      [--json] [--provider <name>] [--state-file <path>]
+riebeckite publish gate      [--json | --build] [--provider <name>] [--state-file <path>]
 ```
 
 `plan` and `status` are read-only. `validate` exits non-zero when the plan has an error or when the build artifact does not match the plan. `run` is a dry run unless `--execute` is present.
+
+`publish gate --build` checks the configuration, builds the site and verifies the resulting files and approvals in one process. It stops on the first failure and does not deploy. Use `publish gate` without `--build` to inspect an existing build with `--at` or `--json`.
 
 `--state-file <path>`, or the `RIEBECKITE_PUBLICATION_STATE` environment variable, overrides `publication/state.json`. This is for a site that keeps its durable state outside the checked-out tree. A missing file at an explicit path is a cold start; malformed state at an explicit path is an error, not a silent reset.
 

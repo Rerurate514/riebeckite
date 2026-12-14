@@ -1,8 +1,8 @@
+use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 fn collect(dir: &Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
@@ -32,36 +32,31 @@ fn main() -> io::Result<()> {
         .map_or(1, usize::from)
         .min(8)
         .min(files.len());
-    let next = AtomicUsize::new(0);
-    let worker = || -> io::Result<Vec<(usize, [u8; 32])>> {
-        let mut buf = vec![0; 128 * 1024];
-        let mut results = Vec::new();
-        loop {
-            let i = next.fetch_add(1, Ordering::Relaxed);
-            let Some(path) = files.get(i) else { break };
-            let mut file = File::open(path)?;
-            let mut hash = Sha256::new();
-            loop {
-                let len = file.read(&mut buf)?;
-                if len == 0 {
-                    break;
+    if count == 0 {
+        return Ok(());
+    }
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(count)
+        .build_global()
+        .map_err(io::Error::other)?;
+    let hashes = files
+        .par_iter()
+        .map_init(
+            || vec![0; 128 * 1024],
+            |buf, path| {
+                let mut file = File::open(path)?;
+                let mut hash = Sha256::new();
+                loop {
+                    let len = file.read(buf)?;
+                    if len == 0 {
+                        break;
+                    }
+                    hash.update(&buf[..len]);
                 }
-                hash.update(&buf[..len]);
-            }
-            results.push((i, hash.finalize().into()));
-        }
-        Ok(results)
-    };
-    let mut hashes = vec![[0; 32]; files.len()];
-    thread::scope(|scope| -> io::Result<()> {
-        let workers: Vec<_> = (0..count).map(|_| scope.spawn(worker)).collect();
-        for handle in workers {
-            for (i, hash) in handle.join().map_err(|_| io::ErrorKind::Other)?? {
-                hashes[i] = hash;
-            }
-        }
-        Ok(())
-    })?;
+                Ok(hash.finalize())
+            },
+        )
+        .collect::<io::Result<Vec<_>>>()?;
     let mut out = BufWriter::new(io::stdout().lock());
     for (path, hash) in files.iter().zip(hashes) {
         let relative = path

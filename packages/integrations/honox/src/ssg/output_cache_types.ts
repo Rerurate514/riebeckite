@@ -9,6 +9,7 @@ export type OutputCacheState = {
   version: 4;
   appFingerprint?: string;
   bundleFingerprint?: string;
+  standaloneConfigFingerprint?: string;
   clientManifestFingerprint?: string;
   outputs: Record<string, OutputCacheEntry>;
   finalOutputInventory?: Record<string, string>;

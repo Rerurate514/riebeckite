@@ -5,6 +5,7 @@ import type {
   ContentSourceContent,
   ContentSourceEntry,
 } from "./content_source.js";
+import { nativeEngine } from "./native_engine.js";
 
 export async function fingerprintContentEntries(
   entries: readonly ContentSourceEntry[],
@@ -22,21 +23,52 @@ export async function fingerprintContentEntries(
   const sortedEntries = [...entries].sort((left, right) =>
     left.path.localeCompare(right.path),
   );
-  return await mapConcurrent(sortedEntries, 64, async (entry) => ({
-    entry,
-    fingerprint: await fingerprintContentEntry(
-      entry,
-      read,
-      includeMetadata,
-      previousEntries?.[entry.path],
-      isContentPath,
-    ),
-  }));
+  const engine = nativeEngine();
+  const result: FingerprintedContentEntry[] = [];
+  for (let start = 0; start < sortedEntries.length; start += 64) {
+    const batch = sortedEntries.slice(start, start + 64);
+    const sources: Buffer[] = [];
+    const fingerprints = await mapConcurrent(batch, 64, async (entry) => {
+      const known = knownFingerprint(
+        entry,
+        includeMetadata,
+        previousEntries?.[entry.path],
+        isContentPath,
+      );
+      if (known !== undefined) return known;
+      const content = await read(entry);
+      if (!engine)
+        return withMetadata(
+          entry,
+          `sha256:${crypto.hash("sha256", content)}`,
+          includeMetadata,
+        );
+      const bytes =
+        typeof content === "string"
+          ? Buffer.from(content)
+          : Buffer.from(content.buffer, content.byteOffset, content.byteLength);
+      return sources.push(bytes) - 1;
+    });
+    const digests = sources.length ? engine?.fingerprints(sources) : undefined;
+    for (const [i, entry] of batch.entries()) {
+      const value = fingerprints[i];
+      if (typeof value === "string") result.push({ entry, fingerprint: value });
+      else {
+        if (value === undefined || digests?.length !== sources.length * 32)
+          throw new Error("Incomplete native content fingerprints");
+        const digest = digests.toString("hex", value * 32, (value + 1) * 32);
+        result.push({
+          entry,
+          fingerprint: withMetadata(entry, `blake3:${digest}`, includeMetadata),
+        });
+      }
+    }
+  }
+  return result;
 }
 
-async function fingerprintContentEntry(
+function knownFingerprint(
   entry: ContentSourceEntry,
-  read: (entry: ContentSourceEntry) => Promise<ContentSourceContent>,
   includeMetadata: boolean,
   previousEntry:
     | {
@@ -45,7 +77,7 @@ async function fingerprintContentEntry(
       }
     | undefined,
   isContentPath: (path: string) => boolean,
-): Promise<string> {
+) {
   const metadataFingerprint = fingerprintContentMetadata(entry);
   const contentIdentity = entry.metadata?.hash
     ? `hash:${entry.metadata.hash}`
@@ -65,19 +97,18 @@ async function fingerprintContentEntry(
   ) {
     return previousEntry.fingerprint;
   }
-  const contentFingerprint =
-    contentIdentity ?? (await fingerprintContent(entry, read));
-  return includeMetadata
-    ? `${contentFingerprint}:${metadataFingerprint}`
-    : contentFingerprint;
+  if (contentIdentity)
+    return withMetadata(entry, contentIdentity, includeMetadata);
 }
 
-async function fingerprintContent(
+function withMetadata(
   entry: ContentSourceEntry,
-  read: (entry: ContentSourceEntry) => Promise<ContentSourceContent>,
-): Promise<string> {
-  const content = await read(entry);
-  return `sha256:${crypto.createHash("sha256").update(content).digest("hex")}`;
+  contentFingerprint: string,
+  includeMetadata: boolean,
+) {
+  return includeMetadata
+    ? `${contentFingerprint}:${fingerprintContentMetadata(entry)}`
+    : contentFingerprint;
 }
 
 export function fingerprintContentMetadata(entry: ContentSourceEntry): string {

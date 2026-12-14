@@ -1,7 +1,7 @@
 import rehypeSanitize from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
-import { unified } from "unified";
+import { type Processor, unified } from "unified";
 import type { Node } from "unist";
 import type { VFile } from "vfile";
 import { matter } from "vfile-matter";
@@ -16,6 +16,7 @@ import {
   normalizeMarkdownImages,
   resolveContentAssetUrl,
 } from "./content/markdown_image.js";
+import { nativeEngine } from "./content/native_engine.js";
 import { normalizeMarkdownLinks } from "./markdown_links.js";
 import { markdownSanitizeSchema } from "./markdown_sanitize_schema.js";
 import { noopObservability } from "./observability.js";
@@ -49,6 +50,30 @@ function loadMarkdownPlugins() {
 }
 
 let markdownPlugins: ReturnType<typeof loadMarkdownPlugins> | undefined;
+
+export function useNativeMarkdown(this: Processor) {
+  const engine = nativeEngine();
+  const parse = this.parser;
+  if (!engine || !parse) return;
+  const extensions = () => [
+    ...(this.data("micromarkExtensions") ?? []),
+    ...(this.data("fromMarkdownExtensions") ?? []),
+  ];
+  const defaults = extensions();
+  this.parser = (source, file) => {
+    const current = extensions();
+    if (
+      current.length === defaults.length &&
+      current.every((item, i) => defaults[i] === item) &&
+      !this.data("settings") &&
+      source.isWellFormed()
+    ) {
+      const tree = engine.parseMarkdown(source);
+      if (tree) return JSON.parse(tree);
+    }
+    return parse(source, file);
+  };
+}
 
 export async function executeWithEmbedStateImpl(
   m: PipelineContext,
@@ -169,6 +194,7 @@ export async function executeWithEmbedStateImpl(
   });
   m.use(processor, remarkMath);
   m.use(processor, remarkGfm);
+  m.use(processor, useNativeMarkdown);
 
   const markdownPipelineContext: MarkdownPipelineContext = {
     sourceSlug: context.sourceSlug,

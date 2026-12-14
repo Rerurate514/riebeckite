@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const cwd = resolve(
@@ -25,6 +25,31 @@ chmodSync(output, 0o755);
 
 const core = resolve(import.meta.dirname, "../packages/core/native");
 mkdirSync(join(core, "bin"), { recursive: true });
+const engineTarget = "x86_64-unknown-linux-gnu";
+execFileSync(
+  "cargo",
+  [
+    "build",
+    "--release",
+    "--locked",
+    "--manifest-path",
+    join(core, "Cargo.toml"),
+    "--target",
+    engineTarget,
+  ],
+  {
+    cwd,
+    stdio: "inherit",
+    env: { ...process.env, CARGO_TARGET_DIR: targetDir },
+  },
+);
+const engine = join(core, "bin", "engine.node");
+const temporaryEngine = `${engine}.${process.pid}`;
+copyFileSync(
+  join(targetDir, engineTarget, "release", "libriebeckite_engine.so"),
+  temporaryEngine,
+);
+renameSync(temporaryEngine, engine);
 execFileSync(
   "rustc",
   [

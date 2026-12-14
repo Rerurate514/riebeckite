@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   isAbsolutePath,
   isNotFoundError,
@@ -94,6 +95,21 @@ export async function isSafeOutputCacheDirectory(
   } catch {
     return false;
   }
+}
+
+export async function isSafeCacheEntry(
+  directory: string,
+  path: string,
+): Promise<boolean> {
+  if (!isSafeLogicalOutputPath(path)) return false;
+  const parts = path.split("/");
+  if (parts.some((part) => !part || part === "." || part === ".."))
+    return false;
+  for (const part of parts.slice(0, -1)) {
+    directory = join(directory, part);
+    if (!(await isSafeOutputCacheDirectory(directory))) return false;
+  }
+  return isRegularFile(join(directory, parts[parts.length - 1]));
 }
 
 export async function isSafeCacheFileTarget(path: string): Promise<boolean> {

@@ -19,6 +19,7 @@ export type HonoxApplicationOptions = {
   onRestart?: () => void | Promise<void>;
   restartOnChange?: readonly string[];
   reuseClientBuild?: boolean;
+  application?: ResolvedHonoxApplication;
   bridgeToken?: string;
   outputDirectory?: string;
 };

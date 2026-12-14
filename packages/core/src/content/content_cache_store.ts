@@ -21,6 +21,7 @@ import type {
   PersistentContentCacheOptions,
 } from "./content_cache_types.js";
 import type { CachedContentDependency } from "./content_dependency_tracker.js";
+import { type NativeCache, nativeEngine } from "./native_engine.js";
 
 const REMOTE_NAMESPACE = `content-v${CONTENT_CACHE_SCHEMA_VERSION}`;
 const PRUNE_CONCURRENCY = 24;
@@ -31,6 +32,41 @@ export function createPersistentContentCache(
   const { config, logger, tracer } = options;
   const baseDir = cacheDirectory(config);
   const versionDir = versionDirectory(baseDir);
+  const sqlite =
+    process.env.RIEBECKITE_BINARY_BUILD_STATE === "1" ||
+    process.env.RIEBECKITE_NATIVE_ENGINE === "1"
+      ? nativeEngine()?.ContentCache
+      : undefined;
+  let database: Promise<NativeCache | undefined> | undefined;
+  function openDatabase() {
+    if (!sqlite) return;
+    database ??= fs
+      .mkdir(versionDir, { recursive: true })
+      .then(() => new sqlite(path.join(versionDir, "content.sqlite")))
+      .catch((error) => {
+        logger?.warn(
+          "SQLite content cache is unavailable; using file entries.",
+          { error: String(error) },
+        );
+        return undefined;
+      });
+    return database;
+  }
+  async function persist(filePath: string, key: string, raw: string) {
+    const db = await openDatabase();
+    if (db) {
+      try {
+        db.put(key, raw);
+        return;
+      } catch (error) {
+        logger?.warn("SQLite cache write failed; using file entries.", {
+          error: String(error),
+        });
+        database = Promise.resolve(undefined);
+      }
+    }
+    await writeAtomically(filePath, versionDir, raw);
+  }
   const remoteConfig = resolveRemoteCacheConfig(config);
   const remote = remoteConfig
     ? createRemoteCacheBackend(remoteConfig, { logger, tracer })
@@ -78,6 +114,18 @@ export function createPersistentContentCache(
 
       const filePath = cacheFilePath(baseDir, key);
       let raw: string | undefined;
+      const db = await openDatabase();
+      if (db) {
+        try {
+          const record = db.get(key);
+          if (record !== null) return parseAndValidate(record, key);
+        } catch (error) {
+          logger?.warn("SQLite cache read failed; using file entries.", {
+            error: String(error),
+          });
+          database = Promise.resolve(undefined);
+        }
+      }
       try {
         raw = await fs.readFile(filePath, "utf8");
       } catch (error) {
@@ -102,9 +150,7 @@ export function createPersistentContentCache(
         if (remoteRaw !== undefined) {
           const validated = parseAndValidate(remoteRaw, key);
           if (validated.status === "hit") {
-            await writeAtomically(filePath, versionDir, remoteRaw).catch(
-              () => undefined,
-            );
+            await persist(filePath, key, remoteRaw).catch(() => undefined);
             return validated;
           }
         }
@@ -130,7 +176,7 @@ export function createPersistentContentCache(
       }
 
       try {
-        await writeAtomically(filePath, versionDir, serialized);
+        await persist(filePath, key, serialized);
         tracer?.event("persistentContentCache.write", { key });
       } catch (error) {
         logger?.warn(
@@ -148,6 +194,7 @@ export function createPersistentContentCache(
     },
 
     async clear(): Promise<void> {
+      database = undefined;
       try {
         await fs.rm(baseDir, { recursive: true, force: true });
       } catch {
@@ -163,6 +210,16 @@ export function createPersistentContentCache(
       }
 
       let removed = 0;
+      const db = await openDatabase();
+      if (db) {
+        try {
+          removed = db.prune([...referencedKeys]);
+        } catch (error) {
+          logger?.warn("SQLite cache pruning failed.", {
+            error: String(error),
+          });
+        }
+      }
       const versionEntries = await fs
         .readdir(versionDir, { withFileTypes: true })
         .catch(() => []);

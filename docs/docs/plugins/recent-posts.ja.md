@@ -37,6 +37,10 @@ return <RecentPosts posts={posts} />;
 
 生成された一覧を無効にするには、`app/components/article.tsx` から `RecentPosts` の import と要素を削除します。位置を変える場合は、同じ要素を別のコンポーネント、ルート、またはレイアウトへ移動します。
 
+単一言語のサイトで、どの一覧も同じ条件で新着順に最大 10 件を表示するなら、`recentPosts({ dependencyLimit: 10 })` を指定できます。増分ビルドでは上位 10 件とその順序を比較します。11 件目の記事が上位に入れば、一覧を使うページを再生成します。表示件数は変わりません。最も長い一覧をカバーする 5 以上の整数を指定してください。独自の絞り込みがある場合や件数に上限がない場合は `recentPosts()` を使います。多言語サイトでは従来どおり候補全体を比較します。
+
+`getRecentPosts` のオプションは次のとおりです。
+
 | オプション | 型 | 既定値 | 内容 |
 | --- | --- | --- | --- |
 | `manifest` | `Pick<ContentManifest, "discoverableEntries">` | 必須 | 候補ノートの取得元（`discoverableEntries`） |

@@ -1,14 +1,59 @@
+      - name: Select encrypted content cache
+        id: content-key
+        shell: bash
+        env:
+          CACHE_SECRET: ${{ secrets.RIEBECKITE_CONTENT_CACHE_SECRET }}
+        run: |
+          date +%s%3N > "$RUNNER_TEMP/content.start"
+          if [ -n "$CACHE_SECRET" ]; then
+            echo "key=riebeckite-blobs-v1-{{contentRepository}}-$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore encrypted content objects
+        id: content-cache
+        if: steps.content-key.outputs.key != ''
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/content.pack.gpg
+          key: ${{ steps.content-key.outputs.key }}-${{ vars.RIEBECKITE_CONTENT_CACHE_VERSION }}
+
       - name: Check out the external content repository
         shell: bash
         env:
           CONTENT_REPOSITORY: "{{contentRepository}}"
+          CACHE_SECRET: ${{ secrets.RIEBECKITE_CONTENT_CACHE_SECRET }}
           GH_TOKEN: ${{ secrets.{{contentReadToken}} || github.token }}
         run: |
           exec 9>"$RUNNER_TEMP/content.lock"
           flock 9
           rm -f "$RUNNER_TEMP/content.ok"
           (
-            git -C "$RUNNER_TEMP" -c credential.helper='!gh auth git-credential' clone --quiet --depth=1 --no-tags --branch main \
-              "$GITHUB_SERVER_URL/$CONTENT_REPOSITORY.git" external-content &&
-              touch "$RUNNER_TEMP/content.ok"
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0='!gh auth git-credential'
+            cd "$RUNNER_TEMP"
+            git clone --quiet --depth=1 --no-tags --branch main --filter=blob:none --no-checkout \
+              "$GITHUB_SERVER_URL/$CONTENT_REPOSITORY.git" external-content
+            cd external-content
+            if [ -n "$CACHE_SECRET" ] && [ -s ../content.pack.gpg ]; then
+              if gpg --batch --pinentry-mode loopback --passphrase-fd 3 --decrypt ../content.pack.gpg 3<<< "$CACHE_SECRET" > ../content.pack &&
+                git index-pack --stdin --strict --promisor < ../content.pack; then
+                echo "Restored encrypted Git objects."
+              else
+                echo "Invalid content cache; fetching from origin."
+              fi
+              rm -f ../content.pack
+            fi
+            unset CACHE_SECRET
+            git rev-list --objects --missing=print HEAD | sed -n 's/^?//p' > .git/missing
+            echo "Missing Git objects: $(wc -l < .git/missing)"
+            if [ "$(wc -l < .git/missing)" -ge 256 ]; then
+              split -n r/12 .git/missing .git/batch-
+              printf '%s\0' .git/batch-* | xargs -0 -P12 -n1 bash -ec '
+                git -c fetch.negotiationAlgorithm=noop fetch --quiet --no-write-fetch-head \
+                  --no-tags --no-auto-maintenance --no-recurse-submodules --no-filter origin --stdin < "$1"
+              ' _ || echo "Parallel fetch incomplete; checkout will fetch missing objects."
+            fi
+            git checkout --quiet --force main
+            date +%s%3N > "$RUNNER_TEMP/content.end"
+            touch "$RUNNER_TEMP/content.ok"
           ) </dev/null >"$RUNNER_TEMP/content.log" 2>&1 &

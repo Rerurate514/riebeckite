@@ -37,7 +37,7 @@ export async function prepareImpl(
       { incremental },
       async () =>
         incremental
-          ? await loadContentBuildState(m.dependencies.buildStatePath)
+          ? await loadContentBuildState(m.dependencies.buildStatePath, "plan")
           : undefined,
     ),
   ]);

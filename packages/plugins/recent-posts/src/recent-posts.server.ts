@@ -2,7 +2,7 @@ import type { ContentLocalePolicy, ContentManifest } from "@riebeckite/core";
 import { selectLocalizedEntries } from "@riebeckite/core";
 import type { RecentPost } from "./recent-posts.js";
 
-const DEFAULT_RECENT_POSTS_LIMIT = 5;
+export const DEFAULT_RECENT_POSTS_LIMIT = 5;
 
 /**
  * Builds the recent-posts list from the manifest.

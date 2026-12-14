@@ -129,24 +129,29 @@ export async function validateOutputCacheEntries(
           valid = false;
           return;
         }
+        if (inventory) {
+          if (inventory[entry.cachePath] !== entry.checksum) {
+            valid = false;
+            return;
+          }
+          if (entry.size !== undefined && entry.modifiedAtMs !== undefined) {
+            continue;
+          }
+        }
         const path = resolveOutputCacheFile(directory, entry.cachePath);
         const info = await lstat(path).catch(() => undefined);
         if (!info?.isFile() || info.isSymbolicLink()) {
           valid = false;
           return;
         }
-        if (
-          !inventory &&
-          entry.size === info.size &&
-          entry.modifiedAtMs === info.mtimeMs
-        ) {
+        if (entry.size === info.size && entry.modifiedAtMs === info.mtimeMs) {
           continue;
         }
-        const checksum = inventory
-          ? inventory[entry.cachePath]
-          : await measure(timingsMs, "outputCacheEntryChecksum", () =>
-              checksumFile(path),
-            );
+        const checksum =
+          inventory?.[entry.cachePath] ??
+          (await measure(timingsMs, "outputCacheEntryChecksum", () =>
+            checksumFile(path),
+          ));
         if (checksum !== entry.checksum) {
           valid = false;
           return;

@@ -13,7 +13,7 @@ import {
   type UserConfig,
   type ViteDevServer,
 } from "vite";
-import { writeRiebeckiteAssetEntries } from "./asset_entries.js";
+import { writeApplicationStyles } from "./asset_entries.js";
 import { riebeckiteClientModule } from "./client_module.js";
 import { riebeckiteConfigTemporaryDirectory } from "./config_loader.js";
 import { riebeckiteContentAssets } from "./content_assets.js";
@@ -86,20 +86,7 @@ export function riebeckite(options: RiebeckiteViteOptions = {}): Plugin[] {
           }) ?? [],
       ) as Plugin[];
       application = resolvedApplication;
-      await writeRiebeckiteAssetEntries(resolvedConfig, {
-        frameworkStyles: path.join(
-          applicationAppRoot,
-          "app/.riebeckite/framework-styles.css",
-        ),
-        pluginStyles: path.join(
-          applicationAppRoot,
-          "app/.riebeckite/plugin-styles.css",
-        ),
-        themeStyles: path.join(
-          applicationAppRoot,
-          "app/.riebeckite/theme-styles.css",
-        ),
-      });
+      await writeApplicationStyles(resolvedConfig, applicationAppRoot);
       return resolvedApplication;
     })());
 

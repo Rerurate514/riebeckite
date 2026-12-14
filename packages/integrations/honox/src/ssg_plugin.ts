@@ -15,6 +15,7 @@ import {
 } from "./ssg_plugin_setup.js";
 import type {
   RiebeckiteSsgOptions,
+  SsgPluginLogger,
   SsgPluginState,
 } from "./ssg_plugin_state.js";
 
@@ -40,8 +41,8 @@ export type { RiebeckiteSsgOptions } from "./ssg_plugin_state.js";
 
 const defaultEntry = "./src/index.tsx";
 
-export function riebeckiteSsg(options: RiebeckiteSsgOptions = {}): Plugin {
-  const state: SsgPluginState = {
+export function createSsgState(options: RiebeckiteSsgOptions): SsgPluginState {
+  return {
     virtualId: "virtual:riebeckite-ssg-void-entry",
     resolvedVirtualId: "\0virtual:riebeckite-ssg-void-entry",
     entry: options.entry ?? defaultEntry,
@@ -53,7 +54,25 @@ export function riebeckiteSsg(options: RiebeckiteSsgOptions = {}): Plugin {
     clientBuildArtifacts: undefined,
     outputChecksums: new Map<string, string>(),
   };
+}
 
+export async function generateSsg(
+  plugin: SsgPluginLogger,
+  state: SsgPluginState,
+  options: RiebeckiteSsgOptions,
+  bundle: Parameters<typeof prepareSsgGeneration>[2],
+) {
+  const ctx = await prepareSsgGeneration(plugin, state, bundle);
+  try {
+    await runSsgGeneration(plugin, ctx, options);
+    await finalizeSsgGeneration(plugin, ctx, state);
+  } finally {
+    await cleanupSsgGeneration(ctx, state);
+  }
+}
+
+export function riebeckiteSsg(options: RiebeckiteSsgOptions = {}): Plugin {
+  const state = createSsgState(options);
   return {
     name: "riebeckite-ssg",
     apply: (_config, env) => env.command === "build",
@@ -74,18 +93,7 @@ export function riebeckiteSsg(options: RiebeckiteSsgOptions = {}): Plugin {
     async generateBundle(_outputOptions, bundle) {
       const config = state.resolvedConfig;
       if (config?.mode === "client") return;
-      if (!config) {
-        throw new Error(
-          "Riebeckite SSG could not resolve the Vite configuration.",
-        );
-      }
-      const ctx = await prepareSsgGeneration(this, state, bundle);
-      try {
-        await runSsgGeneration(this, ctx, options);
-        await finalizeSsgGeneration(this, ctx, state);
-      } finally {
-        await cleanupSsgGeneration(ctx, state);
-      }
+      await generateSsg(this, state, options, bundle);
     },
     closeBundle: {
       order: "post",

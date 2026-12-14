@@ -254,6 +254,16 @@ async function executeHonoxBuild(
       root: project.appRoot,
       tracer: observability.tracer,
       reuseClientBuild: !full,
+      application:
+        full || parsedShard
+          ? undefined
+          : {
+              config: project.config,
+              configRoot: project.configRoot,
+              configFile: project.configPath,
+              contentRoot: project.contentRoot,
+              appRoot: project.appRoot,
+            },
       outputDirectory,
     });
   } finally {

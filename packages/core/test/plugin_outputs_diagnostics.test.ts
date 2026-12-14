@@ -116,6 +116,44 @@ test("deferred generated output plans do not execute their renderer", async () =
   assert.equal(manifest.generatedOutputs[0]?.fingerprint, "renderer-v1");
 });
 
+test("declarative outputs fingerprint only selected discoverable fields and defer compute", async () => {
+  let calls = 0;
+  const plugin = definePlugin({
+    name: "titles",
+    outputs: [
+      {
+        path: "first.txt",
+        version: "1",
+        inputs: ["file.slug", "file.title"],
+        select: (rows) => rows.slice(0, 1),
+        compute: (rows) => {
+          calls++;
+          return JSON.stringify(rows);
+        },
+      },
+    ],
+  });
+  async function plan(title: string, body: string) {
+    const source = memorySource({
+      "a.md": `---\npublish: true\ntitle: ${title}\n---\n${body}`,
+      "b.md": `---\npublish: true\n---\n${body}`,
+      "secret.md": "---\ndraft: true\n---\nHidden",
+    });
+    const manager = new ContentManager(source, [], { plugins: [plugin] });
+    return (await manager.getManifest()).generatedOutputs[0];
+  }
+  const first = await plan("One", "Body");
+  assert.ok(first?.generate);
+  assert.equal(first.fingerprint, (await plan("One", "Edited"))?.fingerprint);
+  assert.notEqual(first.fingerprint, (await plan("Two", "Body"))?.fingerprint);
+  assert.equal(calls, 0);
+  assert.equal(
+    await first.generate(),
+    '[{"file.slug":"a","file.title":"One"}]',
+  );
+  assert.equal(calls, 1);
+});
+
 test("manifest collects plugin diagnostics with owner attribution", async () => {
   const checker = definePlugin({
     name: "checker",

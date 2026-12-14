@@ -1,14 +1,58 @@
 import { fingerprintContent } from "../content/content_dependency_tracker.js";
+import { contentQueryValue } from "../content/output_dependency_queries.js";
 import { derivedDependenciesToOutputDependencies } from "../derived/derived_view.js";
 import type { ContentManifest } from "../types/content_manifest.js";
 import type { GeneratedOutputSink } from "../types/generated_output.js";
-import type { RiebeckitePlugin } from "../types/plugin.js";
+import { toJsonValue } from "../types/json_value.js";
+import type {
+  PlannedDeferredOutput,
+  RiebeckitePlugin,
+} from "../types/plugin.js";
 import { mapConcurrent } from "../utils/concurrency.js";
 import {
   freezeGeneratedOutputPlanContext,
   normalizeDerivedPath,
 } from "./plugin_runtime_shared.js";
 import type { PluginRuntimeContext } from "./plugin_runtime_state_types.js";
+
+function declaredOutputs(
+  plugin: RiebeckitePlugin,
+  manifest: ContentManifest,
+): PlannedDeferredOutput[] {
+  return (plugin.outputs ?? []).map(
+    ({ path, version, inputs, select, compute }) => {
+      if (
+        !version.trim() ||
+        !inputs.length ||
+        inputs.some((field) => !field.trim())
+      ) {
+        throw new Error(
+          `Output "${path}" from "${plugin.name}" requires a version and input fields.`,
+        );
+      }
+      const candidates = manifest.discoverableEntries.map((entry) =>
+        Object.fromEntries(
+          inputs.map((field) => [
+            field,
+            toJsonValue(contentQueryValue(entry, field)),
+          ]),
+        ),
+      );
+      const rows = select ? select(candidates) : candidates;
+      const id = JSON.stringify([plugin.name, path]);
+      const serialized = JSON.stringify(rows);
+      const fingerprint = fingerprintContent(
+        JSON.stringify([id, version, inputs, serialized]),
+      );
+      return {
+        path,
+        fingerprint,
+        dependencies: [{ type: "derived-query", id, fingerprint }],
+        generate: () => compute(JSON.parse(serialized)),
+      };
+    },
+  );
+}
 
 export async function runGeneratedOutputPlansImpl(
   m: PluginRuntimeContext,
@@ -18,6 +62,7 @@ export async function runGeneratedOutputPlansImpl(
     .plugins()
     .filter(
       (plugin) =>
+        plugin.outputs?.length ||
         plugin.planGeneratedOutputs !== undefined ||
         plugin.planDeferredOutputs !== undefined,
     );
@@ -58,7 +103,11 @@ export async function runGeneratedOutputPlansImpl(
           )
         : [];
       const sink = m.generatedOutputs.sinkFor(plugin.name);
-      for (const output of [...outputs, ...deferredOutputs]) {
+      for (const output of [
+        ...outputs,
+        ...deferredOutputs,
+        ...declaredOutputs(plugin, manifest),
+      ]) {
         const viewIds = [...new Set(output.derivedViewIds ?? [])];
         const viewDependencies = viewIds.map((id) => {
           const version = m.derivedViews.versionOf(id);

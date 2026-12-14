@@ -123,7 +123,15 @@ export function publishActionCommand(
                 valueName: "name",
               }),
             ]
-          : common;
+          : action === "gate"
+            ? [
+                ...common,
+                cliBoolean("build", {
+                  description:
+                    "Check configuration and build the site before evaluating the gate.",
+                }),
+              ]
+            : common;
   return defineCliCommand({
     id: `publish ${action}`,
     summary: publishSummary(action),
@@ -133,6 +141,12 @@ export function publishActionCommand(
       action === "approve" || action === "revoke" ? [PUBLISH_SLUGS] : [],
     options,
     validate(input) {
+      if (
+        action === "gate" &&
+        input.options.build &&
+        (input.options.at || input.options.json)
+      )
+        return "publish gate --build cannot be combined with --at or --json.";
       if (action !== "approve" && action !== "revoke") return undefined;
       return (input.arguments.slug as readonly string[]).length === 0 &&
         input.options.all !== true
@@ -141,7 +155,14 @@ export function publishActionCommand(
     },
     async handler(context, input) {
       const { runPublish } = await import("../commands/publish.js");
-      return runPublish(await project(context), publishOptions(action, input));
+      const site = await project(context);
+      if (action === "gate" && input.options.build) {
+        const { runCheck } = await import("../commands/check.js");
+        if (!(await runCheck(site))) return false;
+        const { runBuild } = await import("../commands/build.js");
+        await runBuild(site, { full: false });
+      }
+      return runPublish(site, publishOptions(action, input));
     },
   });
 }

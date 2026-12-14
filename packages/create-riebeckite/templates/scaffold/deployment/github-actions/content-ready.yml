@@ -4,4 +4,5 @@
           flock "$RUNNER_TEMP/content.lock" true
           cat "$RUNNER_TEMP/content.log"
           test -f "$RUNNER_TEMP/content.ok"
+          echo "Content checkout including cache restore: $(( $(cat "$RUNNER_TEMP/content.end") - $(cat "$RUNNER_TEMP/content.start") )) ms" >> "$GITHUB_STEP_SUMMARY"
           mv -T "$RUNNER_TEMP/external-content" content

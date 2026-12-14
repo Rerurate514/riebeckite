@@ -6,6 +6,7 @@ publish = false
 license = "Apache-2.0"
 
 [dependencies]
+rayon = "1"
 sha2 = "0.10.9"
 
 [profile.release]

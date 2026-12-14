@@ -104,6 +104,7 @@ export function canUseDevelopmentRouteManifestImpl(
     if (
       plugin.resolveExternalDependencies ||
       plugin.transformAssets ||
+      plugin.outputs?.length ||
       plugin.planGeneratedOutputs ||
       plugin.buildEnd ||
       plugin.addDiagnostics ||

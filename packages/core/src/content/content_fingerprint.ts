@@ -60,6 +60,7 @@ async function fingerprintContentEntry(
     entry.metadata !== undefined &&
     previousEntry !== undefined &&
     previousMetadataMatches &&
+    process.env.RIEBECKITE_IGNORE_FS_TIMESTAMPS !== "1" &&
     !isContentPath(entry.path)
   ) {
     return previousEntry.fingerprint;

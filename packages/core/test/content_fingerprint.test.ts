@@ -4,10 +4,53 @@ import {
   fingerprintContentEntries,
   fingerprintContentMetadata,
 } from "../src/content/content_fingerprint.js";
+import { ContentManager } from "../src/content/content_manager.js";
 import type {
   ContentSourceContent,
   ContentSourceEntry,
 } from "../src/content/content_source.js";
+
+test("build plans distinguish binary assets that decode to the same text", async () => {
+  const manager = new ContentManager(
+    {
+      scan: async () => [{ path: "a.png" }, { path: "b.png" }],
+      read: async ({ path }) => Uint8Array.of(path === "a.png" ? 254 : 255),
+    },
+    [],
+  );
+  try {
+    const { currentEntries } = await manager.getBuildPlan();
+    assert.equal(currentEntries.length, 2);
+    assert.notEqual(
+      currentEntries[0]?.fingerprint,
+      currentEntries[1]?.fingerprint,
+    );
+  } finally {
+    await manager.dispose();
+  }
+});
+
+test("ignoring checkout timestamps still detects equal-size asset edits", async (t) => {
+  const previous = process.env.RIEBECKITE_IGNORE_FS_TIMESTAMPS;
+  process.env.RIEBECKITE_IGNORE_FS_TIMESTAMPS = "1";
+  t.after(() => {
+    if (previous === undefined)
+      delete process.env.RIEBECKITE_IGNORE_FS_TIMESTAMPS;
+    else process.env.RIEBECKITE_IGNORE_FS_TIMESTAMPS = previous;
+  });
+  const entry = { path: "a.png", metadata: { size: 1, modifiedAt: 1 } };
+  const [before] = await fingerprintContentEntries([entry], async () =>
+    Uint8Array.of(1),
+  );
+  assert.ok(before);
+  const [after] = await fingerprintContentEntries(
+    [entry],
+    async () => Uint8Array.of(2),
+    true,
+    { [entry.path]: before },
+  );
+  assert.notEqual(after?.fingerprint, before.fingerprint);
+});
 
 test("fingerprinting keeps read concurrency bounded and returns sorted entries", async () => {
   const entries = Array.from({ length: 200 }, (_, index) => ({

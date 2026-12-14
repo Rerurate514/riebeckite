@@ -17,7 +17,10 @@ import type {
 } from "./content_build_state.js";
 import type { ContentChangeSet } from "./content_change_set.js";
 import type { CachedContentDependency } from "./content_dependency_tracker.js";
-import type { ContentSourceEntry } from "./content_source.js";
+import type {
+  ContentSourceContent,
+  ContentSourceEntry,
+} from "./content_source.js";
 import type { OutputDescriptor } from "./output_dependency.js";
 
 export type ContentBuildCoordinatorDependencies = {
@@ -29,7 +32,9 @@ export type ContentBuildCoordinatorDependencies = {
     readonly failures: readonly ExternalDependencyFailure[];
   }>;
   readonly getEntries: () => Promise<readonly ContentSourceEntry[]>;
-  readonly readEntry: (entry: ContentSourceEntry) => Promise<string>;
+  readonly readEntry: (
+    entry: ContentSourceEntry,
+  ) => Promise<ContentSourceContent>;
   readonly observability: Observability;
   readonly includeFileMetadata: boolean;
   readonly pathResolver?: ContentPathResolver;

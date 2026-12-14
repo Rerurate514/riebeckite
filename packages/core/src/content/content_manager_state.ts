@@ -108,7 +108,10 @@ export function initializeContentManager(
     buildStatePath,
     resolveExternalDependencies: m.pluginRuntime.resolveExternalDependencies,
     getEntries: () => m.entryReader.getEntries(),
-    readEntry: (entry) => m.entryReader.read(entry),
+    readEntry: (entry) =>
+      m.formats.isContentPath(entry.path)
+        ? m.entryReader.read(entry)
+        : m.source.read(entry),
     observability,
     pathResolver: {
       isContentPath: (path) => m.formats.isContentPath(path),

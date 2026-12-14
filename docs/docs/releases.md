@@ -41,6 +41,11 @@ The Unreleased section lists changes that are merged but not yet published to np
 - New GitHub Actions workflows fetch external content while setting up Node.js, installing dependencies and restoring caches. The checkout must succeed before the build starts. Install scripts run before `content/` is available.
   Packages: `create-riebeckite`
 
+### Fixed
+
+- Incremental builds hash binary assets directly instead of decoding them as UTF-8. This speeds up builds with large attachments and detects same-size asset changes when filesystem timestamps are ignored.
+  Packages: `@riebeckite/core`
+
 ## 0.3.3 - 2026-11-30
 
 ### Fixed

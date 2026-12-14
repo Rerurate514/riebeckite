@@ -25,7 +25,7 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 
 export function resolveRemoteCacheConfig(
   config: ResolvedRiebeckiteConfig | undefined,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = process.env,
 ): RemoteCacheConfig | undefined {
   const configured = config?.cache?.remote;
   const url = configured?.url ?? env.RIEBECKITE_REMOTE_CACHE_URL?.trim();

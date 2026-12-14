@@ -56,6 +56,9 @@ The Unreleased section lists changes that are merged but not yet published to np
 - Generated GitHub Actions workflows download large external content repositories in parallel. If a batch fails, Git fetches the remaining files during checkout before the build starts.
   Packages: `create-riebeckite`
 
+- Static builds reuse the rendered markup of whole inactive navigation subtrees, including items with children whose pages are not open. Previously only childless items were reused, so every parent in the sidebar and header was re-rendered on each page. A subtree that contains the current page is still rendered per page so the active state and expansion stay correct, and cached sidebar markup is keyed by the collapsible, native details, and label options so different option sets no longer share results.
+  Packages: `@riebeckite/plugin-navigation`
+
 ### Fixed
 
 - Incremental builds hash binary assets directly instead of decoding them as UTF-8. This speeds up builds with large attachments and detects same-size asset changes when filesystem timestamps are ignored.

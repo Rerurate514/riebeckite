@@ -64,6 +64,9 @@ The Unreleased section lists changes that are merged but not yet published to np
 - Incremental builds hash binary assets directly instead of decoding them as UTF-8. This speeds up builds with large attachments and detects same-size asset changes when filesystem timestamps are ignored.
   Packages: `@riebeckite/core`
 
+- Incremental builds record bibliography file dependencies separately for each page, and pages without citations no longer read or invalidate on bibliography files.
+  Packages: `@riebeckite/plugin-citations`
+
 ## 0.3.3 - 2026-11-30
 
 ### Fixed

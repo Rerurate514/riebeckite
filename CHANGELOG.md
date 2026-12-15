@@ -62,6 +62,9 @@ Release history in this file begins with 0.0.36. Earlier releases are available 
 - Incremental builds hash binary assets directly instead of decoding them as UTF-8. This speeds up builds with large attachments and detects same-size asset changes when filesystem timestamps are ignored.
   Packages: `@riebeckite/core`
 
+- Incremental builds record bibliography file dependencies separately for each page, and pages without citations no longer read or invalidate on bibliography files.
+  Packages: `@riebeckite/plugin-citations`
+
 [Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.3.3...HEAD
 
 ## [0.3.3] - 2026-11-30

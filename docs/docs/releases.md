@@ -14,6 +14,10 @@ The Unreleased section lists changes that are merged but not yet published to np
 
 ## Unreleased
 
+No user-facing changes recorded.
+
+## 0.4.0 - 2026-12-15
+
 ### Changed
 
 - Static builds share a single public content view across pages. Repeat builds defer Markdown plugin loading, scan content in batches, reuse cached aliases and validated client bundles, and skip redundant output checks. Publication checks reuse the build snapshot when the inputs match. New GitHub Actions workflows restore compatible bundle caches and run a single publication gate before deploying to Cloudflare Workers.
@@ -66,6 +70,8 @@ The Unreleased section lists changes that are merged but not yet published to np
 
 - Incremental builds record bibliography file dependencies separately for each page, and pages without citations no longer read or invalidate on bibliography files.
   Packages: `@riebeckite/plugin-citations`
+
+[Compare](https://github.com/Rerurate514/riebeckite/compare/v0.3.3...v0.4.0)
 
 ## 0.3.3 - 2026-11-30
 

@@ -12,6 +12,12 @@ Release history in this file begins with 0.0.36. Earlier releases are available 
 
 ## [Unreleased]
 
+No user-facing changes recorded.
+
+[Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.4.0...HEAD
+
+## [0.4.0] - 2026-12-15
+
 ### Changed
 
 - Static builds share a single public content view across pages. Repeat builds defer Markdown plugin loading, scan content in batches, reuse cached aliases and validated client bundles, and skip redundant output checks. Publication checks reuse the build snapshot when the inputs match. New GitHub Actions workflows restore compatible bundle caches and run a single publication gate before deploying to Cloudflare Workers.
@@ -65,7 +71,7 @@ Release history in this file begins with 0.0.36. Earlier releases are available 
 - Incremental builds record bibliography file dependencies separately for each page, and pages without citations no longer read or invalidate on bibliography files.
   Packages: `@riebeckite/plugin-citations`
 
-[Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.3.3...HEAD
+[0.4.0]: https://github.com/Rerurate514/riebeckite/compare/v0.3.3...v0.4.0
 
 ## [0.3.3] - 2026-11-30
 

@@ -1,3 +1,4 @@
+export type { RemoteCacheConfig } from "./src/cache/remote_cache.js";
 export type {
   ConfigValidationIssue,
   PluginOptionsValidator,

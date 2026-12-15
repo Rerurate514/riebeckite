@@ -49,6 +49,7 @@ export function initializeContentManager(
     readonly CachedContentDependency[]
   >();
   m.processedContentCacheFingerprints = new Map<string, string | undefined>();
+  m.usedContentCacheKeys = new Map<string, string>();
   m.processedContentDurations = new Map<string, number>();
   const config = pipelineOptions.config
     ? {
@@ -69,6 +70,9 @@ export function initializeContentManager(
     contentSource: m.source,
     onContentDependencies: (slug, dependencies) => {
       m.trackedContentDependencies.set(slug, dependencies);
+    },
+    onContentCacheKeyUsed: (slug, key) => {
+      m.usedContentCacheKeys.set(slug, key);
     },
   };
   m.formats = createContentFormatRegistry(m.pipelineOptions.plugins);
@@ -102,8 +106,12 @@ export function initializeContentManager(
   });
   m.buildCoordinator = new ContentBuildCoordinator({
     buildStatePath,
+    resolveExternalDependencies: m.pluginRuntime.resolveExternalDependencies,
     getEntries: () => m.entryReader.getEntries(),
-    readEntry: (entry) => m.entryReader.read(entry),
+    readEntry: (entry) =>
+      m.formats.isContentPath(entry.path)
+        ? m.entryReader.read(entry)
+        : m.source.read(entry),
     observability,
     pathResolver: {
       isContentPath: (path) => m.formats.isContentPath(path),
@@ -131,15 +139,13 @@ export function initializeContentManager(
   m.buildSession = new ContentBuildSession({
     config: () => m.pipelineOptions.config,
     enableBuildTime: () => m.enableBuildTime(),
-    getContentIndex: () => m.getContentIndex(),
+    getContentIndex: (plan) => m.getContentIndex(plan),
     getContentLocations: () => m.getContentLocations(),
     computePipelineFingerprint: (locations) =>
       (m.pipelineFingerprint = m.computePipelineFingerprint(locations)),
     getPipelineFingerprint: () => m.getPipelineFingerprint(),
     requiresFullContentRegeneration: () => m.requiresFullContentRegeneration(),
-    pluginRuntime: m.pluginRuntime,
     buildCoordinator: m.buildCoordinator,
-    observability,
     publishingBuildTime: m.publishingBuildTime,
   });
 }

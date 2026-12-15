@@ -1,8 +1,10 @@
-import { createHash } from "node:crypto";
+import { createHash, hash, subtle } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
+import { runConcurrent } from "./concurrency.js";
 import { isMissingDirectoryError } from "./file_system.js";
+import { nativeInventory } from "./native_inventory.js";
 import type { NoChangeFastPathOutputMetrics } from "./types.js";
 
 const APP_FINGERPRINT_IGNORED_DIRECTORIES = new Set([
@@ -32,6 +34,7 @@ export async function computeAppFingerprint(
   }
   files.sort();
   const hash = createHash("sha256");
+  let importsContent = false;
   for (const file of files) {
     let content: Buffer;
     try {
@@ -43,36 +46,104 @@ export async function computeAppFingerprint(
     hash.update("\0");
     hash.update(content);
     hash.update("\0");
+    if (
+      /\.(?:[cm]?[jt]sx?|css)$/iu.test(file) &&
+      /(?:\.md\b|import\.meta\.glob)/iu.test(content.toString("utf8"))
+    ) {
+      importsContent = true;
+    }
   }
+  if (importsContent)
+    hash.update(await fingerprintDirectory(join(root, "content")));
   return hash.digest("hex");
+}
+
+export async function computeBundleFingerprints(
+  root: string,
+  configFile: string | undefined,
+  precomputedAppFingerprint?: string,
+): Promise<{
+  readonly bundleFingerprint: string;
+  readonly bundleConfigFingerprint: string;
+}> {
+  const appFingerprint =
+    precomputedAppFingerprint ??
+    (await computeAppFingerprint(root, configFile));
+  const [contentFiles, configFiles, localFiles] = await Promise.all([
+    readdir(join(root, "content"), {
+      recursive: true,
+      withFileTypes: true,
+    }).catch(() => []),
+    readdir(root),
+    findLocalPackageInputFiles(root),
+  ]);
+  const contentMdxFiles = new Set(
+    contentFiles
+      .filter((file) => file.isFile() && /\.mdx$/iu.test(file.name))
+      .map((file) => join(file.parentPath, file.name)),
+  );
+  const files = [
+    join(root, "tsconfig.json"),
+    ...configFiles
+      .filter((name) => /^\.?postcss/u.test(name))
+      .map((name) => join(root, name)),
+    ...contentMdxFiles,
+    ...[".env", ".env.client", ".env.production"].flatMap((name) => [
+      join(root, name),
+      join(root, `${name}.local`),
+    ]),
+    ...findBundleInputFiles(root),
+    ...localFiles,
+  ].sort();
+  const bundleHash = createHash("sha256");
+  const configHash = createHash("sha256");
+  const runtime = `${process.version}:${process.platform}:${process.arch}\0`;
+  bundleHash.update(runtime);
+  configHash.update(runtime);
+  bundleHash.update(appFingerprint);
+  configHash.update(appFingerprint);
+  const batchSize = 16;
+  for (let i = 0; i < files.length; i += batchSize) {
+    const batch = files.slice(i, i + batchSize);
+    const contents = await Promise.all(
+      batch.map((file) => readFile(file).catch(() => undefined)),
+    );
+    for (const [index, file] of batch.entries()) {
+      const content = contents[index];
+      const includeInConfig = !contentMdxFiles.has(file);
+      bundleHash.update(file).update("\0");
+      if (includeInConfig) configHash.update(file).update("\0");
+      if (content) {
+        bundleHash.update(content).update("\0");
+        if (includeInConfig) configHash.update(content).update("\0");
+      }
+    }
+  }
+  const environment = {
+    ...process.env,
+    NODE_ENV: process.env.NODE_ENV ?? "production",
+  };
+  for (const [name, value] of Object.entries(environment)
+    .filter(([name]) => name === "NODE_ENV" || name.startsWith("VITE_"))
+    .sort(([left], [right]) => left.localeCompare(right))) {
+    if (value === undefined) continue;
+    bundleHash.update(name).update("\0").update(value).update("\0");
+    configHash.update(name).update("\0").update(value).update("\0");
+  }
+  return {
+    bundleFingerprint: bundleHash.digest("hex"),
+    bundleConfigFingerprint: configHash.digest("hex"),
+  };
 }
 
 export async function computeBundleFingerprint(
   root: string,
   configFile: string | undefined,
+  precomputedAppFingerprint?: string,
 ): Promise<string> {
-  const hash = createHash("sha256");
-  hash.update(await computeAppFingerprint(root, configFile));
-  const files = [
-    ...(await findBundleInputFiles(root)),
-    ...(await findLocalPackageInputFiles(root)),
-  ].sort();
-  for (const file of files) {
-    try {
-      hash
-        .update(file)
-        .update("\0")
-        .update(await readFile(file))
-        .update("\0");
-    } catch {}
-  }
-  for (const [name, value] of Object.entries(process.env)
-    .filter(([name]) => name === "NODE_ENV" || name.startsWith("VITE_"))
-    .sort(([left], [right]) => left.localeCompare(right))) {
-    if (value === undefined) continue;
-    hash.update(name).update("\0").update(value).update("\0");
-  }
-  return hash.digest("hex");
+  return (
+    await computeBundleFingerprints(root, configFile, precomputedAppFingerprint)
+  ).bundleFingerprint;
 }
 
 export async function fingerprintDirectory(directory: string): Promise<string> {
@@ -94,7 +165,7 @@ export function fingerprintOutputInventory(
 }
 
 export function fingerprintOutputContent(content: string | Uint8Array): string {
-  return createHash("sha256").update(content).digest("hex");
+  return hash("sha256", content);
 }
 
 export async function fingerprintOutputDirectory(
@@ -103,6 +174,10 @@ export async function fingerprintOutputDirectory(
   metrics?: NoChangeFastPathOutputMetrics,
   knownChecksums?: ReadonlyMap<string, string>,
 ): Promise<Record<string, string>> {
+  if (!relativeDirectory && !metrics && !knownChecksums) {
+    const inventory = await nativeInventory(directory);
+    if (inventory) return inventory;
+  }
   const entries = await readdir(directory, { withFileTypes: true }).catch(
     (error: unknown) => {
       if (isMissingDirectoryError(error)) return undefined;
@@ -111,6 +186,7 @@ export async function fingerprintOutputDirectory(
   );
   if (!entries) return {};
   const inventory: Record<string, string> = {};
+  const filesToHash: { file: string; relativePath: string }[] = [];
   for (const entry of entries) {
     const file = join(directory, entry.name);
     const relativePath = join(relativeDirectory, entry.name).replaceAll(
@@ -135,16 +211,22 @@ export async function fingerprintOutputDirectory(
         inventory[relativePath] = knownChecksum;
         continue;
       }
-      const hashedAt = performance.now();
-      const content = await readFile(file);
-      inventory[relativePath] = fingerprintOutputContent(content);
-      if (metrics) {
-        metrics.outputHashValidationDurationMs += performance.now() - hashedAt;
-        metrics.outputFilesHashed += 1;
-        metrics.outputBytesHashed += content.length;
-      }
+      filesToHash.push({ file, relativePath });
     }
   }
+  await runConcurrent(filesToHash, 24, async ({ file, relativePath }) => {
+    const hashedAt = performance.now();
+    const content = await readFile(file);
+    inventory[relativePath] =
+      content.length >= 64 * 1024 && content.length <= 1024 * 1024
+        ? Buffer.from(await subtle.digest("SHA-256", content)).toString("hex")
+        : fingerprintOutputContent(content);
+    if (metrics) {
+      metrics.outputHashValidationDurationMs += performance.now() - hashedAt;
+      metrics.outputFilesHashed += 1;
+      metrics.outputBytesHashed += content.length;
+    }
+  });
   return inventory;
 }
 
@@ -179,7 +261,7 @@ async function collectAppFiles(
   }
 }
 
-async function findBundleInputFiles(root: string): Promise<string[]> {
+function findBundleInputFiles(root: string): string[] {
   const files: string[] = [];
   for (let directory = root; ; directory = dirname(directory)) {
     for (const name of [
@@ -223,6 +305,9 @@ async function findLocalPackageInputFiles(root: string): Promise<string[]> {
     if (!dependencies || typeof dependencies !== "object") continue;
     for (const [name, specifier] of Object.entries(dependencies)) {
       if (typeof specifier !== "string") continue;
+      if (/^(?:@[\w.-]+\/)?[\w-][\w.-]*$/u.test(name)) {
+        files.push(join(root, "node_modules", name, "package.json"));
+      }
       const directory = localPackageDirectory(root, specifier);
       if (directory) {
         await collectPackageFiles(directory, files);
@@ -274,6 +359,7 @@ async function findWorkspacePackageDirectories(
   for (const entry of entries) {
     if (
       !entry.isDirectory() ||
+      entry.name === ".git" ||
       APP_FINGERPRINT_IGNORED_DIRECTORIES.has(entry.name)
     )
       continue;

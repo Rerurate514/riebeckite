@@ -1,4 +1,4 @@
-import { reportVFileDiagnostic } from "@riebeckite/core";
+import { type PluginCache, reportVFileDiagnostic } from "@riebeckite/core";
 import {
   element,
   getStringProperty,
@@ -31,9 +31,10 @@ type ResolvedOptions = {
   caption: boolean;
   fallback: boolean;
   className: string;
+  cache?: PluginCache;
 };
 
-export function rehypeD2(options: D2Options = {}) {
+export function rehypeD2(options: D2Options = {}, cache?: PluginCache) {
   const resolved: ResolvedOptions = {
     render: options.render ?? "build",
     theme: options.theme ?? DEFAULT_THEME,
@@ -41,6 +42,7 @@ export function rehypeD2(options: D2Options = {}) {
     caption: options.caption !== false,
     fallback: options.fallback !== false,
     className: options.className?.trim() || DEFAULT_CLASS_NAME,
+    cache,
   };
 
   return async (tree: HastNode, file: unknown) => {
@@ -67,7 +69,14 @@ async function replaceD2Block(
   const { caption, body: source } = extractCaption(rawSource, pre, code);
   const id = `rr-d2-${hashSource(source)}`;
   const renderResult = shouldRenderAtBuild(options.render)
-    ? await renderStaticSvg(id, source, options.theme, options.layout, file)
+    ? await renderStaticSvg(
+        id,
+        source,
+        options.theme,
+        options.layout,
+        file,
+        options.cache,
+      )
     : null;
   const staticSvg = renderResult?.ok ? renderResult.svg : null;
 
@@ -148,11 +157,26 @@ async function renderStaticSvg(
   theme: NonNullable<D2Theme>,
   layout: D2Layout,
   file: unknown,
+  cache?: PluginCache,
 ): Promise<D2BuildRenderResult> {
+  const themeID = selectTheme(theme, "light");
+  const cacheKey = cache
+    ? JSON.stringify({ id, source, themeID, layout })
+    : undefined;
+  if (cache && cacheKey) {
+    try {
+      const cached = await cache.get<{ svg?: string }>(cacheKey);
+      if (typeof cached?.svg === "string") {
+        return { ok: true, svg: cached.svg };
+      }
+    } catch {
+      // Ignore unavailable cache errors
+    }
+  }
   try {
     const { renderD2StaticSvg } = await import("./render-static.js");
     const result = await renderD2StaticSvg(id, source, {
-      themeID: selectTheme(theme, "light"),
+      themeID,
       layout,
     });
     if (result.ok === false) {
@@ -162,6 +186,8 @@ async function renderStaticSvg(
           ? "invalid diagram"
           : "renderer failed";
       console.warn(`[d2] ${label}: ${result.message}`);
+    } else if (cache && cacheKey) {
+      await cache.set(cacheKey, { svg: result.svg }).catch(() => undefined);
     }
     return result;
   } catch (error) {

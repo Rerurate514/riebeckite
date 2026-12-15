@@ -14,6 +14,7 @@ import type { ContentBuildOptions } from "./content_manager_shared.js";
 import {
   computeContentScopeFingerprint,
   computePipelineFingerprint,
+  createPersistentContentCache,
   hasGlobalContentDependency,
   requiresFullContentRegeneration as requiresFullContentRegenerationForConfig,
 } from "./content_persistent_cache.js";
@@ -229,7 +230,42 @@ export async function commitBuildStateImpl(
         m.pluginRuntime.getManifestHookCache(),
         m.publishingBuildTime,
         m.provenance,
+        m.usedContentCacheKeys,
       ),
     );
   m.buildStateCommitted = true;
+  await prunePersistentContentCache(m, plan);
+}
+
+async function prunePersistentContentCache(
+  m: ContentManagerContext,
+  plan: ContentBuildPlan,
+): Promise<void> {
+  const config = m.pipelineOptions.config;
+  if (!config || config.cache?.enabled === false) return;
+  if (m.usedContentCacheKeys.size === 0) return;
+
+  const referencedKeys = new Set<string>(m.usedContentCacheKeys.values());
+  let missingReusedKey = false;
+  for (const { entry } of plan.currentEntries) {
+    if (!m.formats.isContentPath(entry.path)) continue;
+    const slug = m.formats.toSlug(entry.path);
+    if (!slug) continue;
+    if (m.usedContentCacheKeys.has(slug)) continue;
+    const previousKey =
+      plan.previousState?.entries[entry.path]?.contentCacheKey;
+    if (previousKey) {
+      referencedKeys.add(previousKey);
+    } else if (m.processedContentCacheFingerprints.get(slug) !== undefined) {
+      missingReusedKey = true;
+    }
+  }
+  if (missingReusedKey) return;
+
+  const persistentCache = createPersistentContentCache({
+    config,
+    logger: m.observability().logger,
+    tracer: m.observability().tracer,
+  });
+  await persistentCache.prune?.(referencedKeys);
 }

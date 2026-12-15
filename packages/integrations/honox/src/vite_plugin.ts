@@ -13,7 +13,7 @@ import {
   type UserConfig,
   type ViteDevServer,
 } from "vite";
-import { writeRiebeckiteAssetEntries } from "./asset_entries.js";
+import { writeApplicationStyles } from "./asset_entries.js";
 import { riebeckiteClientModule } from "./client_module.js";
 import { riebeckiteConfigTemporaryDirectory } from "./config_loader.js";
 import { riebeckiteContentAssets } from "./content_assets.js";
@@ -69,14 +69,16 @@ export function riebeckite(options: RiebeckiteViteOptions = {}): Plugin[] {
     | undefined;
   const ensureApplication = () =>
     (applicationPromise ??= (async () => {
-      const core = await import("@riebeckite/core");
+      const [core, resolvedApplication] = await Promise.all([
+        import("@riebeckite/core"),
+        resolveHonoxApplication({
+          configRoot: options.configRoot ?? applicationAppRoot,
+          configFile: options.configFile,
+          appRoot: applicationAppRoot,
+          workspaceRoot: options.workspaceRoot,
+        }),
+      ]);
       contentFormatRegistryFactory = core.createContentFormatRegistry;
-      const resolvedApplication = await resolveHonoxApplication({
-        configRoot: options.configRoot ?? applicationAppRoot,
-        configFile: options.configFile,
-        appRoot: applicationAppRoot,
-        workspaceRoot: options.workspaceRoot,
-      });
       resolvedConfig = resolvedApplication.config;
       const resolved = resolvedConfig;
       contentVitePlugins = resolved.plugins.flatMap(
@@ -86,26 +88,14 @@ export function riebeckite(options: RiebeckiteViteOptions = {}): Plugin[] {
           }) ?? [],
       ) as Plugin[];
       application = resolvedApplication;
-      await writeRiebeckiteAssetEntries(resolvedConfig, {
-        frameworkStyles: path.join(
-          applicationAppRoot,
-          "app/.riebeckite/framework-styles.css",
-        ),
-        pluginStyles: path.join(
-          applicationAppRoot,
-          "app/.riebeckite/plugin-styles.css",
-        ),
-        themeStyles: path.join(
-          applicationAppRoot,
-          "app/.riebeckite/theme-styles.css",
-        ),
-      });
+      await writeApplicationStyles(resolvedConfig, applicationAppRoot);
       return resolvedApplication;
     })());
 
   return [
     {
       name: "riebeckite-host-integration",
+      api: { getApplication: () => application },
       async config(userConfig, environment) {
         const root = userConfig.root
           ? path.resolve(userConfig.root)
@@ -367,6 +357,7 @@ function contentVitePluginBridge(getPlugins: () => readonly Plugin[]): Plugin {
     },
     async resolveId(source, importer, options) {
       for (const plugin of getPlugins()) {
+        if (!plugin.resolveId) continue;
         const result = await callPluginHook(
           plugin.resolveId,
           this,
@@ -380,6 +371,7 @@ function contentVitePluginBridge(getPlugins: () => readonly Plugin[]): Plugin {
     },
     async load(id, options) {
       for (const plugin of getPlugins()) {
+        if (!plugin.load) continue;
         const result = await callPluginHook(plugin.load, this, id, options);
         if (result != null) return result as never;
       }
@@ -390,6 +382,7 @@ function contentVitePluginBridge(getPlugins: () => readonly Plugin[]): Plugin {
       let map: unknown;
       let transformed = false;
       for (const plugin of getPlugins()) {
+        if (!plugin.transform) continue;
         const result = await callPluginHook(
           plugin.transform,
           this,

@@ -118,6 +118,25 @@ const entries = context.query("releases", {
 追跡していない入力、JSON でない結果、`unknown` 依存のいずれかがあると保存されません。値自体は正しく返りますが、毎回計算し直します。
 :::
 
+## 生成するファイルを宣言する
+
+一覧に掲載する記事からファイルを作るときは、プラグインの `outputs` に出力先と入力項目を指定します。`select` が受け取るのは、`inputs` に挙げた `file.*` の項目やフロントマターの値だけです。Core は選択結果とその順序、入力項目、プラグイン名、出力先、バージョンを照合し、前回の出力を再利用できる場合は `compute` を省きます。
+
+```ts
+definePlugin({
+  name: "titles",
+  outputs: [{
+    path: "data/titles.json",
+    version: "1",
+    inputs: ["file.title", "file.permalink"],
+    select: rows => rows.slice(0, 10),
+    compute: rows => JSON.stringify(rows),
+  }],
+});
+```
+
+`select` を省くと、一覧に掲載する全記事が対象になります。どちらの関数も同じ入力から同じ結果を返すようにし、生成処理を変更したときは `version` を更新してください。外部データやほかの View にも依存する場合は、従来の出力計画フックを使います。
+
 ## 値を公開する
 
 Derived View は自動ではシリアライズされません。生成出力の計画では、`derived` コンテキストから View を解決できます。

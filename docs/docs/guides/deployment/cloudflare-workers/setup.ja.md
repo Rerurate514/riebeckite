@@ -28,7 +28,7 @@ my-site/
 
 Cloudflare Workers に公開するのは、この `dist/` の中身です。`.riebeckite/` や[[glossary/plugin|プラグイン]]の[[glossary/cache|キャッシュ]]など、ビルド時の状態は公開されません。
 
-増分処理は、`riebeckite build` を実行するローカル環境または GitHub Actions のランナー上で行われます。Wrangler は新しく生成された `dist/` を Workers Static Assets としてアップロードするだけで、Workers 自体が[[glossary/incremental-build|増分ビルド]]を行うわけではありません。生成される GitHub Actions ワークフローは、このビルドのために `.riebeckite/cache` と `.riebeckite/build/content-state.json` を永続化します。`dist/` は永続化しません。
+増分処理は、`riebeckite build` を実行するローカル環境または GitHub Actions のランナー上で行われます。Wrangler は新しく生成された `dist/` を Workers Static Assets としてアップロードするだけで、Workers 自体が[[glossary/incremental-build|増分ビルド]]を行うわけではありません。生成される GitHub Actions ワークフローは、`.riebeckite/cache`、`.riebeckite/build/content-state.bin`、SSG の出力キャッシュを保存します。`dist/` は保存しません。従来のワークフローでは `content-state.json` を使います。
 
 ## 1. Cloudflare アカウントを作成する
 

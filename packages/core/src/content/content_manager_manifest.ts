@@ -12,6 +12,7 @@ import {
   loadDevelopmentRouteCache,
   saveDevelopmentRouteCache,
 } from "./development_route_cache.js";
+import { enableStaticContentViewCache } from "./public_content_view.js";
 import { resolvePublishingState } from "./publishing.js";
 
 export async function getManifestImpl(
@@ -208,6 +209,8 @@ export async function buildManifestImpl(
         startedAt,
         outputChangeSet,
       );
+      if (m.pipelineOptions.staticRendering && !m.pipelineOptions.isDevelopment)
+        enableStaticContentViewCache(manifest);
       return manifest;
     });
 }

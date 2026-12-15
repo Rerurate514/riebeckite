@@ -73,7 +73,7 @@ To deploy from GitHub Actions you need:
 The generated workflow installs dependencies with:
 
 ```sh
-if [ -f package-lock.json ]; then npm ci; else npm install; fi
+if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 ```
 
 Commit `package-lock.json` so CI uses the same dependency versions as local development.

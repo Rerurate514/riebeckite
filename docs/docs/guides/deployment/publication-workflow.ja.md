@@ -125,10 +125,12 @@ riebeckite publish run       [--execute] [--force] [--trigger <manual|scheduled|
 riebeckite publish approve   <slug...> [--all] [--by <name>]
 riebeckite publish revoke    <slug...> [--all]
 riebeckite publish record    --provider <name> [--state-file <path>]
-riebeckite publish gate      [--json] [--provider <name>] [--state-file <path>]
+riebeckite publish gate      [--json | --build] [--provider <name>] [--state-file <path>]
 ```
 
 `plan` と `status` は読み取り専用です。`validate` は計画にエラーがある場合、またはビルド成果物が計画と一致しない場合に非ゼロで終了します。`run` は `--execute` を付けるまで Dry Run として動作します。
+
+`publish gate --build` は、設定の確認、ビルド、成果物と承認状況の検証を一つのプロセスで実行します。途中で失敗するとその場で停止します。このコマンドではデプロイしません。既存の成果物を `--at` や `--json` 付きで調べる場合は、`--build` を外してください。
 
 `--state-file <path>` または環境変数 `RIEBECKITE_PUBLICATION_STATE` は
 `publication/state.json` を上書きします。永続状態をチェックアウトしたツリーの外に
@@ -178,7 +180,7 @@ GitHub Pages では、ビルドに [[plugins/deploy|deploy プラグイン]]の 
 - `push`（main）と `workflow_dispatch` が同じ経路に入ります。予約公開を使う場合は `publication.schedule` を設定します。
 - `riebeckite-production` concurrency group により、同時に実行できるデプロイは1つだけです。実行中のデプロイはキャンセルしません。
 - ワークフローはブランチの先頭を取得し、チェックアウトしたコミットが古い場合は停止します。待機していた実行が古い内容で新しいデプロイを上書きすることはありません。
-- 生成されるワークフローは設定を検査し、ビルドしてから、ビルド出力に対して `publish validate` と `publish gate` を実行します。独立した `publish plan` ステップや計画成果物のアップロードは行いません。push ではアプリケーションコードが変わり得るため常にビルドし、予約実行や手動実行も同じワークフローを使います。
+- 生成されるワークフローでは、設定を確認してビルドした後、`publish gate` で成果物と承認状況を確認します。アプリケーションコードが変わる可能性があるため、push のたびにビルドします。予約実行や手動実行でも同じワークフローを使います。
 - 実際のアップロードはホストの action（ここでは `cloudflare/wrangler-action`）が行います。その後 `publish record` が成功スナップショットをワークツリー外の `RIEBECKITE_PUBLICATION_STATE` に書き、ワークフローが Git plumbing で `publication-state` ブランチに保存します。ソースブランチへのコミットや push は行いません。
 - GitHub Pages では `actions/upload-pages-artifact` と `actions/deploy-pages` で同じ形になります。
 

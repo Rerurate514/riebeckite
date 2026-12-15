@@ -18,6 +18,60 @@ function render(props: SiteNavProps): string {
 
 const guide = { label: "Guide", href: "/guide" } as const;
 
+test("static navigation preserves escaping, active links, rewrites and sidebar keys across pages", (t) => {
+  const previous = process.env.RIEBECKITE_SSG_SKIP_UNCHANGED;
+  t.after(() => {
+    if (previous === undefined)
+      delete process.env.RIEBECKITE_SSG_SKIP_UNCHANGED;
+    else process.env.RIEBECKITE_SSG_SKIP_UNCHANGED = previous;
+  });
+  process.env.RIEBECKITE_SSG_SKIP_UNCHANGED = "1";
+  const items = [{ label: "A & <B>", href: "/guide" }];
+  const inactive = render({ items, path: "/" });
+  assert.match(inactive, /A &amp; &lt;B&gt;/);
+  assert.match(render({ items, path: "/guide" }), /aria-current="page"/);
+  assert.equal(render({ items, path: "/other" }), inactive);
+  assert.match(
+    render({ items, localizeHref: (href) => `/ja${href}` }),
+    /href="\/ja\/guide"/,
+  );
+  const sidebar = (href: string, path: string) =>
+    renderToString(
+      SidebarNavigation({
+        items: [{ label: "Parent", href, children: items }],
+        path,
+      }),
+    );
+  assert.match(sidebar("/one", "/"), /data-sidebar-key="root\/\/one\/\/guide"/);
+  assert.match(sidebar("/two", "/"), /data-sidebar-key="root\/\/two\/\/guide"/);
+  assert.match(sidebar("/two", "/guide"), /aria-current="page"/);
+  const tree = [{ label: "Group", collapsed: true, children: items }];
+  const group = (path: string, nativeDetails = false) =>
+    renderToString(SidebarNavigation({ items: tree, path, nativeDetails }));
+  const closed = group("/");
+  assert.match(closed, /data-sidebar-expanded="false"/);
+  assert.match(group("/", true), /<details/);
+  assert.match(group("/guide"), /data-sidebar-expanded="true"/);
+  assert.match(group("/guide"), /aria-current="page"/);
+  assert.equal(group("/other"), closed);
+  const menu = render({ items: tree, path: "/" });
+  assert.match(
+    render({ items: tree, path: "/guide/sub" }),
+    /aria-current="page"/,
+  );
+  assert.equal(render({ items: tree, path: "/other" }), menu);
+  const localized = [
+    { label: "Group", children: [{ label: "Article", href: "/ja/article/" }] },
+  ];
+  const article = (language: string) =>
+    renderToString(
+      SidebarNavigation({ items: localized, path: "/article", language }),
+    );
+  assert.doesNotMatch(article("en"), /aria-current/);
+  assert.match(article("ja"), /aria-current="page"/);
+  assert.doesNotMatch(article("en"), /aria-current/);
+});
+
 test("SiteNav renders an empty navigation", () => {
   const html = render({ items: [], path: "/" });
   assert.match(html, /^<nav class="rb-nav" aria-label="Site navigation">/);

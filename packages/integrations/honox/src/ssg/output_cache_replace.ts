@@ -1,14 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createReadStream } from "node:fs";
-import {
-  copyFile,
-  lstat,
-  readdir,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { constants, createReadStream } from "node:fs";
+import { copyFile, lstat, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { runConcurrent } from "./concurrency.js";
 import {
   isRegularFile,
   isSafeOutputCacheEntriesDirectory,
@@ -57,11 +51,8 @@ export async function replaceOutputCacheEntry(
   }
   const temporaryPath = `${destination}.${randomUUID()}.tmp`;
   try {
-    await measure(timingsMs, "outputCacheEntryWrite", () =>
-      writeFile(temporaryPath, new Uint8Array()),
-    );
     await measure(timingsMs, "outputCacheEntryCopy", () =>
-      copyFile(source, temporaryPath),
+      copyFile(source, temporaryPath, constants.COPYFILE_FICLONE),
     );
     await measure(timingsMs, "outputCacheEntryRename", () =>
       replaceFile(temporaryPath, destination),
@@ -85,17 +76,19 @@ export async function collectUnreferencedOutputCacheEntries(
     const entries = await measure(timingsMs, "outputCacheGcScan", () =>
       readdir(directory, { withFileTypes: true }),
     );
-    for (const entry of entries) {
-      if (!/^[a-f0-9]{64}$/u.test(entry.name) || referenced.has(entry.name)) {
-        continue;
-      }
-      const path = join(directory, entry.name);
-      if (await isRegularFile(path)) {
+    const stalePaths = entries
+      .filter(
+        (entry) =>
+          /^[a-f0-9]{64}$/u.test(entry.name) && !referenced.has(entry.name),
+      )
+      .map((entry) => join(directory, entry.name));
+    await runConcurrent(stalePaths, 24, async (targetPath) => {
+      if (await isRegularFile(targetPath)) {
         await measure(timingsMs, "outputCacheGcDelete", () =>
-          rm(path, { force: true }),
+          rm(targetPath, { force: true }),
         );
       }
-    }
+    });
   } catch {
     return;
   }

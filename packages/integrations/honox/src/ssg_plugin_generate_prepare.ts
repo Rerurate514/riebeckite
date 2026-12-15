@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
-import type { ResolvedConfig } from "vite";
 import { collectSiteOwnedOutputPaths } from "./content_assets.js";
 import {
   collectBuildOutputPaths,
@@ -9,7 +8,7 @@ import {
 import { formatSsrNoExternal, logSsgDiagnostics } from "./ssg/diagnostics.js";
 import {
   computeAppFingerprint,
-  computeBundleFingerprint,
+  computeBundleFingerprints,
 } from "./ssg/inventory.js";
 import {
   decideOutputCacheRejection,
@@ -18,7 +17,14 @@ import {
   validateOutputCache,
 } from "./ssg/output_cache.js";
 import { measure } from "./ssg/runtime_metrics.js";
-import { loadStandaloneSsgBundle } from "./ssg/standalone.js";
+import {
+  importStandaloneSsgBundle,
+  loadStandaloneSsgBundle,
+} from "./ssg/standalone.js";
+import {
+  computeStandaloneSsgCacheKey,
+  standaloneConfigFingerprint,
+} from "./ssg/standalone_cache.js";
 import type {
   OutputCacheDecision,
   SsgOutputChangeSet,
@@ -39,19 +45,23 @@ export async function prepareSsgGeneration(
     { type: string; fileName: string; moduleIds?: string[] }
   >,
 ) {
-  const config = state.resolvedConfig as ResolvedConfig;
+  const config = state.resolvedConfig;
+  if (!config)
+    throw new Error("Riebeckite SSG could not resolve the Vite configuration.");
+  const restored = "plugins" in config ? undefined : config;
   const timingsMs: Record<string, number> | undefined = process.env
     .RIEBECKITE_SSG_METRICS_FILE
     ? {}
     : undefined;
+  if (timingsMs && state.viteBuildStartedAt !== undefined)
+    timingsMs.viteBuildToGenerate =
+      performance.now() - state.viteBuildStartedAt;
   const outDir = resolve(config.root, config.build.outDir);
   let viteClientAssetPaths: string[] = [];
   removeVirtualEntryChunk(bundle, state.resolvedVirtualId);
-  const bundleDirectory = join(
-    config.root,
-    ".riebeckite",
-    `ssg-bundle-${randomUUID()}`,
-  );
+  const bundleDirectory =
+    restored?.bundleDirectory ??
+    join(config.root, ".riebeckite", `ssg-bundle-${randomUUID()}`);
 
   await restoreClientBuildArtifacts(outDir, state.clientBuildArtifacts);
   viteClientAssetPaths = await collectBuildOutputPaths(outDir);
@@ -59,21 +69,79 @@ export async function prepareSsgGeneration(
     plugin,
     `SSR noExternal=${formatSsrNoExternal()} · client manifest ${state.clientBuildArtifacts ? "restored" : "not found"}`,
   );
+  const appFingerprint =
+    restored?.appFingerprint ??
+    (await measure(timingsMs, "appFingerprint", () =>
+      computeAppFingerprint(config.root, config.configFile),
+    ));
+  const { bundleFingerprint, bundleConfigFingerprint } =
+    restored ??
+    (await measure(timingsMs, "bundleFingerprint", () =>
+      computeBundleFingerprints(config.root, config.configFile, appFingerprint),
+    ));
+  const configFingerprint =
+    "plugins" in config
+      ? standaloneConfigFingerprint(config)
+      : config.previousOutputCache.standaloneConfigFingerprint;
+  const standaloneCacheKey = computeStandaloneSsgCacheKey({
+    root: config.root,
+    entry: state.entry,
+    bundleFingerprint,
+    clientManifestFingerprint: state.clientBuildArtifacts?.manifestFingerprint,
+    configFingerprint,
+  });
   const { app, module } = await measure(timingsMs, "ssrModuleLoad", () =>
-    loadStandaloneSsgBundle({
-      root: config.root,
-      entry: state.entry,
-      outputDirectory: bundleDirectory,
-      clientOutputDirectory: outDir,
-      config,
-    }),
+    "plugins" in config
+      ? loadStandaloneSsgBundle({
+          root: config.root,
+          entry: state.entry,
+          outputDirectory: bundleDirectory,
+          clientOutputDirectory: outDir,
+          cacheKey: standaloneCacheKey,
+          timingsMs,
+          config,
+        })
+      : importStandaloneSsgBundle(bundleDirectory, state.entry),
   );
 
-  const outputChangeSet = await measure<SsgOutputChangeSet | undefined>(
-    timingsMs,
-    "outputDependencyResolution",
-    async () => module.content?.getOutputChangeSet(),
+  const outputCachePath = join(
+    config.root,
+    ".riebeckite",
+    "ssg-output-cache.json",
   );
+  const warn = (message: string) => plugin.warn(message);
+  let previousOutputCache:
+    | (OutputCacheState & { fileSizeBytes?: number })
+    | undefined =
+    restored?.previousOutputCache ??
+    (await loadOutputCacheMetadata(outputCachePath, timingsMs, warn));
+  const appFingerprintMatch =
+    previousOutputCache?.appFingerprint === appFingerprint &&
+    previousOutputCache.bundleConfigFingerprint === bundleConfigFingerprint;
+  const clientManifestFingerprintMatch =
+    previousOutputCache?.clientManifestFingerprint ===
+    state.clientBuildArtifacts?.manifestFingerprint;
+  const [outputChangeSet, validated, siteOwnedOutputPaths] = await Promise.all([
+    measure<SsgOutputChangeSet | undefined>(
+      timingsMs,
+      "outputDependencyResolution",
+      async () => module.content?.getOutputChangeSet(),
+    ),
+    process.env.GITHUB_ACTIONS === "true" &&
+    previousOutputCache &&
+    appFingerprintMatch &&
+    clientManifestFingerprintMatch
+      ? validateOutputCache(
+          previousOutputCache,
+          outputCachePath,
+          timingsMs,
+          warn,
+        )
+      : undefined,
+    measure(timingsMs, "siteOwnedOutputs", () =>
+      collectSiteOwnedOutputPaths(config.publicDir),
+    ),
+  ]);
   const previousOutputDirectory = state.publicationOutputDirectory;
   if (
     !state.clientBuildArtifacts &&
@@ -83,27 +151,6 @@ export async function prepareSsgGeneration(
   ) {
     await state.artifactWriter.copyFrom(previousOutputDirectory);
   }
-  const appFingerprint = await measure(timingsMs, "appFingerprint", () =>
-    computeAppFingerprint(config.root, config.configFile),
-  );
-  const bundleFingerprint = await measure(timingsMs, "bundleFingerprint", () =>
-    computeBundleFingerprint(config.root, config.configFile),
-  );
-  const outputCachePath = join(
-    config.root,
-    ".riebeckite",
-    "ssg-output-cache.json",
-  );
-  let previousOutputCache = await loadOutputCacheMetadata(
-    outputCachePath,
-    timingsMs,
-    (message) => plugin.warn(message),
-  );
-  const siteOwnedOutputPaths = await measure(
-    timingsMs,
-    "siteOwnedOutputs",
-    () => collectSiteOwnedOutputPaths(config.publicDir),
-  );
   viteClientAssetPaths = [
     ...new Set([...viteClientAssetPaths, ...Object.keys(bundle)]),
   ]
@@ -130,10 +177,8 @@ export async function prepareSsgGeneration(
     changeSetRequiresFullRegeneration:
       outputChangeSet?.fullRegenerationRequired ?? true,
     outputCacheLoaded: previousOutputCache !== undefined,
-    appFingerprintMatch: previousOutputCache?.appFingerprint === appFingerprint,
-    clientManifestFingerprintMatch:
-      previousOutputCache?.clientManifestFingerprint ===
-      state.clientBuildArtifacts?.manifestFingerprint,
+    appFingerprintMatch,
+    clientManifestFingerprintMatch,
     uncoveredUnchangedCount,
   };
   let outputCacheRejectionReason =
@@ -141,12 +186,15 @@ export async function prepareSsgGeneration(
   if (
     outputCacheRejectionReason === undefined &&
     previousOutputCache &&
-    !(await validateOutputCache(
-      previousOutputCache,
-      outputCachePath,
-      timingsMs,
-      (message) => plugin.warn(message),
-    ))
+    !(
+      validated ??
+      (await validateOutputCache(
+        previousOutputCache,
+        outputCachePath,
+        timingsMs,
+        warn,
+      ))
+    )
   ) {
     previousOutputCache = undefined;
     outputCacheDecision = {
@@ -181,8 +229,10 @@ export async function prepareSsgGeneration(
   const generatedHtml: { path: string; html: string }[] = [];
   const nextOutputCache: OutputCacheState = {
     version: 4,
+    standaloneConfigFingerprint: configFingerprint,
     appFingerprint,
     bundleFingerprint,
+    bundleConfigFingerprint,
     clientManifestFingerprint: state.clientBuildArtifacts?.manifestFingerprint,
     outputs: {},
     configFile: config.configFile,

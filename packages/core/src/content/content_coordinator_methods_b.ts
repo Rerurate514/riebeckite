@@ -1,7 +1,4 @@
-import type {
-  ExternalDependencyFailure,
-  ExternalDependencySnapshot,
-} from "../types/external_dependency.js";
+import { mapConcurrent } from "../utils/concurrency.js";
 import { determineAffectedContent } from "./affected_content.js";
 import type { ContentBuildCoordinatorContext } from "./content_build_coordinator_context.js";
 import type {
@@ -29,23 +26,21 @@ export async function prepareImpl(
   incremental: boolean,
   pipelineFingerprint: string | undefined,
   fullContentRegenerationRequired: boolean,
-  externalDependencies: readonly ExternalDependencySnapshot[],
-  externalDependencyFailures: readonly ExternalDependencyFailure[],
   publishingBuildTime: Date,
 ): Promise<ContentBuildPlan> {
-  const entries = await m.dependencies.observability.tracer.span(
-    "content.discovery",
-    {},
-    () => m.dependencies.getEntries(),
-  );
-  const previousState = await m.dependencies.observability.tracer.span(
-    "content.build-state.load",
-    { incremental },
-    async () =>
-      incremental
-        ? await loadContentBuildState(m.dependencies.buildStatePath)
-        : undefined,
-  );
+  const [entries, previousState] = await Promise.all([
+    m.dependencies.observability.tracer.span("content.discovery", {}, () =>
+      m.dependencies.getEntries(),
+    ),
+    m.dependencies.observability.tracer.span(
+      "content.build-state.load",
+      { incremental },
+      async () =>
+        incremental
+          ? await loadContentBuildState(m.dependencies.buildStatePath, "plan")
+          : undefined,
+    ),
+  ]);
   const currentEntries = await m.dependencies.observability.tracer.span(
     "content.fingerprint",
     {},
@@ -86,6 +81,14 @@ export async function prepareImpl(
         ? (path) => m.dependencies.pathResolver?.toSlug(path)
         : undefined,
     ),
+  );
+  const {
+    snapshots: externalDependencies,
+    failures: externalDependencyFailures,
+  } = await m.dependencies.observability.tracer.span(
+    "external.dependencies.resolve",
+    {},
+    () => m.dependencies.resolveExternalDependencies(currentContentIndex),
   );
   const publishingStateExpired = isPublishingStateExpired(
     previousState,
@@ -184,20 +187,31 @@ export async function getContentAliasesImpl(
 ): Promise<ReadonlyMap<string, readonly string[]>> {
   const changedPaths = new Set([...changeSet.added, ...changeSet.changed]);
   const aliases = new Map<string, readonly string[]>();
+  const pending: FingerprintedContentEntry[] = [];
 
-  for (const { entry } of currentEntries) {
-    if (!m.dependencies.pathResolver?.isContentPath(entry.path)) continue;
-    const previousAliases = previousState?.entries[entry.path]?.aliases;
-    if (!changedPaths.has(entry.path) && previousAliases) {
-      aliases.set(entry.path, previousAliases);
+  for (const item of currentEntries) {
+    if (!m.dependencies.pathResolver?.isContentPath(item.entry.path)) continue;
+    const previousAliases = previousState?.entries[item.entry.path]?.aliases;
+    if (!changedPaths.has(item.entry.path) && previousAliases) {
+      aliases.set(item.entry.path, previousAliases);
       continue;
     }
-    aliases.set(
-      entry.path,
-      extractFrontmatterAliases(
-        readText(await m.dependencies.readEntry(entry)),
-      ),
-    );
+    pending.push(item);
+  }
+
+  const resolved = await mapConcurrent(
+    pending,
+    32,
+    async ({ entry }) =>
+      [
+        entry.path,
+        extractFrontmatterAliases(
+          readText(await m.dependencies.readEntry(entry)),
+        ),
+      ] as const,
+  );
+  for (const [entryPath, entryAliases] of resolved) {
+    aliases.set(entryPath, entryAliases);
   }
 
   return aliases;

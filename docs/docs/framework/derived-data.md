@@ -118,6 +118,25 @@ A hit revalidates only the tracked dependencies and skips `compute`. A miss adds
 An untracked input, a non-JSON result, or an `unknown` dependency all disable persistence. The view still returns the right value; it just recomputes every time.
 :::
 
+## Declaring a generated file
+
+For a file derived from discoverable notes, declare `outputs` on the plugin. Core passes only the requested `file.*` fields or frontmatter paths to `select`. It fingerprints the ordered result, field list, output identity, and version. When a cached output is reusable, Core skips `compute`.
+
+```ts
+definePlugin({
+  name: "titles",
+  outputs: [{
+    path: "data/titles.json",
+    version: "1",
+    inputs: ["file.title", "file.permalink"],
+    select: rows => rows.slice(0, 10),
+    compute: rows => JSON.stringify(rows),
+  }],
+});
+```
+
+Omit `select` to include every discoverable entry. Keep both functions deterministic and bump `version` when the output logic changes. Use the existing planning hooks for files that also depend on external data or other views.
+
 ## Publishing the value
 
 Derived Views are not serialized automatically. Generated Output plans resolve views through their `derived` context:

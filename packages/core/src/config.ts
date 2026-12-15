@@ -104,6 +104,9 @@ export function resolveConfig(
     cache: {
       enabled: config.cache?.enabled ?? true,
       directory: config.cache?.directory ?? "",
+      ...(config.cache?.remote === undefined
+        ? {}
+        : { remote: { ...config.cache.remote } }),
     },
     provenance: {
       enabled: config.provenance?.enabled ?? true,
@@ -149,8 +152,16 @@ export function isExcluded(
   return patterns.some((pattern) => matchGlob(pattern, normalized));
 }
 
+const exclusionPatterns = new Map<string, RegExp>();
+
 function matchGlob(pattern: string, value: string): boolean {
-  return globToRegExp(pattern).test(value);
+  let compiled = exclusionPatterns.get(pattern);
+  if (!compiled) {
+    compiled = globToRegExp(pattern);
+    if (exclusionPatterns.size >= 256) exclusionPatterns.clear();
+    exclusionPatterns.set(pattern, compiled);
+  }
+  return compiled.test(value);
 }
 
 function globToRegExp(glob: string): RegExp {

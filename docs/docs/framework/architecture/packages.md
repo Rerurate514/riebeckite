@@ -173,5 +173,9 @@ Besides the areas above, these shared packages support the framework and plugins
 | `@riebeckite/graph` | Shared force-directed graph engine, filters, groups, and settings. |
 | `@riebeckite/diagram` | Shared diagram infrastructure for diagram plugins. |
 | `@riebeckite/test` | Shared test utilities and a generic external-site end-to-end engine. |
+| `@riebeckite/ai` | AI integration configuration (generated guidance, Skills, and client MCP configuration) and mutation policy. |
+| `@riebeckite/mcp` | MCP server for a local Riebeckite development Bridge. |
+| `@riebeckite/og-image` | Static PNG Open Graph image rendering primitives. |
+| `@riebeckite/git-history` | Shared Git repository access for Riebeckite plugins. |
 | `create-riebeckite` | Create a new Riebeckite site from the official starter template. |
 | `packages/integrations/*` | Framework, bundler, and platform adapters (for example `@riebeckite/honox`, `@riebeckite/analytics-cloudflare`, and `@riebeckite/webmention-cloudflare`). |

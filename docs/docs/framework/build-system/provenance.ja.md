@@ -166,7 +166,7 @@ appendProvenanceHistory(
 
 - コンテンツ本文、絶対パス、環境変数の値、秘密情報を含みません。
 - ビルド時の状態であり、`dist/` へコピーされません。
-- 最新 10 件だけを保持し、それより古い比較対象は利用できなくなります。
+- 履歴は最大 10 件です。履歴を含めるとビルド状態が読み込み上限の 64 MiB を超える場合は、古い記録から削除します。
 - `.riebeckite/build/content-state.json` を削除すると来歴も消え、次のビルドは
   以前の記録なしで実行されます。
 - Inspector のエンドポイントは loopback 専用で、セッションごとのトークンを
@@ -190,7 +190,7 @@ appendProvenanceHistory(
 - [[reference/cli|CLI]] は `inspect provenance` を公開し、
   [[framework/inspector|Inspector]] は開発時に同じ記録を表示します。
 
-直近 10 件のスナップショットを保存し、比較できます。`riebeckite inspect provenance` で要約を確認し、`riebeckite inspect provenance --json` で保存済みの機械可読な記録を出力します。`--source <relative-path>` と `--output <path>` は最新のスナップショットを絞り込みます。`--compare <build-id>` を付けると、保存済みのスナップショットとの差分も出力します。指定した build id が履歴にない場合は、比較できないことを JSON に明示します。
+直近のスナップショットを最大 10 件保存し、比較できます。`riebeckite inspect provenance` で要約を確認し、`riebeckite inspect provenance --json` で保存済みの機械可読な記録を出力します。`--source <relative-path>` と `--output <path>` は最新のスナップショットを絞り込みます。`--compare <build-id>` を付けると、保存済みのスナップショットとの差分も出力します。指定した build id が履歴にない場合は、比較できないことを JSON に明示します。
 
 開発 Inspector の Provenance タブと `/__riebeckite/inspector/provenance` エンドポイントは、認証済みの private inspector server 経由で、最新の読み取り専用スナップショットを公開します。記録を省略するには `provenance: { enabled: false }` を設定します。
 
@@ -254,7 +254,7 @@ appendProvenanceHistory(
   警告を確認してください。
 - **特定のソースや出力が表示されない**: `--source` と `--output` は、渡した
   相対パスと完全一致するものだけを絞り込みます。
-- **比較が利用できない**: `--compare` の build ID が保持されている 10 件より古いか、
+- **比較が利用できない**: `--compare` の build ID が保持されている履歴より古いか、
   ビルド状態が削除されています。
 - **プラグインフックが `opaque` に見える**: 出力依存関係が関係を証明していなければ
   想定どおりです。時間から依存関係を推測しないでください。

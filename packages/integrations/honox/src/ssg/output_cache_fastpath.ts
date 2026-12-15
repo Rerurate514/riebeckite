@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { runConcurrent } from "./concurrency.js";
 import { resolveWithinDirectory } from "./file_system.js";
 import {
   isRegularFile,
@@ -32,6 +33,7 @@ export async function createFastPathCacheState(
     version: 1,
     outputCacheChecksum,
     appFingerprint: state.appFingerprint,
+    bundleFingerprint: state.bundleFingerprint,
     finalOutputInventory: state.finalOutputInventory,
     finalOutputStats: await collectOutputFileStats(
       outputDirectory,
@@ -44,28 +46,17 @@ export async function createFastPathCacheState(
   };
 }
 
-export async function matchingOutputChecksums(
-  outputDirectory: string,
+export function matchingOutputChecksums(
+  current: Readonly<Record<string, OutputFileStats>>,
   inventory: Readonly<Record<string, string>>,
   stats: Readonly<Record<string, OutputFileStats>> | undefined,
-): Promise<ReadonlyMap<string, string>> {
+): ReadonlyMap<string, string> {
   const checksums = new Map<string, string>();
   if (!stats) return checksums;
   for (const [outputPath, checksum] of Object.entries(inventory)) {
     const expected = stats[outputPath];
-    if (!expected) continue;
-    const info = await lstat(
-      resolveWithinDirectory(
-        outputDirectory,
-        outputPath,
-        "SSG fast-path output path",
-      ),
-    ).catch(() => undefined);
-    if (
-      info?.isFile() &&
-      !info.isSymbolicLink() &&
-      outputFileStatMatches(info, expected)
-    ) {
+    const info = current[outputPath];
+    if (info && expected && outputFileStatMatches(info, expected)) {
       checksums.set(outputPath, checksum);
     }
   }
@@ -77,7 +68,8 @@ export async function collectOutputFileStats(
   inventory: Readonly<Record<string, string>>,
 ): Promise<Record<string, OutputFileStats>> {
   const stats: Record<string, OutputFileStats> = {};
-  for (const outputPath of Object.keys(inventory)) {
+  const paths = Object.keys(inventory);
+  await runConcurrent(paths, 32, async (outputPath) => {
     const info = await lstat(
       resolveWithinDirectory(
         outputDirectory,
@@ -91,15 +83,17 @@ export async function collectOutputFileStats(
         modifiedAtMs: info.mtimeMs,
       };
     }
-  }
+  });
   return stats;
 }
 
-export function outputFileStatMatches(
-  info: { readonly size: number; readonly mtimeMs: number },
+function outputFileStatMatches(
+  info: OutputFileStats,
   expected: OutputFileStats,
 ): boolean {
-  return info.size === expected.size && info.mtimeMs === expected.modifiedAtMs;
+  return (
+    info.size === expected.size && info.modifiedAtMs === expected.modifiedAtMs
+  );
 }
 
 export function outputStatsEqual(
@@ -112,8 +106,7 @@ export function outputStatsEqual(
   return paths.every(
     (path) =>
       right[path] !== undefined &&
-      left[path]?.size === right[path].size &&
-      left[path]?.modifiedAtMs === right[path].modifiedAtMs,
+      outputFileStatMatches(left[path], right[path]),
   );
 }
 

@@ -17,6 +17,7 @@ concurrency:
 env:
   PNPM_VERSION: 11.5.3
   PUBLICATION_STATE_BRANCH: publication-state
+  RIEBECKITE_IGNORE_FS_TIMESTAMPS: "1"
 
 jobs:
   publish:
@@ -30,8 +31,8 @@ jobs:
 
       - name: Verify latest revision
         run: |
-          git fetch --depth=1 origin "$GITHUB_REF_NAME"
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+          source_sha="$(git ls-remote --exit-code origin "$GITHUB_REF" | awk '$2 == ENVIRON["GITHUB_REF"] {print $1}')"
+          if [ "$(git rev-parse HEAD)" != "$source_sha" ]; then
             echo "This run is for an older revision; stop so the current branch head can publish."
             exit 1
           fi
@@ -42,18 +43,8 @@ jobs:
           pnpm-version: ${{ env.PNPM_VERSION }}
           browsers: chrome-headless-shell
 
-      - name: Restore package build cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            .riebeckite/package-build-state.json
-            packages/**/dist
-          key: package-build-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}
-          restore-keys: |
-            package-build-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-
       - name: Build the packages
-        run: pnpm build:packages
+        uses: ./.github/actions/build-packages
 
       - name: Restore publication state
         id: publication-state
@@ -90,14 +81,27 @@ jobs:
         with:
           path: |
             website/.riebeckite/cache
+            website/.riebeckite/build/content-state.json
+            website/.riebeckite/build/publication-snapshot.json
             website/.riebeckite/ssg-output-cache.json
             website/.riebeckite/ssg-output-cache.entries
             website/.riebeckite/ssg-output-cache.fast-path.json
             website/.riebeckite/build-output.json
             website/dist
-          key: site-build-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}
+          key: site-build-v2-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}
           restore-keys: |
-            site-build-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            site-build-v2-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Restore site bundle cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        continue-on-error: true
+        with:
+          path: |
+            website/.riebeckite/client-build-cache
+            website/.riebeckite/ssg-bundle-cache
+          key: site-bundles-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('.riebeckite/package-build-state.json', 'website/package.json', 'website/riebeckite.config.ts', 'website/vite.config.*', 'website/app/**', 'website/.env*') }}
+          restore-keys: |
+            site-bundles-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Build content assets
         run: pnpm --filter @riebeckite/web run prebuild
@@ -123,28 +127,14 @@ jobs:
             exit 0
           fi
 
-          git fetch --depth=1 origin "$GITHUB_REF_NAME"
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+          refs="$(git ls-remote --exit-code origin "$GITHUB_REF" "refs/heads/$PUBLICATION_STATE_BRANCH")"
+          source_sha="$(awk '$2 == ENVIRON["GITHUB_REF"] {print $1}' <<< "$refs")"
+          if [ "$(git rev-parse HEAD)" != "$source_sha" ]; then
             echo "::error::The source branch advanced during this run. The deployed revision is no longer current, so its publication state was not saved. Rerun against the current revision."
             exit 1
           fi
 
-          branch_status=0
-          git ls-remote --exit-code --heads origin "$PUBLICATION_STATE_BRANCH" > /dev/null 2>&1 || branch_status=$?
-          case "$branch_status" in
-            0)
-              git fetch --depth=1 origin "$PUBLICATION_STATE_BRANCH"
-              remote_sha="$(git rev-parse FETCH_HEAD)"
-              ;;
-            2)
-              remote_sha=""
-              ;;
-            *)
-              echo "::error::Could not query $PUBLICATION_STATE_BRANCH (git ls-remote exited $branch_status). The site was deployed; rerun to record its state."
-              exit 1
-              ;;
-          esac
-
+          remote_sha="$(awk '$2 == "refs/heads/" ENVIRON["PUBLICATION_STATE_BRANCH"] {print $1}' <<< "$refs")"
           if [ "$remote_sha" != "${PUBLICATION_STATE_SHA:-}" ]; then
             echo "::error::The $PUBLICATION_STATE_BRANCH branch moved during this run (expected '${PUBLICATION_STATE_SHA:-<none>}', found '${remote_sha:-<none>}'). Refusing to overwrite newer state. The site was deployed; rerun to record the current state."
             exit 1

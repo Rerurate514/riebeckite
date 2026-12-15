@@ -8,6 +8,7 @@ import {
   type ResolvedPluginPage,
 } from "@riebeckite/core";
 import type { Context, Handler, MiddlewareHandler } from "hono";
+import { parseSsgShard, selectShardItems } from "./ssg/shard.js";
 
 export type ResolvedContentRoute =
   | { kind: "content"; entry: ContentManifestEntry }
@@ -135,11 +136,14 @@ export async function riebeckiteSsgParams(
     return [];
   }
   const manifest = await content.getManifest({ incremental: true });
+  const shard = parseSsgShard();
+  const applyShard = (items: Record<string, string>[]) =>
+    selectShardItems(items, shard, (item) => item[parameter] ?? "");
   if (
     changeSet.fullRegenerationRequired ||
     process.env.RIEBECKITE_SSG_FULL_REGENERATION === "1"
   ) {
-    return [
+    return applyShard([
       ...manifest.publicEntries
         .filter((entry) => entry.permalink !== "/")
         .map((entry) => ({ [parameter]: entry.permalink.replace(/^\/+/, "") })),
@@ -147,7 +151,7 @@ export async function riebeckiteSsgParams(
         .filter((path) => path !== "/")
         .map((path) => ({ [parameter]: path.replace(/^\/+/, "") })),
       ...(await pluginPageSsgParams(content, parameter)),
-    ];
+    ]);
   }
 
   const affected = new Set(
@@ -167,7 +171,7 @@ export async function riebeckiteSsgParams(
     .filter((path) => affected.has(routeOutputPath(path)))
     .filter((path) => path !== "/")
     .map((path) => ({ [parameter]: path.replace(/^\/+/, "") }));
-  return [...contentParams, ...redirectParams, ...pluginPageParams];
+  return applyShard([...contentParams, ...redirectParams, ...pluginPageParams]);
 }
 
 export function resolveContentRoute(

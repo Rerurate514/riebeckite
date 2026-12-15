@@ -2,7 +2,6 @@ import {
   type CliCommandDefinition,
   type CliCommandRegistry,
   createCliCommandRegistry,
-  registerCliCommand,
 } from "@riebeckite/core";
 import {
   bridgeApproveCommand,
@@ -70,9 +69,8 @@ import {
 } from "./builtin_commands_theme_plugin.js";
 
 export function createBuiltinRegistry(): CliCommandRegistry {
-  return definitions().reduce(
-    (registry, definition) => registerCliCommand(registry, definition),
-    createCliCommandRegistry(),
+  return createCliCommandRegistry(
+    definitions().map((command) => ({ command, source: "builtin" })),
   );
 }
 

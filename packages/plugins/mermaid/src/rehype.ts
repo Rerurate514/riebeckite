@@ -1,4 +1,4 @@
-import { reportVFileDiagnostic } from "@riebeckite/core";
+import { type PluginCache, reportVFileDiagnostic } from "@riebeckite/core";
 import {
   element,
   getStringProperty,
@@ -34,6 +34,7 @@ export class MermaidBuildRenderError extends Error {
 export function rehypeMermaid(
   options: MermaidOptions = {},
   session: MermaidRenderSession,
+  cache?: PluginCache,
 ) {
   const renderMode = options.render ?? "build";
   const theme = options.theme ?? DEFAULT_THEME;
@@ -51,6 +52,7 @@ export function rehypeMermaid(
           fallback: options.fallback !== false,
           onRenderError: options.onRenderError ?? "error",
           session,
+          cache,
         }),
       );
     });
@@ -67,6 +69,7 @@ async function replaceMermaidBlock(
     theme: NonNullable<MermaidOptions["theme"]>;
     onRenderError: MermaidRenderFailureMode;
     session: MermaidRenderSession;
+    cache?: PluginCache;
   },
 ) {
   const code = findDirectChild(pre, "code");
@@ -76,7 +79,14 @@ async function replaceMermaidBlock(
   const caption = options.caption ? extractCaption(source, pre, code) : null;
   const id = `rr-mermaid-${hashSource(source)}`;
   const renderResult = shouldRenderAtBuild(options.render)
-    ? await renderStaticSvg(id, source, options.theme, file, options.session)
+    ? await renderStaticSvg(
+        id,
+        source,
+        options.theme,
+        file,
+        options.session,
+        options.cache,
+      )
     : null;
   if (renderResult?.ok === false && options.onRenderError === "error") {
     throw new MermaidBuildRenderError(renderResult);
@@ -171,15 +181,28 @@ async function renderStaticSvg(
   theme: NonNullable<MermaidOptions["theme"]>,
   file: unknown,
   session: MermaidRenderSession,
+  cache?: PluginCache,
 ): Promise<MermaidBuildRenderResult> {
+  const selectedTheme = selectTheme(theme, "light");
+  const cacheKey = cache
+    ? JSON.stringify({ id, source, theme: selectedTheme })
+    : undefined;
+  if (cache && cacheKey) {
+    try {
+      const cached = await cache.get<{ svg?: string }>(cacheKey);
+      if (typeof cached?.svg === "string") {
+        return { ok: true, svg: cached.svg };
+      }
+    } catch {
+      // Ignore unavailable cache errors
+    }
+  }
   try {
-    const result = await session.render(
-      id,
-      source,
-      selectTheme(theme, "light"),
-    );
+    const result = await session.render(id, source, selectedTheme);
     if (result.ok === false) {
       reportMermaidDiagnostic(file, result.message, result.kind);
+    } else if (cache && cacheKey) {
+      await cache.set(cacheKey, { svg: result.svg }).catch(() => undefined);
     }
     return result;
   } catch (error) {

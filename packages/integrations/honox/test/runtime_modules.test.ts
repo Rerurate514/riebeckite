@@ -58,6 +58,20 @@ describe("riebeckiteRuntimeModules", () => {
     assert.match(code, /isDevelopment: import\.meta\.env\.DEV/);
   });
 
+  it("shares public views only during static rendering", async () => {
+    const plugin = riebeckiteRuntimeModules(() => application);
+    const configResolved = asHook<{ command: string; mode: string }, void>(
+      plugin.configResolved,
+    );
+    const load = asHook<string, Promise<string | null>>(plugin.load);
+    const id = `\0${riebeckiteContentModuleId}`;
+
+    configResolved({ command: "build", mode: "riebeckite-ssr" });
+    assert.match((await load(id)) ?? "", /staticRendering: true/);
+    configResolved({ command: "build", mode: "production" });
+    assert.match((await load(id)) ?? "", /staticRendering: false/);
+  });
+
   it("marks the content module as development during Vite serve", async () => {
     const plugin = riebeckiteRuntimeModules(() => application);
     const configResolved = asHook<{ command: string }, void>(

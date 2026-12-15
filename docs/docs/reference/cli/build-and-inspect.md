@@ -44,6 +44,22 @@ npm exec -- riebeckite build --full
 
 Use this to reproduce a build or to isolate problems with incremental behavior. See [Build system](../../framework/build-system.md) for details.
 
+### Sharded builds
+
+Render only part of the site in each process or CI runner:
+
+```sh
+npm exec -- riebeckite build --shard 1/4
+```
+
+The shard index starts at 1 and each shard renders a deterministic subset of routes. `--shard` implies a non-incremental render for that subset; the persistent caches are still reused. Pass the output directories of all shards to a single merge step:
+
+```sh
+npm exec -- riebeckite build --merge-shards shard-1/dist --merge-shards shard-2/dist --merge-shards shard-3/dist --merge-shards shard-4/dist
+```
+
+The merge writes into the configured output directory and fails if two shards produce the same route, so a stale or duplicated shard cannot silently overwrite another one. A sharded build cannot use the no-change fast path because the route set is incomplete.
+
 ## `clean`
 
 `clean` removes Riebeckite-managed artifacts instead of user content.

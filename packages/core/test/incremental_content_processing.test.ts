@@ -344,6 +344,34 @@ test("no-change rebuild does not reread content for index aliases", async () => 
   assert.equal(manifest.contentIndex.get("beta"), "b");
 });
 
+test("a warm plan resolves aliases without reading entries with stable hashes", async () => {
+  const config = testConfig(await tempDirectory("incremental-hashed-alias"));
+  let reads = 0;
+  const source: ContentSource = {
+    async scan() {
+      return [{ path: "a.md", metadata: { hash: "stable" } }];
+    },
+    async read() {
+      reads++;
+      return "---\naliases: [alpha]\n---\n\n# A";
+    },
+  };
+  const createManager = () =>
+    new ContentManager(source, [], {
+      config,
+      plugins: config.plugins,
+    });
+  const first = createManager();
+  await first.build({ incremental: true });
+  await first.dispose();
+  reads = 0;
+  const second = createManager();
+  const plan = await second.getBuildPlan({ incremental: true });
+  await second.dispose();
+  assert.equal(plan.currentContentIndex.get("alpha"), "a");
+  assert.equal(reads, 0);
+});
+
 test("alias-backed index matches the content-reading index", async () => {
   const files = {
     "folder/a.md": "---\naliases: [alpha]\n---\n\n# A",

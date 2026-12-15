@@ -14,6 +14,8 @@ concurrency:
 env:
   NODE_VERSION: "22"
   PUBLICATION_STATE_BRANCH: publication-state
+  RIEBECKITE_IGNORE_FS_TIMESTAMPS: "1"
+  RIEBECKITE_BINARY_BUILD_STATE: "1"
 
 jobs:
   deploy:
@@ -24,40 +26,81 @@ jobs:
       - name: Check out the site repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Verify latest revision
+      - name: Start Wrangler version lookup
+        shell: bash
         run: |
-          git fetch --depth=1 origin "$GITHUB_REF_NAME"
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+          if ! jq -e '.dependencies.wrangler // .devDependencies.wrangler' package.json >/dev/null; then
+            exec 9>"$RUNNER_TEMP/version.lock"
+            flock 9
+            (
+              npm view wrangler@4 version --json --fetch-retries=0 --fetch-timeout=5000 |
+                jq -r 'if type == "array" then last else . end' > "$RUNNER_TEMP/wrangler.version"
+            ) </dev/null >"$RUNNER_TEMP/version.log" 2>&1 &
+          fi
+
+      - name: Verify latest revision
+        id: revision
+        env:
+          LOCK_HASH: ${{ hashFiles('package-lock.json') }}
+          CONFIG_HASH: ${{ hashFiles('riebeckite.config.ts') }}
+        shell: bash
+        run: |
+          echo "lock=$LOCK_HASH" >> "$GITHUB_OUTPUT"
+          echo "config=$CONFIG_HASH" >> "$GITHUB_OUTPUT"
+          refs="$(git ls-remote --exit-code origin "$GITHUB_REF" "refs/heads/$PUBLICATION_STATE_BRANCH")"
+          source_sha="$(awk '$2 == ENVIRON["GITHUB_REF"] {print $1}' <<< "$refs")"
+          if [ "$(git rev-parse HEAD)" != "$source_sha" ]; then
             echo "This run is for an older revision; stop so the current branch head can publish."
             exit 1
           fi
+          state_sha="$(awk '$2 == "refs/heads/" ENVIRON["PUBLICATION_STATE_BRANCH"] {print $1}' <<< "$refs")"
+          echo "state_sha=${state_sha:-missing}" >> "$GITHUB_OUTPUT"
+
+      - name: Check for reusable npm dependencies
+        id: dependencies
+        shell: bash
+        env:
+          LOCK: ${{ steps.revision.outputs.lock }}
+        run: |
+          if [ -n "$LOCK" ] && [ ! -e .npmrc ] && [ ! -e npm-shrinkwrap.json ] && [ ! -e binding.gyp ] &&
+            jq -e '(.workspaces == null) and
+              ((.scripts // {}) | keys | all(test("^(preinstall|install|postinstall|prepublish|preprepare|prepare|postprepare|dependencies)$") | not))' package.json >/dev/null &&
+            jq -e '.lockfileVersion == 3 and (.packages | has("")) and
+              (.packages | del(.[""]) | to_entries | all(
+                (.value.resolved | startswith("https://registry.npmjs.org/")) and
+                .value.integrity and (.value.link | not) and
+                ((.value.hasInstallScript | not) or (.value.resolved | test("^https://registry\\.npmjs\\.org/(esbuild|fsevents)/-/")) or
+                  (.key == "node_modules/puppeteer" and (.value.resolved | startswith("https://registry.npmjs.org/puppeteer/-/"))))
+              ))' package-lock.json >/dev/null; then
+            echo "key=$LOCK-$(sha256sum package.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+            if jq -e '.packages["node_modules/puppeteer"].hasInstallScript' package-lock.json >/dev/null; then
+              echo "browser=true" >> "$GITHUB_OUTPUT"
+            fi
+            if [ "$(node -p 'process.versions.node.split(".")[0]')" = "$NODE_VERSION" ]; then
+              echo "node=$(node -v)" >> "$GITHUB_OUTPUT"
+            fi
+          fi
 
       - name: Set up Node.js
+        id: node
+        if: steps.dependencies.outputs.node == ''
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+          cache: ${{ steps.dependencies.outputs.key == '' && steps.revision.outputs.lock != '' && 'npm' || '' }}
 
       - name: Restore publication state
         id: publication-state
         shell: bash
+        env:
+          STATE_SHA: ${{ steps.revision.outputs.state_sha }}
         run: |
           set -euo pipefail
           state_file="$RUNNER_TEMP/publication-state/state.json"
           echo "RIEBECKITE_PUBLICATION_STATE=$state_file" >> "$GITHUB_ENV"
           mkdir -p "$(dirname "$state_file")"
-          branch_status=0
-          git ls-remote --exit-code --heads origin "$PUBLICATION_STATE_BRANCH" > /dev/null 2>&1 || branch_status=$?
-          if [ "$branch_status" -eq 0 ]; then
-            git fetch --depth=1 origin "$PUBLICATION_STATE_BRANCH"
+          if [ "${STATE_SHA:?Missing publication state lookup}" != missing ]; then
+            git fetch --depth=1 --no-tags origin "refs/heads/$PUBLICATION_STATE_BRANCH"
             sha="$(git rev-parse FETCH_HEAD)"
             if ! git cat-file -e "$sha:state.json" 2>/dev/null; then
               echo "::error::The $PUBLICATION_STATE_BRANCH branch exists but has no state.json. Restore or delete the branch before publishing."
@@ -66,15 +109,95 @@ jobs:
             git show "$sha:state.json" > "$state_file"
             echo "sha=$sha" >> "$GITHUB_OUTPUT"
             echo "Restored publication state from $PUBLICATION_STATE_BRANCH at $sha."
-          elif [ "$branch_status" -eq 2 ] && [ -f publication/state.json ]; then
+          elif [ -f publication/state.json ]; then
             cp publication/state.json "$state_file"
             echo "Migrated legacy publication/state.json; the next successful run creates $PUBLICATION_STATE_BRANCH."
-          elif [ "$branch_status" -eq 2 ]; then
-            echo "No $PUBLICATION_STATE_BRANCH branch yet; this run publishes from scratch."
           else
-            echo "::error::Could not query $PUBLICATION_STATE_BRANCH (git ls-remote exited $branch_status). Refusing to treat a read failure as a first run."
-            exit 1
+            echo "No $PUBLICATION_STATE_BRANCH branch yet; this run publishes from scratch."
           fi
+
+      - name: Resolve Wrangler version
+        id: version
+        shell: bash
+        run: |
+          if flock -w 6 "$RUNNER_TEMP/version.lock" true &&
+            [ -s "$RUNNER_TEMP/wrangler.version" ] &&
+            read -r version < "$RUNNER_TEMP/wrangler.version" &&
+            [[ "$version" =~ ^4\.[0-9]+\.[0-9]+$ ]]; then
+            echo "wrangler=$version" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore locked npm dependencies
+        id: modules
+        if: steps.dependencies.outputs.key != ''
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        continue-on-error: true
+        with:
+          path: |
+            ${{ runner.temp }}/npm-modules.tar
+            ${{ runner.temp }}/wrangler
+            ${{ steps.dependencies.outputs.browser == 'true' && vars.RIEBECKITE_SKIP_BROWSER_DOWNLOAD != 'true' && '~/.cache/puppeteer' || '' }}
+          key: riebeckite-modules-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.dependencies.outputs.node || steps.node.outputs.node-version }}-${{ steps.dependencies.outputs.key }}-${{ steps.version.outputs.wrangler || 'local' }}
+
+      - name: Install dependencies
+        shell: bash
+        env:
+          npm_config_audit: "false"
+          npm_config_fund: "false"
+        run: |
+          exec 9>"$RUNNER_TEMP/install.lock"
+          flock 9
+          rm -f "$RUNNER_TEMP/install.ok"
+          (
+            set -e
+            archive="$RUNNER_TEMP/npm-modules.tar"
+            if [ "${{ vars.RIEBECKITE_SKIP_BROWSER_DOWNLOAD == 'true' }}" = true ]; then
+              export PUPPETEER_SKIP_DOWNLOAD=true
+            fi
+            if [ "${{ steps.modules.outputs.cache-hit }}" = true ] && [ ! -e node_modules ] &&
+              tar -xf "$archive" && [ -x node_modules/.bin/riebeckite ]; then
+              echo "Restored locked npm dependencies."
+              if [ -f node_modules/puppeteer/package.json ] && [ "${PUPPETEER_SKIP_DOWNLOAD:-}" != true ]; then
+                npm rebuild puppeteer 9>&-
+              fi
+            elif [ -f package-lock.json ]; then
+              npm ci --prefer-offline 9>&-
+              if [ -n "${{ steps.dependencies.outputs.key }}" ]; then
+                tar -cf "$archive" node_modules || rm -f "$archive"
+              fi
+            else
+              npm install 9>&-
+            fi
+            touch "$RUNNER_TEMP/install.ok"
+          ) </dev/null >"$RUNNER_TEMP/install.log" 2>&1 &
+
+      - name: Restore Wrangler
+        id: wrangler
+        if: steps.version.outputs.wrangler != '' && steps.dependencies.outputs.key == ''
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/wrangler
+          key: riebeckite-wrangler-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ steps.version.outputs.wrangler }}
+
+      - name: Prepare Wrangler
+        if: steps.version.outputs.wrangler != '' && steps.wrangler.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.wrangler }}
+        run: |
+          if [ "${{ steps.modules.outputs.cache-hit }}" = true ] &&
+            [ -x "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" ] &&
+            jq -e --arg version "$VERSION" '.version == $version' "$RUNNER_TEMP/wrangler/node_modules/wrangler/package.json" >/dev/null; then
+            exit 0
+          fi
+          exec 9>"$RUNNER_TEMP/wrangler.lock"
+          flock 9
+          rm -rf "${RUNNER_TEMP:?}/wrangler"
+          (
+            npm install --prefix "$RUNNER_TEMP/wrangler-new" --cache "$RUNNER_TEMP/wrangler-cache" --no-package-lock --no-audit --no-fund "wrangler@$VERSION" &&
+              mv "$RUNNER_TEMP/wrangler-new" "$RUNNER_TEMP/wrangler"
+          ) </dev/null >"$RUNNER_TEMP/wrangler.log" 2>&1 &
 
       - name: Restore Riebeckite build state
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -82,14 +205,31 @@ jobs:
         with:
           path: |
             .riebeckite/cache
-            .riebeckite/build/content-state.json
+            .riebeckite/build/content-state.bin
             .riebeckite/ssg-output-cache.json
             .riebeckite/ssg-output-cache.entries
-            .riebeckite/ssg-output-cache.fast-path.json
-          key: riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('riebeckite.config.ts') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ steps.revision.outputs.lock }}-${{ steps.revision.outputs.config }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('riebeckite.config.ts') }}-
-            riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json') }}-
+            riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ steps.revision.outputs.lock }}-${{ steps.revision.outputs.config }}-
+            riebeckite-build-v2-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ steps.revision.outputs.lock }}-
+
+      - name: Restore Riebeckite bundle cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        continue-on-error: true
+        with:
+          path: |
+            .riebeckite/client-build-cache
+            .riebeckite/ssg-bundle-cache
+          key: riebeckite-bundles-v1-${{ runner.os }}-${{ runner.arch }}-node${{ steps.dependencies.outputs.node || steps.node.outputs.node-version }}-${{ steps.revision.outputs.lock }}-${{ hashFiles('package.json', 'riebeckite.config.ts', 'vite.config.*', 'app/**', '.env*') }}
+          restore-keys: |
+            riebeckite-bundles-v1-${{ runner.os }}-${{ runner.arch }}-node${{ steps.dependencies.outputs.node || steps.node.outputs.node-version }}-${{ steps.revision.outputs.lock }}-
+
+      - name: Verify dependency installation
+        shell: bash
+        run: |
+          flock "$RUNNER_TEMP/install.lock" true
+          cat "$RUNNER_TEMP/install.log"
+          test -f "$RUNNER_TEMP/install.ok"
 
       - name: Report restored Riebeckite cache
         shell: bash
@@ -100,24 +240,56 @@ jobs:
             echo "Restored Riebeckite cache: 0 bytes (cold build)"
           fi
 
-      - name: Validate configuration and plugins
-        run: npm exec -- riebeckite check
-
-      - name: Build the site
-        run: npm exec -- riebeckite build
+      - name: Check configuration, build and verify publication approvals
+        env:
+          RIEBECKITE_SSG_WORKERS: ${{ vars.RIEBECKITE_SSG_WORKERS }}
+          RIEBECKITE_REMOTE_CACHE_URL: ${{ vars.RIEBECKITE_REMOTE_CACHE_URL }}
+          RIEBECKITE_REMOTE_CACHE_TOKEN: ${{ secrets.RIEBECKITE_REMOTE_CACHE_TOKEN }}
+        run: ./node_modules/.bin/riebeckite publish gate --build
 
       - name: Report Riebeckite cache to save
         shell: bash
         run: |
           echo "Riebeckite cache to save: $(du -sb .riebeckite | cut -f1) bytes"
 
-      - name: Validate the built artifact
-        run: npm exec -- riebeckite publish validate
+      - name: Use prepared Wrangler
+        id: prepared
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.wrangler }}
+        run: |
+          binary="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
+          if [ -x node_modules/.bin/wrangler ] &&
+            jq -e '.version | test("^4\\.[0-9]+\\.[0-9]+$")' node_modules/wrangler/package.json >/dev/null; then
+            echo "local=true" >> "$GITHUB_OUTPUT"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ ! -e node_modules/.bin/wrangler ] && [ -n "$VERSION" ] &&
+            flock -w 90 "$RUNNER_TEMP/wrangler.lock" true && [ -x "$binary" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Using the deployment action to resolve Wrangler 4."
+          fi
 
-      - name: Publication gate
-        run: npm exec -- riebeckite publish gate
+      - name: Deploy the built assets with prepared Wrangler
+        if: steps.prepared.outputs.ready == 'true'
+        env:
+          WRANGLER_HIDE_BANNER: "true"
+          WRANGLER_SEND_METRICS: "false"
+          LOCAL_WRANGLER: ${{ steps.prepared.outputs.local }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          start=$(date +%s%3N)
+          if [ "$LOCAL_WRANGLER" = true ]; then
+            ./node_modules/.bin/wrangler deploy
+          else
+            "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy
+          fi
+          echo "Wrangler deploy: $(( $(date +%s%3N) - start )) ms" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy the built assets
+        if: steps.prepared.outputs.ready != 'true'
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -126,7 +298,7 @@ jobs:
           command: deploy
 
       - name: Record publication state
-        run: npm exec -- riebeckite publish record --trigger ci
+        run: ./node_modules/.bin/riebeckite publish record --trigger ci
 
       - name: Persist publication state
         shell: bash
@@ -140,28 +312,14 @@ jobs:
             exit 1
           fi
 
-          git fetch --depth=1 origin "$GITHUB_REF_NAME"
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+          refs="$(git ls-remote --exit-code origin "$GITHUB_REF" "refs/heads/$PUBLICATION_STATE_BRANCH")"
+          source_sha="$(awk '$2 == ENVIRON["GITHUB_REF"] {print $1}' <<< "$refs")"
+          if [ "$(git rev-parse HEAD)" != "$source_sha" ]; then
             echo "::error::The source branch advanced during this run. The deployed revision is no longer current, so its publication state was not saved. Rerun against the current revision."
             exit 1
           fi
 
-          branch_status=0
-          git ls-remote --exit-code --heads origin "$PUBLICATION_STATE_BRANCH" > /dev/null 2>&1 || branch_status=$?
-          case "$branch_status" in
-            0)
-              git fetch --depth=1 origin "$PUBLICATION_STATE_BRANCH"
-              remote_sha="$(git rev-parse FETCH_HEAD)"
-              ;;
-            2)
-              remote_sha=""
-              ;;
-            *)
-              echo "::error::Could not query $PUBLICATION_STATE_BRANCH (git ls-remote exited $branch_status). The site was deployed; rerun to record its state."
-              exit 1
-              ;;
-          esac
-
+          remote_sha="$(awk '$2 == "refs/heads/" ENVIRON["PUBLICATION_STATE_BRANCH"] {print $1}' <<< "$refs")"
           if [ "$remote_sha" != "${PUBLICATION_STATE_SHA:-}" ]; then
             echo "::error::The $PUBLICATION_STATE_BRANCH branch moved during this run (expected '${PUBLICATION_STATE_SHA:-<none>}', found '${remote_sha:-<none>}'). Refusing to overwrite newer state. The site was deployed; rerun to record the current state."
             exit 1

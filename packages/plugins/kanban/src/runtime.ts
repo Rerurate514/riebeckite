@@ -1,4 +1,8 @@
-import type { ContentManifest, ContentManifestEntry } from "@riebeckite/core";
+import type {
+  ContentManifest,
+  ContentManifestEntry,
+  OutputDependency,
+} from "@riebeckite/core";
 import { isKanbanNote, parseKanban, stripFrontmatter } from "./parse.js";
 import {
   createKanbanPlaceholderPattern,
@@ -15,21 +19,38 @@ import type { ResolvedKanbanOptions } from "./types.js";
 type KanbanRuntime = {
   track(slug: string, markdown: string): void;
   resolve(manifest: ContentManifest): void;
+  dependenciesFor(slug: string): readonly OutputDependency[];
 };
 
 export function createKanbanRuntime(
   options: ResolvedKanbanOptions,
 ): KanbanRuntime {
   const markdownBySlug = new Map<string, string>();
+  const dependenciesBySlug = new Map<string, readonly OutputDependency[]>();
 
   return {
     track(slug, markdown) {
       markdownBySlug.set(slug, markdown);
     },
     resolve(manifest) {
-      const resolveLink = createKanbanLinkResolver(manifest);
+      dependenciesBySlug.clear();
+      const baseResolveLink = createKanbanLinkResolver(manifest);
 
       for (const entry of manifest.entries) {
+        const linkedSlugs = new Set<string>();
+        let hasUnresolvedLink = false;
+        const resolveLink: KanbanLinkResolver = (target) => {
+          const resolved = baseResolveLink(target);
+          if (resolved) {
+            const matched = manifest.byPermalink.get(resolved.href);
+            if (matched) linkedSlugs.add(matched.slug);
+            else hasUnresolvedLink = true;
+          } else {
+            hasUnresolvedLink = true;
+          }
+          return resolved;
+        };
+
         const markdown = markdownBySlug.get(entry.slug);
         if (
           options.autoDetect &&
@@ -38,17 +59,51 @@ export function createKanbanRuntime(
         ) {
           const parsed = parseKanban(stripFrontmatter(markdown), options);
           applyHtml(entry, resolveLink, options, "note", parsed);
+          recordKanbanDependencies(
+            dependenciesBySlug,
+            entry.slug,
+            linkedSlugs,
+            hasUnresolvedLink,
+          );
           continue;
         }
 
         if (!entry.html.includes(KANBAN_ATTRIBUTE)) continue;
         const html = replacePlaceholders(entry, options, resolveLink);
+        recordKanbanDependencies(
+          dependenciesBySlug,
+          entry.slug,
+          linkedSlugs,
+          hasUnresolvedLink,
+        );
         if (html !== entry.html) {
           entry.html = html;
         }
       }
     },
+    dependenciesFor(slug) {
+      return dependenciesBySlug.get(slug) ?? [];
+    },
   };
+}
+
+function recordKanbanDependencies(
+  store: Map<string, readonly OutputDependency[]>,
+  slug: string,
+  linkedSlugs: ReadonlySet<string>,
+  hasUnresolvedLink: boolean,
+): void {
+  if (hasUnresolvedLink) {
+    store.set(slug, [{ type: "global" }]);
+    return;
+  }
+  if (linkedSlugs.size === 0) return;
+  store.set(
+    slug,
+    [...linkedSlugs]
+      .sort()
+      .map((targetSlug) => ({ type: "content" as const, slug: targetSlug })),
+  );
 }
 
 function applyHtml(

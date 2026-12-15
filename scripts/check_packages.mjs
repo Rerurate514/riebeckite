@@ -188,17 +188,16 @@ function checkPackage(directory) {
   const errors = [];
   const expected = expectedPackageMetadata(directory);
 
-  for (const [property, value] of Object.entries(sharedPackageMetadata)) {
-    checkExactValue(errors, manifest.name, manifest, property, value);
-  }
-
   checkExactValue(errors, manifest.name, manifest, "repository", {
     type: "git",
     url: repositoryUrl,
     directory,
   });
 
-  for (const [property, value] of Object.entries(expected)) {
+  for (const [property, value] of Object.entries({
+    ...sharedPackageMetadata,
+    ...expected,
+  })) {
     if (property === "scripts") {
       checkRequiredScripts(errors, manifest.name, manifest, value);
       continue;

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
   computeAppFingerprint,
+  computeBundleFingerprint,
   fingerprintDirectory,
   fingerprintOutputDirectory,
   inventoriesEqual,
@@ -63,9 +64,18 @@ export async function verifyNoChangeFastPath(input: {
   if (cache.outputCacheChecksum !== (await checksumFile(outputCachePath))) {
     return { used: false, blockReason: "output-cache-missing-or-invalid" };
   }
+  const appFingerprint = await computeAppFingerprint(
+    input.root,
+    cache.configFile,
+  );
   if (
-    cache.appFingerprint !==
-    (await computeAppFingerprint(input.root, cache.configFile))
+    cache.appFingerprint !== appFingerprint ||
+    cache.bundleFingerprint !==
+      (await computeBundleFingerprint(
+        input.root,
+        cache.configFile,
+        appFingerprint,
+      ))
   ) {
     return { used: false, blockReason: "app-fingerprint-changed" };
   }
@@ -76,21 +86,25 @@ export async function verifyNoChangeFastPath(input: {
   ) {
     return { used: false, blockReason: "static-assets-changed" };
   }
+  const outputPaths = new Set(cache.outputPaths);
   if (
     input.expectedOutputPaths.some(
       (output) =>
-        !cache.outputPaths.includes(output) ||
-        !cache.finalOutputInventory[output],
+        !outputPaths.has(output) || !cache.finalOutputInventory[output],
     )
   ) {
     return { used: false, blockReason: "output-cache-incomplete" };
   }
-  const knownChecksums = await matchingOutputChecksums(
+  const inventoryStartedAt = performance.now();
+  const currentStats = await collectOutputFileStats(
     input.outputDirectory,
+    cache.finalOutputInventory,
+  );
+  const knownChecksums = matchingOutputChecksums(
+    currentStats,
     cache.finalOutputInventory,
     cache.finalOutputStats,
   );
-  const inventoryStartedAt = performance.now();
   const currentInventory = await fingerprintOutputDirectory(
     input.outputDirectory,
     "",
@@ -103,10 +117,6 @@ export async function verifyNoChangeFastPath(input: {
   if (!inventoriesEqual(cache.finalOutputInventory, currentInventory)) {
     return { used: false, blockReason: "output-inventory-mismatch" };
   }
-  const currentStats = await collectOutputFileStats(
-    input.outputDirectory,
-    cache.finalOutputInventory,
-  );
   if (!outputStatsEqual(cache.finalOutputStats, currentStats)) {
     await saveFastPathCache(fastPathCachePath(outputCachePath), {
       ...cache,

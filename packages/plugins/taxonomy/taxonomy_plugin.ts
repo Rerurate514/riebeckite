@@ -1,8 +1,10 @@
 import {
+  type ContentManifest,
   createStyleAsset,
   definePlugin,
   type OutputDependency,
   type PlannedGeneratedOutput,
+  type ResolvedRiebeckiteConfig,
 } from "@riebeckite/core";
 import { renderTermFeed } from "./src/feeds.js";
 import { resolveTaxonomyOptions } from "./src/options.js";
@@ -13,6 +15,7 @@ import { createTaxonomyEndpoints } from "./taxonomy_endpoints.js";
 import {
   findTaxonomyModel,
   resolveTaxonomyIndexPath,
+  type TaxonomyModel,
   taxonomyModels,
 } from "./taxonomy_model.js";
 import {
@@ -28,6 +31,17 @@ import {
 
 export function taxonomy(options: TaxonomyOptions = {}) {
   const resolved = resolveTaxonomyOptions(options);
+  const pageModels = new WeakMap<ContentManifest, readonly TaxonomyModel[]>();
+  const modelsFor = (
+    manifest: ContentManifest,
+    config?: ResolvedRiebeckiteConfig,
+  ) => {
+    const cached = pageModels.get(manifest);
+    if (cached) return cached;
+    const models = taxonomyModels(manifest, resolved, config);
+    pageModels.set(manifest, models);
+    return models;
+  };
   return definePlugin({
     name: TAXONOMY_PLUGIN_NAME,
     options,
@@ -37,14 +51,14 @@ export function taxonomy(options: TaxonomyOptions = {}) {
       {
         id: "taxonomy-term",
         paths: ({ manifest, config }) =>
-          taxonomyModels(manifest, resolved, config).flatMap((model) =>
+          modelsFor(manifest, config).flatMap((model) =>
             [...model.index.tags, ...model.index.folders].map(
               (term) => term.path,
             ),
           ),
         outputDependencies: ({ manifest, pathname, config }) => {
           const model = findTaxonomyModel(
-            taxonomyModels(manifest, resolved, config),
+            modelsFor(manifest, config),
             pathname,
           );
           return model?.term
@@ -53,7 +67,7 @@ export function taxonomy(options: TaxonomyOptions = {}) {
         },
         resolve: ({ manifest, pathname, config, uiLabels }) => {
           const model = findTaxonomyModel(
-            taxonomyModels(manifest, resolved, config),
+            modelsFor(manifest, config),
             pathname,
           );
           if (!model?.term) return null;
@@ -70,7 +84,7 @@ export function taxonomy(options: TaxonomyOptions = {}) {
         },
         resolveRoute: ({ manifest, pathname, config, uiLabels }) => {
           const model = findTaxonomyModel(
-            taxonomyModels(manifest, resolved, config),
+            modelsFor(manifest, config),
             pathname,
           );
           if (!model?.term) return null;
@@ -89,14 +103,14 @@ export function taxonomy(options: TaxonomyOptions = {}) {
       {
         id: "taxonomy-index",
         paths: ({ manifest, config }) =>
-          taxonomyModels(manifest, resolved, config).flatMap((model) => [
+          modelsFor(manifest, config).flatMap((model) => [
             ...(model.tagIndexPath ? [model.tagIndexPath] : []),
             ...(model.folderIndexPath ? [model.folderIndexPath] : []),
           ]),
         outputDependencies: ({ pathname, manifest, config }) => {
           const kind = resolveTaxonomyIndexPath(
             pathname,
-            taxonomyModels(manifest, resolved, config),
+            modelsFor(manifest, config),
           );
           const dependency: OutputDependency | undefined =
             kind === "tag"
@@ -112,7 +126,7 @@ export function taxonomy(options: TaxonomyOptions = {}) {
             : [{ type: "unknown" }];
         },
         resolve: ({ manifest, pathname, config, uiLabels }) => {
-          const models = taxonomyModels(manifest, resolved, config);
+          const models = modelsFor(manifest, config);
           const kind = resolveTaxonomyIndexPath(pathname, models);
           if (!kind) return null;
           const model = models.find((candidate) =>
@@ -137,7 +151,7 @@ export function taxonomy(options: TaxonomyOptions = {}) {
           };
         },
         resolveRoute: ({ manifest, pathname, config, uiLabels }) => {
-          const models = taxonomyModels(manifest, resolved, config);
+          const models = modelsFor(manifest, config);
           const kind = resolveTaxonomyIndexPath(pathname, models);
           if (!kind) return null;
           const model = models.find((candidate) =>

@@ -1,4 +1,4 @@
-import { reportVFileDiagnostic } from "@riebeckite/core";
+import { type PluginCache, reportVFileDiagnostic } from "@riebeckite/core";
 import {
   element,
   getStringProperty,
@@ -31,7 +31,10 @@ const CAPTION_PATTERNS = [
   /^\s*\/\*\s*caption\s*:\s*(.+?)\s*\*\/\s*$/im,
 ];
 
-export function rehypeGraphviz(options: GraphvizOptions = {}) {
+export function rehypeGraphviz(
+  options: GraphvizOptions = {},
+  cache?: PluginCache,
+) {
   const renderMode = options.render ?? "build";
   const engine = normalizeEngine(options.engine);
   const className = options.className?.trim() || DEFAULT_CLASS_NAME;
@@ -47,6 +50,7 @@ export function rehypeGraphviz(options: GraphvizOptions = {}) {
           className,
           caption: options.caption !== false,
           fallback: options.fallback !== false,
+          cache,
         }),
       );
     });
@@ -65,6 +69,7 @@ async function replaceGraphvizBlock(
     className: string;
     caption: boolean;
     fallback: boolean;
+    cache?: PluginCache;
   },
 ) {
   const code = findDirectChild(pre, "code");
@@ -78,7 +83,7 @@ async function replaceGraphvizBlock(
   const clientEnabled =
     options.render === "client" || options.render === "both";
   const renderResult = buildEnabled
-    ? await renderStaticSvg(source, options.engine, file)
+    ? await renderStaticSvg(source, options.engine, file, options.cache)
     : null;
   const staticSvg = renderResult?.ok ? renderResult.svg : null;
   const clientFallback = clientEnabled || renderResult?.ok === false;
@@ -161,13 +166,27 @@ async function renderStaticSvg(
   source: string,
   engine: GraphvizEngine,
   file: unknown,
+  cache?: PluginCache,
 ): Promise<GraphvizBuildRenderResult> {
+  const cacheKey = cache ? JSON.stringify({ source, engine }) : undefined;
+  if (cache && cacheKey) {
+    try {
+      const cached = await cache.get<{ svg?: string }>(cacheKey);
+      if (typeof cached?.svg === "string") {
+        return { ok: true, svg: cached.svg };
+      }
+    } catch {
+      // Ignore unavailable cache errors
+    }
+  }
   try {
     const { renderGraphvizStaticSvg } = await import("./render-static.js");
     const result = await renderGraphvizStaticSvg(source, engine);
     if (result.ok === false) {
       reportGraphvizDiagnostic(file, result.message, result.kind);
       console.warn(`[graphviz] ${result.kind}: ${result.message}`);
+    } else if (cache && cacheKey) {
+      await cache.set(cacheKey, { svg: result.svg }).catch(() => undefined);
     }
     return result;
   } catch (error) {

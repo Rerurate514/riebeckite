@@ -60,6 +60,7 @@ export function gallery(options: GalleryOptions = {}) {
     extendMarkdownPipeline: (pipeline) => {
       pipeline.use(remarkGallery, { language: resolved.language });
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: (context) => {
       runtime.resolve(context.manifest, context.diagnostics);
     },

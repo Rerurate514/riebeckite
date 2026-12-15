@@ -10,7 +10,7 @@ The record of the previous build, stored under the build directory, that holds e
 
 ## Location and content
 
-Stored at `.riebeckite/build/content-state.json`.
+The default path is `.riebeckite/build/content-state.json`. With `RIEBECKITE_BINARY_BUILD_STATE=1`, as in newly generated GitHub Actions workflows, the path is `.riebeckite/build/content-state.bin`.
 Holds entries, fingerprints, dependencies, pipeline fingerprint, manifest entries, outputs, external dependencies, and the manifest hook cache.
 The next build reads it to compute an incremental change set.
 

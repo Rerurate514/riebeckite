@@ -4,6 +4,7 @@ import type { ContentSourceEntry } from "./content_source.js";
 import type { OutputDescriptor } from "./output_dependency.js";
 
 export const CONTENT_BUILD_STATE_VERSION = 24;
+export const MAX_CONTENT_BUILD_STATE_BYTES = 64 * 1024 * 1024;
 
 /**
  * Build state lives under `<content directory>/.riebeckite`. That directory is
@@ -21,6 +22,7 @@ type ContentBuildEntry = {
   readonly dependencies: readonly ContentBuildDependency[];
   readonly linkTargets?: readonly string[];
   readonly processedContentCacheFingerprint?: string;
+  readonly contentCacheKey?: string;
 };
 
 export type ContentBuildDependency = {
@@ -31,6 +33,7 @@ export type ContentBuildDependency = {
 export type ContentBuildState = {
   readonly version: number;
   readonly entries: Readonly<Record<string, ContentBuildEntry>>;
+  readonly dependents?: Readonly<Record<string, readonly string[]>>;
   readonly contentIndex: Readonly<Record<string, string>>;
   readonly pipelineFingerprint?: string;
   readonly manifestEntries?: readonly ContentManifestEntry[];

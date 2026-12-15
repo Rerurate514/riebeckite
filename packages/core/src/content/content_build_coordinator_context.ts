@@ -17,13 +17,24 @@ import type {
 } from "./content_build_state.js";
 import type { ContentChangeSet } from "./content_change_set.js";
 import type { CachedContentDependency } from "./content_dependency_tracker.js";
-import type { ContentSourceEntry } from "./content_source.js";
+import type {
+  ContentSourceContent,
+  ContentSourceEntry,
+} from "./content_source.js";
 import type { OutputDescriptor } from "./output_dependency.js";
 
 export type ContentBuildCoordinatorDependencies = {
   readonly buildStatePath: string;
+  readonly resolveExternalDependencies: (
+    contentIndex: Map<string, string>,
+  ) => Promise<{
+    readonly snapshots: readonly ExternalDependencySnapshot[];
+    readonly failures: readonly ExternalDependencyFailure[];
+  }>;
   readonly getEntries: () => Promise<readonly ContentSourceEntry[]>;
-  readonly readEntry: (entry: ContentSourceEntry) => Promise<string>;
+  readonly readEntry: (
+    entry: ContentSourceEntry,
+  ) => Promise<ContentSourceContent>;
   readonly observability: Observability;
   readonly includeFileMetadata: boolean;
   readonly pathResolver?: ContentPathResolver;
@@ -34,14 +45,16 @@ export type ContentBuildCoordinatorDependencies = {
 };
 
 export interface ContentBuildCoordinatorContext {
+  pendingArtifacts?: {
+    provenance: BuildProvenance;
+    save: (latest: BuildProvenance) => Promise<void>;
+  };
   plan: Promise<ContentBuildPlan> | null;
   dependencies: ContentBuildCoordinatorDependencies;
   getPlan(
     incremental: boolean,
     pipelineFingerprint: string | undefined,
     fullContentRegenerationRequired: unknown,
-    externalDependencies: readonly ExternalDependencySnapshot[],
-    externalDependencyFailures: readonly ExternalDependencyFailure[],
     publishingBuildTime: unknown,
   ): Promise<ContentBuildPlan>;
   commit(
@@ -69,8 +82,6 @@ export interface ContentBuildCoordinatorContext {
     incremental: boolean,
     pipelineFingerprint: string | undefined,
     fullContentRegenerationRequired: boolean,
-    externalDependencies: readonly ExternalDependencySnapshot[],
-    externalDependencyFailures: readonly ExternalDependencyFailure[],
     publishingBuildTime: Date,
   ): Promise<ContentBuildPlan>;
   getContentAliases(

@@ -451,11 +451,16 @@ test("Contract 3: generated site uses npm consistently across all touchpoints", 
       workflow,
       "publish.yml must exist for the github-actions deployment",
     );
-    assert.ok(workflow?.includes("cache: npm"), "workflow must use npm cache");
+    assert.ok(
+      workflow?.includes("steps.revision.outputs.lock != '' && 'npm' || ''"),
+      "workflow must use npm cache when locked",
+    );
     assert.ok(workflow?.includes("npm ci"), "workflow must use npm ci");
     assert.ok(
-      workflow?.includes("npm exec -- riebeckite"),
-      "workflow must use npm exec -- riebeckite",
+      workflow?.includes(
+        "run: ./node_modules/.bin/riebeckite publish gate --build",
+      ),
+      "workflow must use the CLI installed by npm ci",
     );
     assert.ok(!workflow?.includes("pnpm"), "workflow must not reference pnpm");
 

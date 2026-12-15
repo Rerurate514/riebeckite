@@ -1,5 +1,6 @@
 import type { ResolvedRiebeckiteConfig } from "@riebeckite/core";
 import type { Plugin } from "vite";
+import { isStandaloneSsgMode } from "./ssg/standalone.js";
 import type { ResolvedHonoxApplication } from "./vite_runner.js";
 
 export const riebeckiteConfigModuleId = "virtual:riebeckite/config";
@@ -27,10 +28,12 @@ export function riebeckiteRuntimeModules(
   ensure: () => Promise<unknown> = async () => {},
 ): Plugin {
   let development = false;
+  let staticRendering = false;
   return {
     name: "riebeckite-runtime-modules",
     configResolved(config) {
       development = config.command === "serve";
+      staticRendering = isStandaloneSsgMode(config.mode);
     },
     resolveId(id) {
       if (id === riebeckiteConfigModuleId) return resolvedConfigModuleId;
@@ -46,7 +49,7 @@ export function riebeckiteRuntimeModules(
         return createConfigModule(appRoot, configFile);
       }
       if (id === resolvedContentModuleId)
-        return createContentModule(development);
+        return createContentModule(development, staticRendering);
       if (id === resolvedContentRenderersModuleId)
         return createContentRenderersModule(getApplication().config);
       return null;
@@ -134,7 +137,10 @@ export const config = resolveHonoxConfig(
 `;
 }
 
-function createContentModule(development: boolean): string {
+function createContentModule(
+  development: boolean,
+  staticRendering: boolean,
+): string {
   if (!development) {
     return `import { ContentManager } from "@riebeckite/core";
 import { createContentSource } from "@riebeckite/node";
@@ -143,7 +149,7 @@ import { config } from ${JSON.stringify(riebeckiteConfigModuleId)};
 export const content = new ContentManager(
   createContentSource(config.content),
   [],
-  { config, plugins: config.plugins, isDevelopment: import.meta.env.DEV },
+  { config, plugins: config.plugins, isDevelopment: import.meta.env.DEV, staticRendering: ${staticRendering}${staticRendering ? ', commitBuildState: process.env.RIEBECKITE_RENDER_WORKER !== "1"' : ""} },
 );
 `;
   }

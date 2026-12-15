@@ -88,7 +88,7 @@ export function buildRelatedPosts(
     const candidate = manifest.bySlug.get(slug);
     if (!candidate) continue;
     if (!allowed.has(candidate.slug)) continue;
-    if (!isEligibleRelatedEntry(candidate, manifest, args.config)) continue;
+    if (manifest.redirects.has(candidate.permalink)) continue;
     candidates.push({
       slug: candidate.slug,
       permalink: candidate.permalink,
@@ -120,15 +120,17 @@ export const getRelatedPosts: PluginDataHelper<
     localeMode: "current",
   };
   const scores = new Map<string, number>();
-  const allowed = new Set(
-    selectLocalizedEntries(view.discoverableEntries, {
-      mode: resolved.localeMode,
-      locale: entry.publicLocation.language,
-      ...(view.localization?.fallbackLocale
-        ? { fallbackLocale: view.localization.fallbackLocale }
-        : {}),
-    }).map((candidate) => candidate.slug),
-  );
+  const localized = selectLocalizedEntries(view.discoverableEntries, {
+    mode: resolved.localeMode,
+    locale: entry.publicLocation.language,
+    ...(view.localization?.fallbackLocale
+      ? { fallbackLocale: view.localization.fallbackLocale }
+      : {}),
+  });
+  const allowed =
+    localized === view.discoverableEntries
+      ? undefined
+      : new Set(localized.map((candidate) => candidate.slug));
   const outgoing = new Set(
     entry.links.flatMap((link) =>
       link.kind === "note" && link.slug ? [link.slug] : [],
@@ -160,22 +162,33 @@ export const getRelatedPosts: PluginDataHelper<
       }
     }
   }
-  return [...scores]
-    .flatMap(([slug, score]) => {
-      const candidate = view.findDiscoverableBySlug(slug);
-      return candidate && allowed.has(slug) && score >= resolved.minScore
-        ? [
-            {
-              slug,
-              permalink: candidate.permalink,
-              title: candidate.title,
-              score,
-            },
-          ]
-        : [];
-    })
-    .sort(compareRelatedEntries)
-    .slice(0, resolved.limit);
+  const candidates: RelatedPostsEntry[] = [];
+  const { limit } = resolved;
+  const bounded = Number.isInteger(limit) && limit > 0 && limit < scores.size;
+  for (const [slug, score] of scores) {
+    if (!(score >= resolved.minScore) || (allowed && !allowed.has(slug)))
+      continue;
+    const last = bounded ? candidates[limit - 1] : undefined;
+    if (last && score < last.score) continue;
+    const candidate = view.findDiscoverableBySlug(slug);
+    if (!candidate) continue;
+    const item = {
+      slug,
+      permalink: candidate.permalink,
+      title: candidate.title,
+      score,
+    };
+    if (last && compareRelatedEntries(item, last) >= 0) continue;
+    candidates.push(item);
+    if (
+      bounded &&
+      (candidates.length === limit || candidates.length === limit * 2)
+    ) {
+      candidates.sort(compareRelatedEntries);
+      candidates.length = limit;
+    }
+  }
+  return candidates.sort(compareRelatedEntries).slice(0, limit);
 };
 
 /**

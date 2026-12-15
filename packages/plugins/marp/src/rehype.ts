@@ -1,4 +1,4 @@
-import { reportVFileDiagnostic } from "@riebeckite/core";
+import { type PluginCache, reportVFileDiagnostic } from "@riebeckite/core";
 import { scopeMarpCss } from "./css.js";
 import {
   element,
@@ -48,14 +48,20 @@ export function isMarpDocument(
   return flag === true || flag === "true";
 }
 
-export function rehypeMarp(options: MarpOptions = {}) {
+export function rehypeMarp(options: MarpOptions = {}, cache?: PluginCache) {
   const className = normalizeClassName(options.className);
   const deckClassName = `${className}__deck`;
 
   return async (tree: HastNode, file: unknown) => {
     const fileContext = file as MarpFile;
     if (isMarpDocument(fileContext.data?.matter)) {
-      await renderWholeDocument(tree, file, fileContext.value ?? "", options);
+      await renderWholeDocument(
+        tree,
+        file,
+        fileContext.value ?? "",
+        options,
+        cache,
+      );
       return;
     }
 
@@ -78,13 +84,17 @@ export function rehypeMarp(options: MarpOptions = {}) {
       const caption =
         options.caption === false ? null : extractCaption(block.pre, code);
 
-      const result = await renderMarpDeck(source, {
-        theme: options.theme?.trim() || "default",
-        allowHtml: options.allowHtml !== false,
-        math: options.math !== false,
-        inlineSVG: options.inlineSVG,
-        deckClassName,
-      });
+      const result = await renderMarpDeckCached(
+        source,
+        {
+          theme: options.theme?.trim() || "default",
+          allowHtml: options.allowHtml !== false,
+          math: options.math !== false,
+          inlineSVG: options.inlineSVG,
+          deckClassName,
+        },
+        cache,
+      );
 
       if (result.ok === false) {
         reportDiagnostic(
@@ -131,19 +141,24 @@ async function renderWholeDocument(
   file: unknown,
   source: string,
   options: MarpOptions,
+  cache?: PluginCache,
 ): Promise<void> {
   const className = normalizeClassName(options.className);
   const deckClassName = `${className}__deck`;
   const trimmed = source.trim();
   if (!trimmed) return;
 
-  const result = await renderMarpDeck(trimmed, {
-    theme: options.theme?.trim() || "default",
-    allowHtml: options.allowHtml !== false,
-    math: options.math !== false,
-    inlineSVG: options.inlineSVG,
-    deckClassName,
-  });
+  const result = await renderMarpDeckCached(
+    trimmed,
+    {
+      theme: options.theme?.trim() || "default",
+      allowHtml: options.allowHtml !== false,
+      math: options.math !== false,
+      inlineSVG: options.inlineSVG,
+      deckClassName,
+    },
+    cache,
+  );
 
   if (result.ok === false) {
     reportDiagnostic(
@@ -173,6 +188,48 @@ async function renderWholeDocument(
       scopedCss,
     }),
   ];
+}
+
+async function renderMarpDeckCached(
+  source: string,
+  renderOptions: Parameters<typeof renderMarpDeck>[1],
+  cache?: PluginCache,
+) {
+  const cacheKey = cache
+    ? JSON.stringify({ source, ...renderOptions })
+    : undefined;
+  if (cache && cacheKey) {
+    try {
+      const cached = await cache.get<{
+        deck?: { html: string; css: string; slides: number };
+        warning?: string;
+      }>(cacheKey);
+      if (
+        cached?.deck &&
+        typeof cached.deck.html === "string" &&
+        typeof cached.deck.css === "string" &&
+        typeof cached.deck.slides === "number"
+      ) {
+        return {
+          ok: true as const,
+          deck: cached.deck,
+          ...(cached.warning ? { warning: cached.warning } : {}),
+        };
+      }
+    } catch {
+      // Ignore unavailable cache errors
+    }
+  }
+  const result = await renderMarpDeck(source, renderOptions);
+  if (result.ok && cache && cacheKey) {
+    await cache
+      .set(cacheKey, {
+        deck: result.deck,
+        ...(result.warning ? { warning: result.warning } : {}),
+      })
+      .catch(() => undefined);
+  }
+  return result;
 }
 
 function buildFigure(input: {

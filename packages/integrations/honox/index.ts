@@ -7,6 +7,11 @@ export {
   fingerprintDirectory,
   fingerprintOutputDirectory,
 } from "./src/ssg/inventory.js";
+export type { SsgShardSpec } from "./src/ssg/shard.js";
+export {
+  mergeSsgShardDirectories,
+  parseSsgShard,
+} from "./src/ssg/shard.js";
 export {
   createRiebeckiteSsg,
   defaultSsgEntry,
@@ -22,6 +27,7 @@ export {
   riebeckiteSsg,
   verifyNoChangeFastPath,
 } from "./src/ssg_plugin.js";
+export { computeContentTreeFingerprint } from "./src/ssg_plugin_helpers.js";
 export type {
   RiebeckiteIntegrationOptions,
   RiebeckiteViteOptions,

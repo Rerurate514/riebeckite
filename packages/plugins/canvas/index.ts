@@ -60,7 +60,9 @@ export function canvas(options: CanvasOptions = {}) {
       version: "canvas-v2",
       dependencyMode: "tracked",
     },
-    contentOutputDependencies: [{ type: "global" }],
+    resolveContentOutputDependencies: ({ entry, manifest }) =>
+      resolveCanvasOutputDependencies(entry.html, manifest),
+    manifestHookFastPathSafe: true,
     options,
     validateOptions: validateCanvasOptions,
     extendMarkdownPipeline: (pipeline, context) => {
@@ -148,6 +150,45 @@ export function canvas(options: CanvasOptions = {}) {
       }),
     ],
   });
+}
+
+function resolveCanvasOutputDependencies(
+  html: string,
+  manifest: { readonly bySlug: ReadonlyMap<string, unknown> },
+): readonly (
+  | { readonly type: "file"; readonly path: string }
+  | { readonly type: "content"; readonly slug: string }
+  | { readonly type: "global" }
+)[] {
+  if (!html.includes("data-canvas=")) return [];
+  const files = new Set<string>();
+  for (const match of html.matchAll(/data-canvas="([^"]+)"/g)) {
+    const source = match[1];
+    if (source && source !== "inline") files.add(source);
+  }
+  const slugs = new Set<string>();
+  let unresolved = false;
+  for (const match of html.matchAll(/data-canvas-note="([^"]*)"/g)) {
+    const encoded = match[1] ?? "";
+    let slug = encoded;
+    try {
+      slug = decodeURIComponent(encoded);
+    } catch {
+      unresolved = true;
+      continue;
+    }
+    if (manifest.bySlug.has(slug)) slugs.add(slug);
+    else unresolved = true;
+  }
+  if (unresolved || html.includes("rr-canvas-file-unresolved")) {
+    return [{ type: "global" }];
+  }
+  return [
+    ...[...files]
+      .sort()
+      .map((filePath) => ({ type: "file" as const, path: filePath })),
+    ...[...slugs].sort().map((slug) => ({ type: "content" as const, slug })),
+  ];
 }
 
 function validateCanvasOptions(

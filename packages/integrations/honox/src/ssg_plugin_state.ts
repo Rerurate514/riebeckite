@@ -8,6 +8,7 @@ import type {
   SsgOutputChangeSet,
   SsgOutputMetrics,
 } from "./ssg/types.js";
+import type { ResolvedHonoxApplication } from "./vite_runner_helpers.js";
 
 type ToSsgOptions = NonNullable<Parameters<typeof toSSG>[2]>;
 
@@ -27,6 +28,11 @@ export type PendingOutputCache = {
   publicDir: string | false | undefined;
   configFile: string | undefined;
   publicationFingerprint?: string;
+  publicationSnapshot?: {
+    readonly entries: readonly unknown[];
+    readonly redirects: readonly unknown[];
+    readonly outputs: readonly unknown[];
+  };
   outputPlanInput: {
     inventory: SsgOutputChangeSet["affected"];
     affectedPaths: ReadonlySet<string>;
@@ -46,11 +52,26 @@ export type SsgPluginLogger = {
   info(message: string): void;
 };
 
+type RestoredConfig = {
+  mode: "production";
+  root: string;
+  build: { outDir: string };
+  publicDir: string;
+  configFile: string;
+  application: ResolvedHonoxApplication;
+  bundleDirectory: string;
+  bundleFingerprint: string;
+  bundleConfigFingerprint: string;
+  appFingerprint: string;
+  previousOutputCache: OutputCacheState;
+};
+
 export interface SsgPluginState {
+  viteBuildStartedAt?: number;
   virtualId: string;
   resolvedVirtualId: string;
   entry: string;
-  resolvedConfig: ResolvedConfig | undefined;
+  resolvedConfig: ResolvedConfig | RestoredConfig | undefined;
   publicationOutputDirectory: string | undefined;
   clientOutputDirectory: string | undefined;
   artifactWriter: BuildArtifactWriter | undefined;

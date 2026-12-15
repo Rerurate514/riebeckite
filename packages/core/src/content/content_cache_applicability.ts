@@ -101,6 +101,12 @@ export function getContractDependencyFingerprint(
 ): string | undefined {
   if (!context) return undefined;
   try {
+    if (
+      !contract.contentDependencyFingerprint &&
+      !contract.environmentFingerprint
+    ) {
+      return hash(stableStringify({ content: null, environment: null }));
+    }
     const content = contract.contentDependencyFingerprint?.(context);
     if (contract.contentDependencyFingerprint && content === undefined)
       return undefined;

@@ -1,0 +1,12 @@
+      - name: Encrypt content objects for the next checkout
+        if: steps.content-key.outputs.key != '' && steps.content-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          CACHE_SECRET: ${{ secrets.RIEBECKITE_CONTENT_CACHE_SECRET }}
+        run: |
+          git -C content ls-tree -r HEAD | awk '$2 == "blob" {print $3}' | sort -u |
+            git -C content pack-objects --window=0 --stdout |
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+              --compress-algo none 3<<< "$CACHE_SECRET" > "$RUNNER_TEMP/content.pack.tmp"
+          mv "$RUNNER_TEMP/content.pack.tmp" "$RUNNER_TEMP/content.pack.gpg"

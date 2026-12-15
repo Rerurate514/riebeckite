@@ -55,6 +55,8 @@ export async function startSsgBuild(
 ): Promise<void> {
   const config = state.resolvedConfig;
   if (!config || config.mode === "client") return;
+  if (process.env.RIEBECKITE_SSG_METRICS_FILE)
+    state.viteBuildStartedAt = performance.now();
   state.outputChecksums.clear();
   if (!state.publicationOutputDirectory) {
     throw new Error(

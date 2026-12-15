@@ -1,15 +1,7 @@
-import rehypeFormat from "rehype-format";
-import rehypeKatex from "rehype-katex";
-import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
-import rehypeSlug from "rehype-slug";
 import rehypeStringify from "rehype-stringify";
-import remarkFrontmatter from "remark-frontmatter";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
-import remarkRehype from "remark-rehype";
-import { unified } from "unified";
+import { type Processor, unified } from "unified";
 import type { Node } from "unist";
 import type { VFile } from "vfile";
 import { matter } from "vfile-matter";
@@ -24,6 +16,7 @@ import {
   normalizeMarkdownImages,
   resolveContentAssetUrl,
 } from "./content/markdown_image.js";
+import { nativeEngine } from "./content/native_engine.js";
 import { normalizeMarkdownLinks } from "./markdown_links.js";
 import { markdownSanitizeSchema } from "./markdown_sanitize_schema.js";
 import { noopObservability } from "./observability.js";
@@ -42,6 +35,46 @@ import type {
 } from "./types/plugin_pipeline.js";
 import type { PostContent, PostFrontmatter } from "./types/post_content.js";
 import { createUiLabelContext } from "./types/ui_labels.js";
+
+function loadMarkdownPlugins() {
+  return Promise.all([
+    import("remark-frontmatter"),
+    import("remark-math"),
+    import("remark-gfm"),
+    import("remark-rehype"),
+    import("rehype-raw"),
+    import("rehype-katex"),
+    import("rehype-format"),
+    import("rehype-slug"),
+  ]);
+}
+
+let markdownPlugins: ReturnType<typeof loadMarkdownPlugins> | undefined;
+
+export function useNativeMarkdown(this: Processor) {
+  const engine = nativeEngine();
+  const parse = this.parser;
+  if (!engine || !parse) return;
+  const extensions = () => [
+    ...(this.data("micromarkExtensions") ?? []),
+    ...(this.data("fromMarkdownExtensions") ?? []),
+  ];
+  const defaults = extensions();
+  this.parser = (source, file) => {
+    const current = extensions();
+    if (
+      current.length === defaults.length &&
+      current.every((item, i) => defaults[i] === item) &&
+      !this.data("settings") &&
+      source.isWellFormed()
+    ) {
+      const tree = engine.parseMarkdown(source);
+      if (tree) return JSON.parse(tree);
+    }
+    return parse(source, file);
+  };
+}
+
 export async function executeWithEmbedStateImpl(
   m: PipelineContext,
   markDownContent: string,
@@ -56,6 +89,7 @@ export async function executeWithEmbedStateImpl(
     : m.options.contentSource;
 
   const sourceSlug = context.sourceSlug;
+  let computedCacheKey: string | undefined;
   if (
     embedDepth === 0 &&
     m.persistentCache &&
@@ -81,6 +115,7 @@ export async function executeWithEmbedStateImpl(
           markDownContent,
         ),
       });
+      computedCacheKey = cacheKey;
 
       const lookup = await (
         m.options.observability ?? noopObservability
@@ -97,6 +132,7 @@ export async function executeWithEmbedStateImpl(
         );
         if (!invalidDependency) {
           m.reportContentDependencies(sourceSlug, lookup.entry.dependencies);
+          m.options.onContentCacheKeyUsed?.(sourceSlug, cacheKey);
           m.options.observability?.tracer?.event("persistentContentCache.hit", {
             key: cacheKey,
             slug: sourceSlug,
@@ -132,6 +168,17 @@ export async function executeWithEmbedStateImpl(
     }
   }
 
+  markdownPlugins ??= loadMarkdownPlugins();
+  const [
+    { default: remarkFrontmatter },
+    { default: remarkMath },
+    { default: remarkGfm },
+    { default: remarkRehype },
+    { default: rehypeRaw },
+    { default: rehypeKatex },
+    { default: rehypeFormat },
+    { default: rehypeSlug },
+  ] = await markdownPlugins;
   const processor = unified();
   const plugins = m.resolvePlugins();
   const markdown = plugins.reduce(
@@ -147,6 +194,7 @@ export async function executeWithEmbedStateImpl(
   });
   m.use(processor, remarkMath);
   m.use(processor, remarkGfm);
+  m.use(processor, useNativeMarkdown);
 
   const markdownPipelineContext: MarkdownPipelineContext = {
     sourceSlug: context.sourceSlug,
@@ -171,18 +219,27 @@ export async function executeWithEmbedStateImpl(
     markdownPipelineContext.uiLabels,
   );
 
+  const observability = m.options.observability ?? noopObservability;
   for (const plugin of plugins) {
     for (const remarkPlugin of plugin.remarkPlugins ?? []) {
       m.use(processor, remarkPlugin);
     }
-    plugin.extendMarkdownPipeline?.(
-      {
-        use: (pipelinePlugin, options) => {
-          m.use(processor, pipelinePlugin, options);
+    if (plugin.extendMarkdownPipeline) {
+      const pluginContext: MarkdownPipelineContext = m.isBuildTime
+        ? {
+            ...markdownPipelineContext,
+            cache: m.cacheFor(plugin, observability),
+          }
+        : markdownPipelineContext;
+      plugin.extendMarkdownPipeline(
+        {
+          use: (pipelinePlugin, options) => {
+            m.use(processor, pipelinePlugin, options);
+          },
         },
-      },
-      markdownPipelineContext,
-    );
+        pluginContext,
+      );
+    }
   }
 
   const componentContext = {
@@ -224,14 +281,22 @@ export async function executeWithEmbedStateImpl(
     for (const rehypePlugin of plugin.rehypePlugins ?? []) {
       m.use(processor, rehypePlugin);
     }
-    plugin.extendHtmlPipeline?.(
-      {
-        use: (pipelinePlugin, options) => {
-          m.use(processor, pipelinePlugin, options);
+    if (plugin.extendHtmlPipeline) {
+      const pluginContext: MarkdownPipelineContext = m.isBuildTime
+        ? {
+            ...markdownPipelineContext,
+            cache: m.cacheFor(plugin, observability),
+          }
+        : markdownPipelineContext;
+      plugin.extendHtmlPipeline(
+        {
+          use: (pipelinePlugin, options) => {
+            m.use(processor, pipelinePlugin, options);
+          },
         },
-      },
-      markdownPipelineContext,
-    );
+        pluginContext,
+      );
+    }
   }
 
   const hastTransforms = plugins.flatMap(
@@ -276,37 +341,19 @@ export async function executeWithEmbedStateImpl(
   if (
     embedDepth === 0 &&
     m.persistentCache &&
-    m.pipelineFingerprint &&
     sourceSlug &&
     dependencyTracker &&
-    m.options.config
+    computedCacheKey !== undefined
   ) {
-    const cacheable = isPersistentlyCacheable(
-      sourceSlug,
-      m.options.config,
-      markDownContent,
-    );
-    if (cacheable.cacheable) {
-      const frontmatter = extractFrontmatter(markDownContent);
-      const cacheKey = computeContentCacheKey({
-        slug: sourceSlug,
-        source: markDownContent,
-        frontmatter,
-        pipelineFingerprint: m.contentPipelineFingerprint(
-          sourceSlug,
-          markDownContent,
-        ),
-      });
-
-      const dependencies = dependencyTracker.dependencies();
-      const entry = {
-        schemaVersion: CONTENT_CACHE_SCHEMA_VERSION,
-        key: cacheKey,
-        dependencies,
-        value: result,
-      };
-      await m.persistentCache.set(cacheKey, entry);
-    }
+    const dependencies = dependencyTracker.dependencies();
+    const entry = {
+      schemaVersion: CONTENT_CACHE_SCHEMA_VERSION,
+      key: computedCacheKey,
+      dependencies,
+      value: result,
+    };
+    await m.persistentCache.set(computedCacheKey, entry);
+    m.options.onContentCacheKeyUsed?.(sourceSlug, computedCacheKey);
   }
 
   return result;

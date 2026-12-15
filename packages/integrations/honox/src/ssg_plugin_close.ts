@@ -4,6 +4,7 @@ import {
   findOversizedAssets,
   formatBytes,
 } from "./ssg/build_output.js";
+import { saveClientBuildCache } from "./ssg/client_build_cache.js";
 import {
   fingerprintDirectory,
   fingerprintOutputDirectory,
@@ -15,11 +16,14 @@ import {
   measureSync,
   writeSsgOutputMetrics,
 } from "./ssg/runtime_metrics.js";
+import { parseSsgShard, writeShardManifest } from "./ssg/shard.js";
 import {
   assertRequiredOutputsWereGenerated,
   writePublicationMarker,
+  writePublicationSnapshotFile,
 } from "./ssg_plugin_helpers.js";
 import type { SsgPluginLogger, SsgPluginState } from "./ssg_plugin_state.js";
+import type { ResolvedHonoxApplication } from "./vite_runner.js";
 
 export async function closeSsgBundle(
   plugin: SsgPluginLogger,
@@ -27,9 +31,8 @@ export async function closeSsgBundle(
 ): Promise<void> {
   if (!state.resolvedConfig) return;
   if (state.resolvedConfig.mode === "client") return;
-  const { buildOutputPlan, compareOutputPlan } = await import(
-    "@riebeckite/core"
-  );
+  const { buildOutputPlan, compareOutputPlan, resolveContentBuildStatePath } =
+    await import("@riebeckite/core");
   const outputDirectory = state.publicationOutputDirectory;
   if (!outputDirectory) {
     throw new Error(
@@ -117,6 +120,17 @@ export async function closeSsgBundle(
       0,
       process.memoryUsage().rss - outputPlanRssBefore,
     );
+    const shard = parseSsgShard();
+    if (shard) {
+      await writeShardManifest(
+        outputCache.outDir,
+        shard,
+        Object.keys(finalOutputInventory),
+      );
+      await state.artifactWriter.publish();
+      published = true;
+      return;
+    }
     assertRequiredOutputsWereGenerated(outputPlanComparison);
     const publicDir = outputCache.publicDir;
     outputCache.state.publicDirectory = publicDir
@@ -141,14 +155,47 @@ export async function closeSsgBundle(
         }`,
       );
     }
+    if (
+      "plugins" in state.resolvedConfig &&
+      outputCache.state.bundleFingerprint &&
+      outputCache.configFile &&
+      outputCache.state.clientManifestFingerprint
+    ) {
+      await saveClientBuildCache({
+        root: state.resolvedConfig.root,
+        sourceDirectory: outputCache.outDir,
+        buildPaths: outputCache.outputPlanInput.viteClientAssetPaths,
+        bundleFingerprint: outputCache.state.bundleFingerprint,
+        configFile: outputCache.configFile,
+      });
+    }
     await state.artifactWriter.publish();
     published = true;
-    await writePublicationMarker({
+    const markerCompletedAt = await writePublicationMarker({
       root: state.resolvedConfig.root,
       outputDirectory,
       publicationFingerprint: outputCache.publicationFingerprint,
       artifactFingerprint,
       warn: (message) => plugin.warn(message),
+    });
+    const application: ResolvedHonoxApplication | undefined =
+      "plugins" in state.resolvedConfig
+        ? state.resolvedConfig.plugins
+            .find((plugin) => plugin.name === "riebeckite-host-integration")
+            ?.api?.getApplication()
+        : state.resolvedConfig.application;
+    if (!application || application.config.content.source) return;
+    await writePublicationSnapshotFile({
+      root: state.resolvedConfig.root,
+      contentStatePath: resolveContentBuildStatePath(
+        application.config,
+        application.contentRoot,
+      ),
+      contentRoot: application.contentRoot,
+      configFile: application.configFile,
+      markerCompletedAt,
+      publicationFingerprint: outputCache.publicationFingerprint,
+      snapshot: outputCache.publicationSnapshot,
     });
   } finally {
     if (!published) await state.artifactWriter?.discard();

@@ -1,0 +1,23 @@
+[package]
+name = "riebeckite-engine"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+blake3 = { version = "1", features = ["pure"] }
+markdown = { version = "1", features = ["serde"] }
+napi = { version = "2", default-features = false, features = ["napi8"] }
+napi-derive = "2"
+rayon = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+strip = true
+lto = "thin"

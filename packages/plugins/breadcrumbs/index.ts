@@ -9,7 +9,7 @@ import {
 import {
   buildBreadcrumbItems,
   createPublicLocationIndex,
-  type PublicLocationIndex,
+  outputLocationIndex,
   resolveIndexedPublicFolderLocation,
 } from "./src/breadcrumbs.js";
 import { resolveBreadcrumbsOptions } from "./src/options.js";
@@ -102,42 +102,6 @@ export function breadcrumbs(options: BreadcrumbsOptions = {}) {
   });
 }
 
-type CachedPublicLocationIndex = {
-  publicEntries: ContentManifest["publicEntries"];
-  folderLocations: ContentManifest["folderLocations"];
-  publicEntriesLength: number;
-  folderLocationsSize: number;
-  index: PublicLocationIndex;
-};
-
-const outputLocationIndexes = new WeakMap<
-  ContentManifest,
-  CachedPublicLocationIndex
->();
-
-function outputLocationIndex(manifest: ContentManifest): PublicLocationIndex {
-  const cached = outputLocationIndexes.get(manifest);
-  if (
-    cached &&
-    cached.publicEntries === manifest.publicEntries &&
-    cached.folderLocations === manifest.folderLocations &&
-    cached.publicEntriesLength === manifest.publicEntries.length &&
-    cached.folderLocationsSize === manifest.folderLocations.size
-  ) {
-    return cached.index;
-  }
-
-  const index = createPublicLocationIndex(manifest);
-  outputLocationIndexes.set(manifest, {
-    publicEntries: manifest.publicEntries,
-    folderLocations: manifest.folderLocations,
-    publicEntriesLength: manifest.publicEntries.length,
-    folderLocationsSize: manifest.folderLocations.size,
-    index,
-  });
-  return index;
-}
-
 function breadcrumbOutputDependencies(
   entry: ContentManifestEntry,
   manifest: ContentManifest,
@@ -151,10 +115,11 @@ function breadcrumbOutputDependencies(
     if (location.type === "content") {
       dependencies.push({ type: "public-location", pathname });
     } else if (location.type === "generated") {
-      const folder = [...manifest.folderLocations.values()].find(
-        (candidate) => candidate.pathname === location.pathname,
-      )?.folder;
-      if (folder) dependencies.push({ type: "folder", folder });
+      dependencies.push({
+        type: "derived-query",
+        id: `breadcrumbs:${pathname}`,
+        fingerprint: location.pathname,
+      });
     }
   }
   return dependencies;

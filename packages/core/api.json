@@ -2696,6 +2696,11 @@
       "type": false
     },
     {
+      "name": "RemoteCacheConfig",
+      "value": false,
+      "type": true
+    },
+    {
       "name": "RenderableFeedEntry",
       "value": false,
       "type": true

@@ -50,7 +50,7 @@
     "@riebeckite/ui": "workspace:*",
     "esbuild": "catalog:",
     "hono": "catalog:",
-    "honox": "0.1.62",
+    "honox": "0.1.63",
     "vite": "catalog:"
   },
   "peerDependencies": {
@@ -67,13 +67,18 @@
     "tsx": "^4.22.4"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "executableFiles": [
+      "native/bin/riebeckite-inventory"
+    ]
   },
   "files": [
     "LICENSE",
     "README.md",
     "README_ja.md",
     "dist",
+    "native/bin",
+    "render_worker.mjs",
     "style.css"
   ],
   "scripts": {

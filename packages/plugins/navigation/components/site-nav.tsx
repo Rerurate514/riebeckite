@@ -1,6 +1,12 @@
 import { useSiteContext, useUiLabels } from "@riebeckite/ui";
+import { raw } from "hono/html";
+import { renderToString } from "hono/jsx/dom/server";
 import { navigationLabels } from "../src/labels.js";
-import { resolveSiteNavigation } from "../src/navigation.js";
+import {
+  isStaticNavigation,
+  resolveSiteNavigation,
+} from "../src/navigation.js";
+import { navigationTargets, normalizePath } from "../src/navigation_targets.js";
 import type { NavigationItem } from "../src/types.js";
 
 export type SiteNavProps = {
@@ -39,13 +45,11 @@ export type MobileSiteNavProps = SiteNavProps & {
 export function SiteNav(props: SiteNavProps) {
   const site = useSiteContext();
   const labels = useUiLabels(navigationLabels);
-  const navigation = site
-    ? resolveSiteNavigation(
-        site.config,
-        site.manifest,
-        props.language ?? site.language,
-      )
-    : null;
+  const language = props.language ?? site?.language;
+  const navigation =
+    site && !props.items
+      ? resolveSiteNavigation(site.config, site.manifest, language)
+      : null;
   const placement = props.placement ?? "primary";
   const items = (props.items ?? navigation?.[placement] ?? []).filter(
     (item) => !props.omitHome || item.href !== "/",
@@ -59,8 +63,7 @@ export function SiteNav(props: SiteNavProps) {
     >
       <NavigationItems
         items={items}
-        path={path}
-        language={props.language ?? site?.language}
+        path={normalizePath(path, language)}
         localizeHref={props.localizeHref}
       />
     </nav>
@@ -81,22 +84,52 @@ export function MobileSiteNav(props: MobileSiteNavProps) {
 type NavigationItemsProps = {
   readonly items: readonly NavigationItem[];
   readonly path: string;
-  readonly language?: string;
   readonly localizeHref?: (href: string) => string;
   readonly nested?: boolean;
 };
 
+const inactiveItems = new WeakMap<NavigationItem, ReturnType<typeof raw>>();
+
+function containsActive(
+  items: readonly NavigationItem[],
+  path: string,
+): boolean {
+  const targets = navigationTargets(items);
+  if (targets.has(path)) return true;
+  for (let i = path.indexOf("/", 1); i !== -1; i = path.indexOf("/", i + 1)) {
+    if (i > 1 && targets.has(path.slice(0, i))) return true;
+  }
+  return false;
+}
+
 function NavigationItems(props: NavigationItemsProps) {
+  const reuse = !props.localizeHref && isStaticNavigation();
   return (
     <ul class={props.nested ? "rb-nav__list rb-nav__children" : "rb-nav__list"}>
-      {props.items.map((item) => (
-        <NavigationItemView
-          item={item}
-          path={props.path}
-          language={props.language}
-          localizeHref={props.localizeHref}
-        />
-      ))}
+      {props.items.map((item) => {
+        const active = item.href ? isActive(item.href, props.path) : false;
+        if (
+          !reuse ||
+          active ||
+          (item.children && containsActive(item.children, props.path))
+        ) {
+          return <NavigationItemView {...props} item={item} active={active} />;
+        }
+        let html = inactiveItems.get(item);
+        if (!html) {
+          html = raw(
+            renderToString(
+              <NavigationItemView
+                item={item}
+                path={props.path}
+                active={false}
+              />,
+            ),
+          );
+          inactiveItems.set(item, html);
+        }
+        return html;
+      })}
     </ul>
   );
 }
@@ -104,13 +137,12 @@ function NavigationItems(props: NavigationItemsProps) {
 type NavigationItemViewProps = {
   readonly item: NavigationItem;
   readonly path: string;
-  readonly language?: string;
+  readonly active: boolean;
   readonly localizeHref?: (href: string) => string;
 };
 
 function NavigationItemView(props: NavigationItemViewProps) {
-  const { item, path, language, localizeHref } = props;
-  const active = item.href ? isActive(item.href, path, language) : false;
+  const { item, path, active, localizeHref } = props;
   const href = item.href ? (localizeHref?.(item.href) ?? item.href) : undefined;
 
   return (
@@ -146,7 +178,6 @@ function NavigationItemView(props: NavigationItemViewProps) {
         <NavigationItems
           items={item.children}
           path={path}
-          language={language}
           localizeHref={localizeHref}
           nested
         />
@@ -155,24 +186,11 @@ function NavigationItemView(props: NavigationItemViewProps) {
   );
 }
 
-function isActive(href: string, path: string, language?: string): boolean {
+function isActive(href: string, current: string): boolean {
   if (!href.startsWith("/")) return false;
   const target = normalizePath(href);
-  const current = normalizePath(stripLanguagePrefix(path, language));
   if (target === "/") return current === target;
   return current === target || current.startsWith(`${target}/`);
-}
-
-function normalizePath(path: string): string {
-  return path.replace(/\/+$/, "") || "/";
-}
-
-function stripLanguagePrefix(path: string, language?: string): string {
-  if (!language) return path;
-  if (path === `/${language}`) return "/";
-  const prefix = `/${language}/`;
-  if (path.startsWith(prefix)) return path.slice(language.length + 1);
-  return path;
 }
 
 function joinClassNames(...classNames: Array<string | undefined>): string {

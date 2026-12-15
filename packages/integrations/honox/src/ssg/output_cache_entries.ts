@@ -1,9 +1,14 @@
-import { lstat } from "node:fs/promises";
-import { join } from "node:path";
+import { constants } from "node:fs";
+import { copyFile, lstat } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { runConcurrent } from "./concurrency.js";
+import { nativeInventory } from "./native_inventory.js";
 import {
   assertSafeLogicalOutputPath,
   ensureOutputCacheEntriesDirectory,
+  isSafeCacheFileTarget,
   isSafeLogicalOutputPath,
+  isSafeOutputCacheDirectory,
   isSafeOutputCacheEntriesDirectory,
   outputCacheEntriesPath,
   outputCacheEntryName,
@@ -20,6 +25,26 @@ import {
 import { isChecksum } from "./output_cache_validate.js";
 import { measure } from "./runtime_metrics.js";
 
+export async function prepareColdCache(outputCachePath: string) {
+  const directory = outputCacheEntriesPath(outputCachePath);
+  if (
+    !(await isSafeOutputCacheDirectory(dirname(outputCachePath))) ||
+    !(await isSafeCacheFileTarget(outputCachePath)) ||
+    !(await ensureOutputCacheEntriesDirectory(directory))
+  )
+    return;
+  return async (source: string, outputPath: string, checksum: string) => {
+    assertSafeLogicalOutputPath(outputPath);
+    const cachePath = outputCacheEntryName(outputPath);
+    await copyFile(
+      source,
+      join(directory, cachePath),
+      constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL,
+    );
+    return { cachePath, checksum };
+  };
+}
+
 export async function saveOutputCacheEntries(
   directory: string,
   outputDirectory: string,
@@ -27,9 +52,10 @@ export async function saveOutputCacheEntries(
   finalOutputInventory: Readonly<Record<string, string>> | undefined,
   timingsMs: Record<string, number> | undefined,
 ): Promise<Record<string, OutputCacheEntry>> {
-  await ensureOutputCacheEntriesDirectory(directory);
-  const entries: Record<string, OutputCacheEntry> = {};
-  for (const outputPath of Object.keys(outputs).sort()) {
+  const created = await ensureOutputCacheEntriesDirectory(directory);
+  const sortedPaths = Object.keys(outputs).sort();
+  const resolved = new Map<string, OutputCacheEntry>();
+  await runConcurrent(sortedPaths, 24, async (outputPath) => {
     assertSafeLogicalOutputPath(outputPath);
     const existing = outputs[outputPath];
     if (existing.cachePath && existing.checksum) {
@@ -39,35 +65,55 @@ export async function saveOutputCacheEntries(
       ) {
         throw new Error(`Invalid SSG output cache entry: ${outputPath}`);
       }
-      const cached = await existingOutputCacheEntry(
-        existing,
-        join(directory, existing.cachePath),
-      );
-      if (cached) {
-        entries[outputPath] = cached;
-        continue;
+      if (!created) {
+        const cached = await existingOutputCacheEntry(
+          existing,
+          join(directory, existing.cachePath),
+        );
+        if (cached) {
+          resolved.set(outputPath, cached);
+          return;
+        }
       }
     }
     const source = resolveOutputCacheFile(outputDirectory, outputPath);
     const cachePath = outputCacheEntryName(outputPath);
     const destination = join(directory, cachePath);
-    await replaceOutputCacheEntry(source, destination, timingsMs);
+    if (created) {
+      await measure(timingsMs, "outputCacheEntryCopy", () =>
+        copyFile(
+          source,
+          destination,
+          constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL,
+        ),
+      );
+    } else {
+      await replaceOutputCacheEntry(source, destination, timingsMs);
+    }
     const checksum = finalOutputInventory?.[outputPath];
     if (!checksum) {
       const cachedChecksum = await checksumFile(destination);
       if (!cachedChecksum) {
         throw new Error(`Could not checksum cached output: ${outputPath}`);
       }
-      entries[outputPath] = await withOutputCacheEntryStat(
-        { cachePath, checksum: cachedChecksum },
-        destination,
+      resolved.set(
+        outputPath,
+        await withOutputCacheEntryStat(
+          { cachePath, checksum: cachedChecksum },
+          destination,
+        ),
       );
-      continue;
+      return;
     }
-    entries[outputPath] = await withOutputCacheEntryStat(
-      { cachePath, checksum },
-      destination,
+    resolved.set(
+      outputPath,
+      await withOutputCacheEntryStat({ cachePath, checksum }, destination),
     );
+  });
+  const entries: Record<string, OutputCacheEntry> = {};
+  for (const outputPath of sortedPaths) {
+    const entry = resolved.get(outputPath);
+    if (entry) entries[outputPath] = entry;
   }
   return entries;
 }
@@ -99,6 +145,10 @@ export async function validateOutputCacheEntries(
     const directory = outputCacheEntriesPath(outputCachePath);
     if (!(await isSafeOutputCacheEntriesDirectory(directory))) return false;
     const entriesToValidate = Object.entries(entries);
+    const inventory =
+      process.env.GITHUB_ACTIONS === "true"
+        ? await nativeInventory(directory)
+        : undefined;
     let nextEntryIndex = 0;
     let valid = true;
     const validateEntry = async (): Promise<void> => {
@@ -114,6 +164,15 @@ export async function validateOutputCacheEntries(
           valid = false;
           return;
         }
+        if (inventory) {
+          if (inventory[entry.cachePath] !== entry.checksum) {
+            valid = false;
+            return;
+          }
+          if (entry.size !== undefined && entry.modifiedAtMs !== undefined) {
+            continue;
+          }
+        }
         const path = resolveOutputCacheFile(directory, entry.cachePath);
         const info = await lstat(path).catch(() => undefined);
         if (!info?.isFile() || info.isSymbolicLink()) {
@@ -123,11 +182,12 @@ export async function validateOutputCacheEntries(
         if (entry.size === info.size && entry.modifiedAtMs === info.mtimeMs) {
           continue;
         }
-        if (
+        const checksum =
+          inventory?.[entry.cachePath] ??
           (await measure(timingsMs, "outputCacheEntryChecksum", () =>
             checksumFile(path),
-          )) !== entry.checksum
-        ) {
+          ));
+        if (checksum !== entry.checksum) {
           valid = false;
           return;
         }

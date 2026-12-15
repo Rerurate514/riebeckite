@@ -125,7 +125,7 @@ A normal run does the following:
 
 1. Validates the version, the pending change entries, and the absence of the tag.
 2. Bumps every public package with `scripts/bump_version.mjs`.
-3. Builds the packages with `pnpm build:packages`.
+3. Builds the packages with `pnpm build:packages` and the Linux x64 Node-API engine, checksum helper, and WebAssembly content module with `pnpm build:native`. Run releases on Linux x64 with glibc, a C compiler for bundled SQLite, and `rustup`. The Rust toolchain and musl and WebAssembly targets are pinned in `packages/integrations/honox/native/rust-toolchain.toml`. Site authors do not need Rust.
 4. Regenerates the scaffold golden snapshots and runs the repository checks.
 5. Compares every package's published files with `release-artifacts.json` and stops when a changed package is missing from the pending change entries.
 6. Queries npm for the packages already published at that version.

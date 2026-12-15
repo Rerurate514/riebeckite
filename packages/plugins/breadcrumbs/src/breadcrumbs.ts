@@ -27,6 +27,44 @@ type BuildBreadcrumbItemsArgs = {
   locations?: PublicLocationIndex;
 };
 
+type CachedPublicLocationIndex = {
+  publicEntries: ContentManifest["publicEntries"];
+  folderLocations: ContentManifest["folderLocations"];
+  publicEntriesLength: number;
+  folderLocationsSize: number;
+  index: PublicLocationIndex;
+};
+
+const outputLocationIndexes = new WeakMap<
+  ContentManifest,
+  CachedPublicLocationIndex
+>();
+
+export function outputLocationIndex(
+  manifest: ContentManifest,
+): PublicLocationIndex {
+  const cached = outputLocationIndexes.get(manifest);
+  if (
+    cached &&
+    cached.publicEntries === manifest.publicEntries &&
+    cached.folderLocations === manifest.folderLocations &&
+    cached.publicEntriesLength === manifest.publicEntries.length &&
+    cached.folderLocationsSize === manifest.folderLocations.size
+  ) {
+    return cached.index;
+  }
+
+  const index = createPublicLocationIndex(manifest);
+  outputLocationIndexes.set(manifest, {
+    publicEntries: manifest.publicEntries,
+    folderLocations: manifest.folderLocations,
+    publicEntriesLength: manifest.publicEntries.length,
+    folderLocationsSize: manifest.folderLocations.size,
+    index,
+  });
+  return index;
+}
+
 export function createPublicLocationIndex(
   manifest: ContentManifest,
 ): PublicLocationIndex {

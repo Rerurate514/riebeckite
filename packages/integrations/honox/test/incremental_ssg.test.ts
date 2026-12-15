@@ -14,6 +14,7 @@ import {
 import path from "node:path";
 import { test } from "node:test";
 import { loadContentBuildState } from "@riebeckite/core";
+import { computeContentTreeFingerprint } from "../src/ssg_plugin_helpers.js";
 import {
   buildSite,
   cachePath,
@@ -693,13 +694,14 @@ test("SSG emits standard Markdown images and tracks their file changes", async (
   );
 });
 
-test("SSG writes the publication build output marker", async (t) => {
+test("SSG writes a publication marker and snapshot for the site configuration", async (t) => {
   await mkdir(workParent, { recursive: true });
   const root = await mkdtemp(path.join(workParent, "publication-marker-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const site = path.join(root, "site");
   await createSite(site, {
     title: "Marker",
+    buildDirectory: path.join(site, ".riebeckite"),
     renderTag: "v1",
     noteCount: 1,
     editedNotes: [],
@@ -712,4 +714,18 @@ test("SSG writes the publication build output marker", async (t) => {
   ) as { outputDirectory?: string; publicationFingerprint?: string };
   assert.equal(marker.outputDirectory, distPath(site));
   assert.match(marker.publicationFingerprint ?? "", /^[a-f0-9]{64}$/u);
+  const snapshot = JSON.parse(
+    await readFile(
+      path.join(site, ".riebeckite", "build", "publication-snapshot.json"),
+      "utf8",
+    ),
+  );
+  assert.equal(snapshot.publicationFingerprint, marker.publicationFingerprint);
+  assert.equal(
+    snapshot.contentTreeFingerprint,
+    await computeContentTreeFingerprint(
+      path.join(site, "vault"),
+      path.join(site, "riebeckite.config.ts"),
+    ),
+  );
 });

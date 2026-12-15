@@ -68,6 +68,13 @@ type TrackedNote = {
 function createExcaliBrainRuntime(options: ExcaliBrainOptions) {
   const notes = new Map<string, TrackedNote>();
   const resolved = resolveExcaliBrainOptions(options);
+  const dependenciesBySlug = new Map<
+    string,
+    readonly (
+      | { readonly type: "content"; readonly slug: string }
+      | { readonly type: "global" }
+    )[]
+  >();
 
   return {
     track(slug: string, markdown: string): void {
@@ -77,6 +84,7 @@ function createExcaliBrainRuntime(options: ExcaliBrainOptions) {
       manifest: ContentManifest,
       _config?: ResolvedRiebeckiteConfig,
     ): void {
+      dependenciesBySlug.clear();
       for (const entry of manifest.publicEntries) {
         const hasFence = hasExcaliBrainPlaceholder(entry.html);
         if (!hasFence && !resolved.auto) continue;
@@ -94,6 +102,27 @@ function createExcaliBrainRuntime(options: ExcaliBrainOptions) {
             manifest.bySlug.get(candidate)?.publishing.routable ?? false,
         });
         if (!hasFence && graph.nodes.length === 0) continue;
+        const deps: (
+          | { readonly type: "content"; readonly slug: string }
+          | { readonly type: "global" }
+        )[] = [];
+        const hasVirtual = graph.nodes.some((node) => node.virtual);
+        if (hasVirtual) {
+          deps.push({ type: "global" });
+        } else {
+          const slugs = new Set<string>();
+          for (const node of graph.nodes) {
+            if (node.slug !== null && node.slug !== entry.slug) {
+              slugs.add(node.slug);
+            }
+          }
+          for (const targetSlug of [...slugs].sort()) {
+            deps.push({ type: "content", slug: targetSlug });
+          }
+        }
+        if (deps.length > 0) {
+          dependenciesBySlug.set(entry.slug, deps);
+        }
         const layout = layoutExcaliBrain(graph, options);
 
         const section = renderExcaliBrainSection({
@@ -110,6 +139,9 @@ function createExcaliBrainRuntime(options: ExcaliBrainOptions) {
         }
       }
     },
+    dependenciesFor(slug: string) {
+      return dependenciesBySlug.get(slug) ?? [];
+    },
   };
 }
 
@@ -124,7 +156,9 @@ export function excaliBrain(options: ExcaliBrainOptions = {}) {
       version: "excalibrain-v1",
       dependencyMode: "none",
     },
-    contentOutputDependencies: [{ type: "global" }],
+    resolveContentOutputDependencies: ({ entry }) =>
+      runtime.dependenciesFor(entry.slug),
+    manifestHookFastPathSafe: true,
     options,
     validateOptions: validateExcaliBrainOptions,
     extendHtmlPipeline: (pipeline) => {

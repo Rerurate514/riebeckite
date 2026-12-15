@@ -3,6 +3,7 @@ import type {
   ContentManifestEntry,
   ContentQuerySpec,
   Diagnostic,
+  OutputDependency,
 } from "@riebeckite/core";
 import { parseYaml, queryContentEntries } from "@riebeckite/core";
 import {
@@ -15,6 +16,7 @@ import type { QueryOptions, QuerySpec } from "./types.js";
 
 type QueryRuntime = {
   resolve(manifest: ContentManifest, diagnostics: Diagnostic[]): void;
+  dependenciesFor(slug: string): readonly OutputDependency[];
 };
 
 const KNOWN_KEYS = new Set([
@@ -29,17 +31,33 @@ const KNOWN_KEYS = new Set([
 ]);
 
 export function createQueryRuntime(options: QueryOptions): QueryRuntime {
+  const dependenciesBySlug = new Map<string, readonly OutputDependency[]>();
+
   return {
     resolve(manifest, diagnostics) {
+      dependenciesBySlug.clear();
       const entries = manifest.discoverableEntries;
       for (const entry of manifest.publicEntries) {
         if (!entry.html.includes(QUERY_ATTRIBUTE)) continue;
 
-        const html = replacePlaceholders(entry, entries, options, diagnostics);
+        const dependencies: OutputDependency[] = [];
+        const html = replacePlaceholders(
+          entry,
+          entries,
+          options,
+          diagnostics,
+          dependencies,
+        );
+        if (dependencies.length > 0) {
+          dependenciesBySlug.set(entry.slug, dependencies);
+        }
         if (html === entry.html) continue;
 
         entry.html = html;
       }
+    },
+    dependenciesFor(slug) {
+      return dependenciesBySlug.get(slug) ?? [];
     },
   };
 }
@@ -49,6 +67,7 @@ function replacePlaceholders(
   entries: readonly ContentManifestEntry[],
   options: QueryOptions,
   diagnostics: Diagnostic[],
+  dependencies: OutputDependency[],
 ): string {
   const pattern = createQueryPlaceholderPattern();
 
@@ -57,6 +76,7 @@ function replacePlaceholders(
     if (typeof parsed === "string") return parsed;
 
     const query = resolveQuery(parsed, options);
+    dependencies.push(queryOutputDependency(parsed, query));
     const excludeSelf = parsed.excludeSelf ?? options.excludeSelf ?? false;
     const pool = excludeSelf
       ? entries.filter((candidate) => candidate.slug !== entry.slug)
@@ -71,6 +91,46 @@ function replacePlaceholders(
     const selected = queryContentEntries(pool, querySpec);
     return renderQueryResult(selected, query);
   });
+}
+
+function queryOutputDependency(
+  spec: QuerySpec,
+  resolved: ReturnType<typeof resolveQuery>,
+): OutputDependency {
+  const properties = new Set<string>(["file.title", "file.permalink"]);
+  const filter = spec.filter as Record<string, unknown> | undefined;
+  if (filter && typeof filter === "object") {
+    for (const key of Object.keys(filter)) {
+      if (key === "tag" || key === "tags") properties.add("file.tags");
+      else if (key === "folder" || key === "path")
+        properties.add("file.folder");
+      else properties.add(normalizeQueryProperty(key));
+    }
+  }
+  const sort: unknown = spec.sort;
+  if (typeof sort === "string") {
+    properties.add(normalizeQueryProperty(sort.replace(/^-/, "")));
+  } else if (sort && typeof sort === "object" && "by" in sort) {
+    const by = (sort as { by?: unknown }).by;
+    if (typeof by === "string") properties.add(normalizeQueryProperty(by));
+  }
+  for (const column of resolved.columns) {
+    properties.add(normalizeQueryProperty(column));
+  }
+  return {
+    type: "content-query",
+    properties: [...properties].sort(),
+  };
+}
+
+function normalizeQueryProperty(field: string): string {
+  if (field === "title") return "file.title";
+  if (field === "permalink") return "file.permalink";
+  if (field === "tags" || field === "tag") return "file.tags";
+  if (field === "folder") return "file.folder";
+  if (field === "slug") return "file.slug";
+  if (field === "path") return "file.path";
+  return field;
 }
 
 function parseBlock(

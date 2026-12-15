@@ -16,5 +16,6 @@ export interface PipelineOptions {
     dependencies: readonly CachedContentDependency[],
   ): void;
   onPersistentContentCacheResult?(result: "hit" | "miss" | "bypass"): void;
+  onContentCacheKeyUsed?(slug: string, key: string): void;
   contentScopeFingerprint?: string;
 }

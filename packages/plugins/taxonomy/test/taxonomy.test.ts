@@ -18,6 +18,7 @@ import {
   selectTaxonomyModel,
   taxonomy,
 } from "../index.js";
+import { taxonomyPageOutputDependencies } from "../taxonomy_output.js";
 
 function source(files: Record<string, string>): ContentSource {
   return {
@@ -125,6 +126,52 @@ test("validates fallback locale handling in localized taxonomy terms", () => {
     ]),
     [["/en/tags/featured", ["a.en", "b.en"]]],
   );
+});
+
+test("tag pages track displayed related tags independently of other tags", async () => {
+  const { entries } = await manager(config()).getManifest();
+  const dependencies = (other: string, extra: string) => {
+    const { tags } = buildTaxonomyIndex(
+      entries.map((entry) => ({
+        ...entry,
+        tags: entry.slug === "alpha" ? ["featured", other] : [extra],
+      })),
+      resolveTaxonomyOptions(),
+    );
+    const featured = tags.find((tag) => tag.value === "featured");
+    assert.ok(featured);
+    return taxonomyPageOutputDependencies(featured, true);
+  };
+  const initial = dependencies("shared", "other");
+  assert.deepEqual(dependencies("shared", "unrelated"), initial);
+  assert.notDeepEqual(dependencies("new", "other"), initial);
+});
+
+test("shares the taxonomy index across pages but not across builds", async () => {
+  let calls = 0;
+  const shared = resolveConfig({
+    site: { title: "Test", baseUrl: "https://example.com" },
+    plugins: [
+      taxonomy({
+        resolveTitle: ({ value }) => {
+          calls++;
+          return value;
+        },
+      }),
+    ],
+  });
+  const content = manager(shared);
+  assert.ok(await content.resolvePage("/tags/featured"));
+  const initial = calls;
+  assert.ok(initial > 0);
+  assert.ok(await content.resolvePage("/tags"));
+  assert.equal(calls, initial);
+
+  const next = manager(shared, {
+    "alpha.md": taggedNotes["alpha.md"].replace("featured", "other"),
+  });
+  assert.equal(await next.resolvePage("/tags/featured"), null);
+  assert.ok(await next.resolvePage("/tags/other"));
 });
 
 test("emits one feed per term and format into the manifest", async () => {

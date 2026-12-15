@@ -100,7 +100,7 @@ test("the persist step pushes publication state to a dedicated branch", async (t
         RIEBECKITE_PUBLICATION_STATE: bashPath(stateFile),
         PUBLICATION_STATE_BRANCH: "publication-state",
         PUBLICATION_STATE_SHA: restoredSha,
-        GITHUB_REF_NAME: "main",
+        GITHUB_REF: "refs/heads/main",
       },
     });
     return result;

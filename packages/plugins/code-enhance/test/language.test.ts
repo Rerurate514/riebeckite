@@ -14,6 +14,19 @@ function fenced(language: string, code: string): string {
   return [`\`\`\`${language}`, code, "```"].join("\n");
 }
 
+test("prose keeps its markup before the first highlighted block", async () => {
+  const pipeline = new Pipeline(new Map(), new Map(), undefined, {
+    plugins: [codeEnhance()],
+  });
+  const prose = "A **short** paragraph.";
+  assert.equal(
+    (await pipeline.execute(prose)).html,
+    (await new Pipeline(new Map(), new Map()).execute(prose)).html,
+  );
+  const block = await pipeline.execute(fenced("js", "const value = 1"));
+  assert.match(block.html, /--shiki-light/);
+});
+
 test("normalizes capitalized fence languages to lowercase Shiki ids", async () => {
   const html = await render(fenced("Kotlin", "val answer = 42"));
   assert.ok(html.includes('data-language="kotlin"'));

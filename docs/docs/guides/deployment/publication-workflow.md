@@ -125,10 +125,12 @@ riebeckite publish run       [--execute] [--force] [--trigger <manual|scheduled|
 riebeckite publish approve   <slug...> [--all] [--by <name>]
 riebeckite publish revoke    <slug...> [--all]
 riebeckite publish record    --provider <name> [--state-file <path>]
-riebeckite publish gate      [--json] [--provider <name>] [--state-file <path>]
+riebeckite publish gate      [--json | --build] [--provider <name>] [--state-file <path>]
 ```
 
 `plan` and `status` are read-only. `validate` exits non-zero when the plan has an error or when the build artifact does not match the plan. `run` is a dry run unless `--execute` is present.
+
+`publish gate --build` checks the configuration, builds the site and verifies the resulting files and approvals in one process. It stops on the first failure and does not deploy. Use `publish gate` without `--build` to inspect an existing build with `--at` or `--json`.
 
 `--state-file <path>`, or the `RIEBECKITE_PUBLICATION_STATE` environment variable, overrides `publication/state.json`. This is for a site that keeps its durable state outside the checked-out tree. A missing file at an explicit path is a cold start; malformed state at an explicit path is an error, not a silent reset.
 
@@ -175,7 +177,7 @@ For GitHub Pages, the build must include the [[plugins/deploy|deploy plugin]]'s 
 - `push` to `main` and `workflow_dispatch` enter the same workflow. Add `publication.schedule` to run it for `publishAt`.
 - The `riebeckite-production` concurrency group allows one deploy at a time and never cancels an in-flight deployment.
 - The workflow fetches the branch head and stops when the checked-out commit is older, so a queued run cannot overwrite a newer deployment with stale content.
-- The generated workflow checks configuration, builds, and then runs `publish validate` and `publish gate` against the built output. It does not run a separate `publish plan` step or upload a plan artifact; a push always builds because application code may have changed, and scheduled or manual runs use the same workflow.
+- The generated workflow checks configuration, builds, and then runs `publish gate` to validate the output and check approvals. A push always builds because application code may have changed. Scheduled and manual runs use the same workflow.
 - Actual uploads use the host's action (`cloudflare/wrangler-action` here). `publish record` writes the successful snapshot to `RIEBECKITE_PUBLICATION_STATE` outside the worktree, and the workflow stores it on the `publication-state` branch with Git plumbing. The source branch is never committed to or pushed.
 - The same shape works with `actions/upload-pages-artifact` and `actions/deploy-pages` for GitHub Pages.
 

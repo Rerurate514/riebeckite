@@ -3,6 +3,7 @@ import path from "node:path";
 import type { ResolvedRiebeckiteConfig, Tracer } from "@riebeckite/core";
 import type { RiebeckiteConfigLoaderOptions } from "./config_loader.js";
 import { verifyClientBuildArtifacts } from "./ssg/build_output.js";
+import { canReuseCachedClientBuild } from "./ssg/client_build_cache.js";
 import { computeBundleFingerprint } from "./ssg/inventory.js";
 import { loadOutputCacheMetadata } from "./ssg/output_cache.js";
 
@@ -18,6 +19,7 @@ export type HonoxApplicationOptions = {
   onRestart?: () => void | Promise<void>;
   restartOnChange?: readonly string[];
   reuseClientBuild?: boolean;
+  application?: ResolvedHonoxApplication;
   bridgeToken?: string;
   outputDirectory?: string;
 };
@@ -75,21 +77,38 @@ export async function canReuseClientBuild(input: {
   readonly root: string;
   readonly outputDirectory: string;
 }): Promise<boolean> {
+  return (await resolveClientBuildSource(input)) !== undefined;
+}
+
+export async function resolveClientBuildSource(input: {
+  readonly root: string;
+  readonly outputDirectory: string;
+}): Promise<"dist" | "cache" | undefined> {
   const root = path.resolve(input.root);
   const cache = await loadOutputCacheMetadata(
     path.join(root, ".riebeckite", "ssg-output-cache.json"),
   );
-  if (!cache?.bundleFingerprint || !cache.configFile) return false;
-  if (
-    cache.bundleFingerprint !==
-    (await computeBundleFingerprint(root, cache.configFile))
-  ) {
-    return false;
+  let currentFingerprint: string | undefined;
+  if (cache?.bundleFingerprint && cache.configFile) {
+    currentFingerprint = await computeBundleFingerprint(root, cache.configFile);
+    if (
+      cache.bundleFingerprint === currentFingerprint &&
+      (await verifyClientBuildArtifacts({
+        outDir: input.outputDirectory,
+        expectedInventory: cache.finalOutputInventory ?? {},
+      }))
+    ) {
+      return "dist";
+    }
   }
-  return await verifyClientBuildArtifacts({
-    outDir: input.outputDirectory,
-    expectedInventory: cache.finalOutputInventory ?? {},
+  const cached = await canReuseCachedClientBuild({
+    root,
+    computeFingerprint: async (configFile) =>
+      currentFingerprint && configFile === cache?.configFile
+        ? currentFingerprint
+        : computeBundleFingerprint(root, configFile),
   });
+  return cached ? "cache" : undefined;
 }
 
 export async function reportSsgTimings(tracer: Tracer, metricsFile: string) {

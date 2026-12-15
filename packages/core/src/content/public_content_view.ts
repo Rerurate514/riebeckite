@@ -45,10 +45,26 @@ export type PublicContentView = {
 };
 
 const emptyEntries: readonly PublicContentEntry[] = Object.freeze([]);
+const staticViews = new WeakMap<
+  ContentManifest,
+  PublicContentView | undefined
+>();
+
+export function enableStaticContentViewCache(manifest: ContentManifest): void {
+  staticViews.set(manifest, undefined);
+}
 
 export function createPublicContentView(
   manifest: ContentManifest,
 ): PublicContentView {
+  const cached = staticViews.get(manifest);
+  if (cached) return cached;
+  const view = buildPublicContentView(manifest);
+  if (staticViews.has(manifest)) staticViews.set(manifest, view);
+  return view;
+}
+
+function buildPublicContentView(manifest: ContentManifest): PublicContentView {
   const routableEntries = manifest.entries.filter(
     (entry) => entry.publishing.routable,
   );

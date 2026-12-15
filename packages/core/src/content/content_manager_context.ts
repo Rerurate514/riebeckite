@@ -79,6 +79,7 @@ export interface ContentManagerContext {
   cacheManifestEntries: readonly ContentManifestEntry[];
   trackedContentDependencies: Map<string, readonly CachedContentDependency[]>;
   processedContentCacheFingerprints: Map<string, string | undefined>;
+  usedContentCacheKeys: Map<string, string>;
   processedContentDurations: Map<string, number>;
   provenance: BuildProvenance | undefined;
   formats: ContentFormatRegistry;

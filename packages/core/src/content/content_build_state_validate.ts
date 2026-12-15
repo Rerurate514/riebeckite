@@ -70,9 +70,32 @@ export function isContentBuildStateShape(
             typeof dependency.id === "string",
         ),
     ) &&
+    validDependents(value.dependents, value.entries) &&
     Object.values(value.contentIndex).every(
       (entry) => typeof entry === "string",
     )
+  );
+}
+
+function validDependents(index: unknown, entries: Record<string, unknown>) {
+  if (index === undefined) return true;
+  if (!isRecord(index)) return false;
+  const positions = new Map<string, number>();
+  for (const path of Object.keys(entries).sort()) {
+    const entry = entries[path] as ContentBuildState["entries"][string];
+    for (const dep of entry.dependencies) {
+      const key = `${dep.kind}:${dep.id}`;
+      const paths = index[key];
+      const i = positions.get(key) ?? 0;
+      if (!Array.isArray(paths)) return false;
+      if (i && paths[i - 1] === path) continue;
+      if (paths[i] !== path) return false;
+      positions.set(key, i + 1);
+    }
+  }
+  return Object.entries(index).every(
+    ([key, paths]) =>
+      Array.isArray(paths) && positions.get(key) === paths.length,
   );
 }
 

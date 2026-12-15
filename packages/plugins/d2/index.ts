@@ -3,6 +3,7 @@ import {
   createClientEntry,
   createStyleAsset,
   definePlugin,
+  type PluginCache,
 } from "@riebeckite/core";
 import type { D2Options, HastNode } from "./src/types.js";
 
@@ -21,14 +22,15 @@ export function d2(options: D2Options = {}) {
   return definePlugin({
     name: "d2",
     order: -10,
+    cacheVersion: "d2-block-v1",
     processedContentCache: {
       version: "d2-v1",
       dependencyMode: "none",
     },
     options,
     validateOptions: validateD2Options,
-    extendHtmlPipeline: (pipeline) => {
-      pipeline.use(rehypeD2Lazy, options);
+    extendHtmlPipeline: (pipeline, context) => {
+      pipeline.use(rehypeD2Lazy, { options, cache: context.cache });
     },
     assets: [createStyleAsset("d2", "@riebeckite/plugin-d2/style.css")],
     clientEntries: [
@@ -94,10 +96,12 @@ function isD2Theme(value: unknown): boolean {
   );
 }
 
-function rehypeD2Lazy(options: D2Options = {}) {
+function rehypeD2Lazy(
+  settings: { options?: D2Options; cache?: PluginCache } = {},
+) {
   return async (tree: HastNode, file: unknown) => {
     const { rehypeD2 } = await import("./src/rehype.js");
-    const transformer = rehypeD2(options) as (
+    const transformer = rehypeD2(settings.options ?? {}, settings.cache) as (
       tree: HastNode,
       file: unknown,
     ) => Promise<void> | void;

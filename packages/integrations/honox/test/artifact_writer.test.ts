@@ -85,6 +85,26 @@ test("build artifact writer preserves copied cache files when another output is 
   }
 });
 
+test("reusing nested outputs creates missing directories and replaces prior links", async (t) => {
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "riebeckite-artifacts-"),
+  );
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const outputDirectory = path.join(root, "dist");
+  const writer = await createBuildArtifactWriter({ outputDirectory });
+  for (const value of ["old", "new"]) {
+    const cached = path.join(root, value);
+    await fs.writeFile(cached, value);
+    await writer.copyFileFrom(cached, "notes/index.html");
+  }
+  await writer.publish();
+  assert.equal(
+    await fs.readFile(path.join(outputDirectory, "notes/index.html"), "utf8"),
+    "new",
+  );
+  assert.equal(await fs.readFile(path.join(root, "old"), "utf8"), "old");
+});
+
 test("build artifact writer hardlinks cache files when the filesystem supports it", async (t) => {
   const root = await fs.mkdtemp(
     path.join(os.tmpdir(), "riebeckite-artifacts-"),

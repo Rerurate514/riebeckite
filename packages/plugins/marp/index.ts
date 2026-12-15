@@ -31,14 +31,15 @@ export function marp(options: MarpOptions = {}) {
   return definePlugin({
     name: "marp",
     order: -10,
+    cacheVersion: "marp-block-v1",
     processedContentCache: {
       version: "marp-v1",
       dependencyMode: "none",
     },
     options,
     validateOptions: validateMarpOptions,
-    extendHtmlPipeline: (pipeline) => {
-      pipeline.use(rehypeMarp, options);
+    extendHtmlPipeline: (pipeline, context) => {
+      pipeline.use(() => rehypeMarp(options, context.cache));
     },
     pageTypes: [
       {

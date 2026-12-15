@@ -9,7 +9,7 @@ export function isSha256(value: unknown): boolean {
 export function isFingerprint(value: unknown): boolean {
   return (
     typeof value === "string" &&
-    /^(?:sha256:[a-f0-9]{64}(?::[^\r\n]+)?|hash:[^\r\n]+|etag:[^\r\n]+)$/.test(
+    /^(?:(?:sha256|blake3):[a-f0-9]{64}(?::[^\r\n]+)?|hash:[^\r\n]+|etag:[^\r\n]+)$/.test(
       value,
     )
   );

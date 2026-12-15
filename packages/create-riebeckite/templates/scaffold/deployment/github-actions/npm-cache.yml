@@ -1,0 +1,11 @@
+      - name: Restore locked npm dependencies
+        id: modules
+        if: steps.dependencies.outputs.key != ''
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        continue-on-error: true
+        with:
+          path: |
+            ${{ runner.temp }}/npm-modules.tar
+            ${{ runner.temp }}/wrangler
+            ${{ steps.dependencies.outputs.browser == 'true' && vars.RIEBECKITE_SKIP_BROWSER_DOWNLOAD != 'true' && '~/.cache/puppeteer' || '' }}
+          key: riebeckite-modules-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.dependencies.outputs.node || steps.node.outputs.node-version }}-${{ steps.dependencies.outputs.key }}-${{ steps.version.outputs.wrangler || 'local' }}

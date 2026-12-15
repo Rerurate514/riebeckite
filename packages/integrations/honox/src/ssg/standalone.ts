@@ -2,7 +2,12 @@ import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build, type Plugin, type ResolvedConfig } from "vite";
+import type { Plugin, ResolvedConfig } from "vite";
+import { measure } from "./runtime_metrics.js";
+import {
+  restoreStandaloneSsgBundleFromCache,
+  saveStandaloneSsgBundleToCache,
+} from "./standalone_cache.js";
 import type { SsgModule } from "./types.js";
 
 const standaloneSsgMode = "riebeckite-ssr";
@@ -19,6 +24,9 @@ export async function loadStandaloneSsgBundle(input: {
   readonly entry: string;
   readonly outputDirectory: string;
   readonly clientOutputDirectory?: string;
+  readonly cacheKey?: string;
+  readonly useCache?: boolean;
+  readonly timingsMs?: Record<string, number>;
   readonly config?: Pick<
     ResolvedConfig,
     "define" | "oxc" | "plugins" | "resolve"
@@ -26,7 +34,25 @@ export async function loadStandaloneSsgBundle(input: {
 }): Promise<StandaloneSsgBundle> {
   const root = resolve(input.root);
   const outputDirectory = resolve(input.outputDirectory);
+  const canUseCache =
+    input.useCache !== false &&
+    Boolean(input.cacheKey) &&
+    process.env.RIEBECKITE_SSG_FULL_REGENERATION !== "1" &&
+    process.env.RIEBECKITE_DISABLE_SSR_BUNDLE_CACHE !== "1";
+
+  if (canUseCache && input.cacheKey) {
+    const restored = await restoreStandaloneSsgBundleFromCache({
+      root,
+      cacheKey: input.cacheKey,
+      targetDirectory: outputDirectory,
+    });
+    if (restored)
+      return importStandaloneSsgBundle(outputDirectory, input.entry);
+  }
+
   await mkdir(outputDirectory, { recursive: true });
+  const { build } = await import("vite");
+  const buildStartedAt = performance.now();
   await build({
     root,
     configFile: input.config ? false : undefined,
@@ -68,11 +94,32 @@ export async function loadStandaloneSsgBundle(input: {
     },
     environments: { ssr: { resolve: { noExternal: true } } },
   });
+  if (input.timingsMs)
+    input.timingsMs.ssrViteBuild = performance.now() - buildStartedAt;
+  if (input.useCache !== false && input.cacheKey) {
+    const cacheKey = input.cacheKey;
+    await measure(input.timingsMs, "ssrBundleSave", () =>
+      saveStandaloneSsgBundleToCache({
+        root,
+        cacheKey,
+        sourceDirectory: outputDirectory,
+      }),
+    );
+  }
+  return measure(input.timingsMs, "ssrBundleImport", () =>
+    importStandaloneSsgBundle(outputDirectory, input.entry),
+  );
+}
+
+export async function importStandaloneSsgBundle(
+  outputDirectory: string,
+  entry: string,
+): Promise<StandaloneSsgBundle> {
   const module = (await import(
     standaloneSsgModuleUrl(outputDirectory)
   )) as SsgModule;
   if (!module.default) {
-    throw new Error(`Failed to find a default export from ${input.entry}.`);
+    throw new Error(`Failed to find a default export from ${entry}.`);
   }
   return { app: module.default, module };
 }
@@ -105,6 +152,7 @@ const runtimeExternalPackages = new Set([
   "@d2lang/d2",
   "@marp-team/marp-core",
   "@riebeckite/og-image",
+  "shiki",
 ]);
 
 function createRuntimeExternalPlugin(): Plugin {

@@ -31,6 +31,7 @@ export function discordEmbed(options: DiscordEmbedOptions = {}) {
     name: "discord-embed",
     options,
     validateOptions: validateDiscordEmbedOptions,
+    manifestHookFastPathSafe: true,
     onManifestCreated: ({ manifest, diagnostics }) => {
       for (const entry of manifest.entries) {
         entry.headTags = buildDiscordHeadTags(entry, resolved, diagnostics);

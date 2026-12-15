@@ -136,13 +136,36 @@ export function series(options: SeriesOptions = {}) {
     return model;
   };
 
+  const resolved = resolveSeriesOptions(options);
+  const seriesQueryDependency = [
+    {
+      type: "content-query" as const,
+      properties: [
+        resolved.key,
+        resolved.orderKey,
+        resolved.titleKey,
+        "date",
+        "created",
+        "published",
+        "file.title",
+        "file.permalink",
+      ],
+    },
+  ];
+
   return definePlugin({
     name: "series",
     processedContentCache: {
       version: "series-v1",
       dependencyMode: "none",
     },
-    contentOutputDependencies: [{ type: "global" }],
+    resolveContentOutputDependencies: ({ entry }) => {
+      const value = entry.frontmatter[resolved.key];
+      return typeof value === "string" && value.trim().length > 0
+        ? seriesQueryDependency
+        : [];
+    },
+    manifestHookFastPathSafe: true,
     options,
     validateOptions: validateSeriesOptions,
     onManifestCreated: ({ manifest, diagnostics }) => {
@@ -152,7 +175,7 @@ export function series(options: SeriesOptions = {}) {
       {
         id: "series-list",
         paths: ({ manifest }) => [...modelFor(manifest).listPaths.keys()],
-        outputDependencies: [{ type: "global" }],
+        outputDependencies: seriesQueryDependency,
         resolve: ({ manifest, pathname }) => {
           const model = modelFor(manifest);
           const viewKey = model.listPaths.get(pathname);
@@ -191,7 +214,7 @@ export function series(options: SeriesOptions = {}) {
       {
         id: "series-index",
         paths: ({ manifest }) => [...modelFor(manifest).byPath.keys()],
-        outputDependencies: [{ type: "global" }],
+        outputDependencies: seriesQueryDependency,
         resolve: ({ manifest, pathname }) => {
           const model = modelFor(manifest);
           const entry = model.byPath.get(pathname);

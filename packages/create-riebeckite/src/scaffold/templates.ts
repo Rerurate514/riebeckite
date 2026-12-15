@@ -229,8 +229,8 @@ function packageJson(
     "@riebeckite/runtime": RIEBECKITE_VERSION,
     "@riebeckite/spa": RIEBECKITE_VERSION,
     "@riebeckite/ui": RIEBECKITE_VERSION,
-    hono: "^4.12.25",
-    honox: "0.1.62",
+    hono: "^5.0.2",
+    honox: "0.1.63",
   };
   for (const plugin of preset.plugins) {
     dependencies[plugin.package] = RIEBECKITE_VERSION;

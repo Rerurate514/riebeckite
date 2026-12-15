@@ -3,7 +3,24 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { hasRequiredBuildOutput } from "./build_packages.mjs";
+import {
+  hasRequiredBuildOutput,
+  packageSourceFingerprint,
+} from "./build_packages.mjs";
+
+test("generated license and local caches do not invalidate a package build", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "riebeckite-build-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const source = path.join(directory, "index.ts");
+  fs.writeFileSync(source, "export const value = 1");
+  const before = packageSourceFingerprint(directory, []);
+  fs.writeFileSync(path.join(directory, "LICENSE"), "copied");
+  fs.mkdirSync(path.join(directory, ".riebeckite"));
+  fs.writeFileSync(path.join(directory, ".riebeckite", "state.json"), "{}");
+  assert.equal(packageSourceFingerprint(directory, []), before);
+  fs.writeFileSync(source, "export const value = 2");
+  assert.notEqual(packageSourceFingerprint(directory, []), before);
+});
 
 test("requires every declared dist target", (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "riebeckite-build-"));

@@ -173,11 +173,14 @@ function writeBuildState(packages) {
   );
 }
 
-function packageSourceFingerprint(directory, dependencyFingerprints) {
+export function packageSourceFingerprint(
+  packageDirectory,
+  dependencyFingerprints,
+) {
   const hash = crypto.createHash("sha256");
   hash.update(`build-state:${BUILD_STATE_VERSION}\0`);
   hash.update(fs.readFileSync(import.meta.filename));
-  hashDirectory(hash, path.join(repositoryRoot, directory), "");
+  hashDirectory(hash, packageDirectory, "");
   for (const fingerprint of dependencyFingerprints.sort()) {
     hash.update(fingerprint);
   }
@@ -189,6 +192,8 @@ function hashDirectory(hash, directory, relativeDirectory) {
     .readdirSync(directory, { withFileTypes: true })
     .sort((left, right) => left.name.localeCompare(right.name))) {
     if (
+      (!relativeDirectory &&
+        (entry.name === ".riebeckite" || entry.name === "LICENSE")) ||
       entry.name === "dist" ||
       entry.name === "node_modules" ||
       entry.name === "test" ||
@@ -264,7 +269,7 @@ async function runLayer(
 ) {
   const pending = layer.filter((directory) => {
     const fingerprint = packageSourceFingerprint(
-      directory,
+      path.join(repositoryRoot, directory),
       [...dependenciesByDirectory.get(directory)].map((dependency) =>
         fingerprints.get(dependency),
       ),

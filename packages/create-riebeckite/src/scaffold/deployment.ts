@@ -107,25 +107,36 @@ function renderDeployWorkflow(
   const values = workflowPackageManagerValues(packageManager);
   return substituteSecrets(readDeploymentTemplate("publish.yml"))
     .replace("{{contentCheckout}}", contentCheckout)
+    .replace(
+      "\n{{contentSave}}",
+      contentRepository === undefined
+        ? ""
+        : `\n\n${readDeploymentTemplate("content-save.yml").trimEnd()}`,
+    )
+    .replace(
+      "{{contentReady}}",
+      contentRepository === undefined
+        ? ""
+        : `${readDeploymentTemplate("content-ready.yml").trimEnd()}\n\n`,
+    )
     .replace("{{schedule}}", renderSchedule(schedule))
     .split("{{packageManagerSetup}}")
     .join(values.setup)
+    .replace("{{dependencyCache}}", values.dependencyCache)
     .split("{{nodeCache}}")
     .join(values.cache)
     .split("{{installSteps}}")
     .join(values.installSteps)
     .split("{{lockfile}}")
-    .join(values.lockfile)
-    .split("{{exec}}")
-    .join(values.exec);
+    .join(values.lockfile);
 }
 
 function workflowPackageManagerValues(packageManager: ScaffoldPackageManager): {
   readonly setup: string;
+  readonly dependencyCache: string;
   readonly cache: string;
   readonly installSteps: string;
   readonly lockfile: string;
-  readonly exec: string;
 } {
   if (packageManager === "pnpm") {
     return {
@@ -134,27 +145,24 @@ function workflowPackageManagerValues(packageManager: ScaffoldPackageManager): {
         with:
           version: ${PNPM_VERSION}
 `,
-      cache: "pnpm",
-      installSteps: `          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            pnpm install
-          fi`,
+      dependencyCache: "",
+      cache: "steps.revision.outputs.lock != '' && 'pnpm' || ''",
+      installSteps: `            if [ -f pnpm-lock.yaml ]; then
+              pnpm install --frozen-lockfile --prefer-offline
+            else
+              pnpm install
+            fi 9>&-`,
       lockfile: "pnpm-lock.yaml",
-      exec: "pnpm exec",
     };
   }
 
   return {
-    setup: "",
-    cache: "npm",
-    installSteps: `          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi`,
+    setup: `${readDeploymentTemplate("npm-inputs.yml").trimEnd()}\n\n`,
+    dependencyCache: `${readDeploymentTemplate("npm-cache.yml").trimEnd()}\n\n`,
+    cache:
+      "steps.dependencies.outputs.key == '' && steps.revision.outputs.lock != '' && 'npm' || ''",
+    installSteps: readDeploymentTemplate("npm-install.yml").trimEnd(),
     lockfile: "package-lock.json",
-    exec: "npm exec --",
   };
 }
 

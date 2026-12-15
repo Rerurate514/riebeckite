@@ -1,20 +1,32 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { Hono } from "hono";
+import { ssgParams } from "hono/ssg";
 import {
+  computeBundleFingerprint,
   fingerprintDirectory,
   fingerprintOutputContent,
   fingerprintOutputDirectory,
   fingerprintOutputInventory,
 } from "../src/ssg/inventory.js";
+import { nativeInventory } from "../src/ssg/native_inventory.js";
 import {
   loadOutputCacheMetadata,
   validateOutputCache,
 } from "../src/ssg/output_cache.js";
+import {
+  prepareColdCache,
+  saveOutputCacheEntries,
+} from "../src/ssg/output_cache_entries.js";
+import {
+  decodeOutput,
+  outputCacheEntriesPath,
+} from "../src/ssg/output_cache_paths.js";
 import { runSsg } from "../src/ssg/runner.js";
 import type { OutputCacheDecision } from "../src/ssg_plugin.js";
 import {
@@ -29,18 +41,83 @@ import {
   verifyNoChangeFastPath,
 } from "../src/ssg_plugin.js";
 
+test("cold cache copies are independent of published files and reused at finalization", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "riebeckite-cold-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const cache = path.join(root, "cache.json");
+  const source = path.join(root, "page.html");
+  await fs.writeFile(source, "original");
+  const copy = await prepareColdCache(cache);
+  assert.ok(copy);
+  const checksum = fingerprintOutputContent("original");
+  const entry = await copy(source, "page.html", checksum);
+  assert.equal(await prepareColdCache(cache), undefined);
+  await fs.writeFile(source, "edited");
+  assert.equal(
+    Buffer.from(await decodeOutput(cache, entry)).toString(),
+    "original",
+  );
+  await fs.unlink(source);
+  const saved = await saveOutputCacheEntries(
+    outputCacheEntriesPath(cache),
+    root,
+    { "page.html": entry },
+    { "page.html": checksum },
+    undefined,
+  );
+  assert.equal(saved["page.html"].size, 8);
+});
+
 test("output inventory fingerprint matches directory fingerprint", async () => {
   const directory = await fs.mkdtemp(
     path.join(os.tmpdir(), "riebeckite-inventory-"),
   );
   await fs.mkdir(path.join(directory, "nested"));
   await fs.writeFile(path.join(directory, "index.html"), "index");
-  await fs.writeFile(path.join(directory, "nested", "asset.bin"), "asset");
+  const asset = Buffer.alloc(256 * 1024, 0xff);
+  await fs.writeFile(path.join(directory, "nested", "asset.bin"), asset);
 
   const inventory = await fingerprintOutputDirectory(directory);
   assert.equal(
+    inventory["nested/asset.bin"],
+    createHash("sha256").update(asset).digest("hex"),
+  );
+  assert.equal(
     fingerprintOutputInventory(inventory),
     await fingerprintDirectory(directory),
+  );
+});
+
+test("native and Node inventories agree on binary files, unusual names and symlinks", {
+  skip:
+    process.platform !== "linux" ||
+    process.arch !== "x64" ||
+    !existsSync(new URL("../native/bin/riebeckite-inventory", import.meta.url)),
+}, async (t) => {
+  const directory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "riebeckite-native-"),
+  );
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  await fs.mkdir(path.join(directory, "記事"));
+  const file = path.join(directory, "記事", "a\nb");
+  await fs.writeFile(file, Buffer.alloc(300000, 0xff));
+  await fs.symlink(file, path.join(directory, "link"));
+  await fs.writeFile(path.join(directory, "empty"), "");
+  const expected = await fingerprintOutputDirectory(
+    directory,
+    "",
+    createNoChangeFastPathOutputMetrics(),
+  );
+  assert.deepEqual(await nativeInventory(directory), expected);
+  await fs.writeFile(file, Buffer.alloc(300000));
+  assert.notDeepEqual(await nativeInventory(directory), expected);
+  assert.deepEqual(
+    await nativeInventory(directory),
+    await fingerprintOutputDirectory(
+      directory,
+      "",
+      createNoChangeFastPathOutputMetrics(),
+    ),
   );
 });
 
@@ -81,6 +158,96 @@ test("SSG runner renders without Vite lifecycle state", async () => {
   assert.equal(output.get("/virtual-output/index.html"), "<h1>ok</h1>");
 });
 
+test("SSG HTML bytes preserve text decoding and leave binary routes intact", async () => {
+  const app = new Hono();
+  app.get("/", (c) => c.html("日本語🌱"));
+  app.get("/bom", (c) => c.html("\uFEFFa"));
+  app.get(
+    "/invalid",
+    () =>
+      new Response(Uint8Array.of(255), {
+        headers: { "Content-Type": "text/html" },
+      }),
+  );
+  app.get(
+    "/asset.html",
+    () =>
+      new Response(Uint8Array.of(255), {
+        headers: { "Content-Type": "application/x-asset" },
+      }),
+  );
+  const output = new Map<string, string | Uint8Array>();
+  const result = await runSsg({
+    app,
+    outDir: "/out",
+    incremental: false,
+    htmlAsBytes: true,
+    write: async (path, data, htmlBytes) => {
+      assert.equal(Boolean(htmlBytes), path === "/out/index.html");
+      output.set(path, data);
+    },
+  });
+  assert.equal(result.success, true);
+  assert.deepEqual(
+    output.get("/out/index.html"),
+    new TextEncoder().encode("日本語🌱"),
+  );
+  assert.equal(output.get("/out/bom.html"), "a");
+  assert.equal(output.get("/out/invalid.html"), "\uFFFD");
+  assert.deepEqual(output.get("/out/asset.html"), Uint8Array.of(255));
+});
+
+test("SSG pauses rendering behind slow HTML writes and resumes until completion", async () => {
+  const app = new Hono();
+  const params = Array.from({ length: 128 }, (_, i) => ({ id: String(i) }));
+  app.get("/:id", ssgParams(params), (c) => c.html("page"));
+  let pending = 0;
+  let peak = 0;
+  let completed = 0;
+  const result = await runSsg({
+    app,
+    outDir: "/out",
+    incremental: false,
+    htmlAsBytes: true,
+    concurrency: 4,
+    write: async () => {
+      peak = Math.max(peak, ++pending);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      pending--;
+      completed++;
+    },
+  });
+  assert.equal(result.success, true);
+  assert.equal(completed, 128);
+  assert.equal(peak, 4);
+  assert.deepEqual(
+    result.files,
+    params.map(({ id }) => `/out/${id}.html`),
+  );
+});
+
+test("bounded SSG drains active writes before reporting a failure", async () => {
+  const app = new Hono();
+  app.get("/:id", ssgParams([{ id: "a" }, { id: "b" }]), (c) => c.html("page"));
+  const failure = new Error("write failed");
+  let finished = false;
+  const result = await runSsg({
+    app,
+    outDir: "/out",
+    incremental: false,
+    htmlAsBytes: true,
+    concurrency: 2,
+    write: async (path) => {
+      if (path === "/out/a.html") throw failure;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      finished = true;
+    },
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.error, failure);
+  assert.equal(finished, true);
+});
+
 test("SSG runner rejects a route that responds with a server error", async () => {
   const output = new Map<string, string | Uint8Array>();
   const app = new Hono();
@@ -98,6 +265,59 @@ test("SSG runner rejects a route that responds with a server error", async () =>
   assert.equal(result.success, false);
   assert.match(String(result.error), /500/u);
   assert.equal(output.size, 0);
+});
+
+test("parallel SSG delegates requests and propagates worker failures", {
+  skip: os.availableParallelism() < 2,
+}, async (t) => {
+  const previous = process.env.RIEBECKITE_SSG_WORKERS;
+  t.after(() => {
+    if (previous === undefined) delete process.env.RIEBECKITE_SSG_WORKERS;
+    else process.env.RIEBECKITE_SSG_WORKERS = previous;
+  });
+  process.env.RIEBECKITE_SSG_WORKERS = "2";
+  const app = new Hono();
+  app.get("/", (c) => c.html("main"));
+  app.get("/other", (c) => c.html("main"));
+  const outputs = new Set<string>();
+  const run = (module: string) =>
+    runSsg({
+      app,
+      bundleUrl: `data:text/javascript,${encodeURIComponent(module)}`,
+      outDir: "/virtual-output",
+      incremental: false,
+      write: async (_, data) => {
+        outputs.add(String(data));
+      },
+    });
+  const result = await run(`
+    import { threadId } from "node:worker_threads";
+    export default { request: () => new Response(String(threadId)) };
+  `);
+  assert.equal(result.success, true);
+  assert.equal(outputs.size, 2);
+  assert.ok([...outputs].every((id) => Number(id) > 0));
+  const html = await runSsg({
+    app,
+    bundleUrl: `data:text/javascript,${encodeURIComponent('export default { request: () => new Response("日本語", {headers: {"Content-Type": "text/html; charset=utf-8"}}) }')}`,
+    outDir: "/virtual-output",
+    incremental: false,
+    htmlAsBytes: true,
+    write: async (_, data, htmlBytes) => {
+      assert.equal(htmlBytes, true);
+      assert.deepEqual(data, new TextEncoder().encode("日本語"));
+    },
+  });
+  assert.equal(html.success, true);
+  assert.equal(html.files.length, 2);
+  const failed = await run('throw new Error("render failed")');
+  assert.equal(failed.success, false);
+  assert.match(String(failed.error), /render failed/);
+  const rejected = await run(
+    'export default { request: async () => { throw new Error("request failed") } }',
+  );
+  assert.equal(rejected.success, false);
+  assert.match(String(rejected.error), /request failed/);
 });
 
 test("output cache reuse is rejected whenever a safety condition fails", () => {
@@ -700,6 +920,7 @@ test("no-change fast path verifies inputs and every final output", async () => {
     {
       version: 4,
       appFingerprint,
+      bundleFingerprint: await computeBundleFingerprint(root, config),
       configFile: config,
       outputs: {
         "index.html": {
@@ -720,6 +941,16 @@ test("no-change fast path verifies inputs and every final output", async () => {
     }),
     { used: true },
   );
+  await fs.writeFile(path.join(root, ".env.client"), "VITE_LABEL=changed");
+  assert.deepEqual(
+    await verifyNoChangeFastPath({
+      root,
+      outputDirectory: output,
+      expectedOutputPaths: ["index.html"],
+    }),
+    { used: false, blockReason: "app-fingerprint-changed" },
+  );
+  await fs.rm(path.join(root, ".env.client"));
   await fs.writeFile(path.join(output, "index.html"), "corrupted");
   assert.deepEqual(
     await verifyNoChangeFastPath({
@@ -772,6 +1003,7 @@ test("no-change fast path metrics count hashed output files and bytes", async ()
     {
       version: 4,
       appFingerprint,
+      bundleFingerprint: await computeBundleFingerprint(root, config),
       configFile: config,
       outputs: {
         "index.html": {

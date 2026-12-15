@@ -56,6 +56,7 @@ export function flashcards(options: FlashcardsOptions = {}) {
     extendMarkdownPipeline: (pipeline) => {
       pipeline.use(remarkFlashcards, { language: resolved.language });
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: (context) => {
       runtime.resolve(context.manifest, context.diagnostics);
     },

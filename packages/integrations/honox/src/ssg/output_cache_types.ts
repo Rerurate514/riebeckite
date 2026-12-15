@@ -9,6 +9,8 @@ export type OutputCacheState = {
   version: 4;
   appFingerprint?: string;
   bundleFingerprint?: string;
+  bundleConfigFingerprint?: string;
+  standaloneConfigFingerprint?: string;
   clientManifestFingerprint?: string;
   outputs: Record<string, OutputCacheEntry>;
   finalOutputInventory?: Record<string, string>;
@@ -26,6 +28,7 @@ export type FastPathCacheState = {
   version: 1;
   outputCacheChecksum: string;
   appFingerprint?: string;
+  bundleFingerprint?: string;
   finalOutputInventory: Record<string, string>;
   finalOutputStats?: Record<string, OutputFileStats>;
   publicDirectory?: string;

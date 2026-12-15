@@ -115,6 +115,7 @@ export async function runRelease(rawArguments) {
   runtime.runStep("version bump", process.execPath, bumpArgs);
 
   runtime.runStep("build:packages", "pnpm", ["run", "build:packages"]);
+  runtime.runStep("build:native", "pnpm", ["run", "build:native"]);
 
   if (!dryRun) {
     runtime.runStep(

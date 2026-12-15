@@ -1,5 +1,15 @@
-import { lstat, mkdir, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { runConcurrent } from "./ssg/concurrency.js";
 import type { OutputCacheState } from "./ssg/output_cache.js";
 import type { GeneratedOutputAsset, SsgModule } from "./ssg/types.js";
 
@@ -102,14 +112,16 @@ export async function writePublicationMarker(input: {
   readonly outputDirectory: string;
   readonly publicationFingerprint?: string;
   readonly artifactFingerprint?: string;
+  readonly completedAt?: Date;
   readonly warn: (message: string) => void;
-}): Promise<void> {
+}): Promise<string | undefined> {
   const {
     BUILD_OUTPUT_MARKER_FILE,
     createBuildOutputMarker,
     serializeBuildOutputMarker,
   } = await import("@riebeckite/core");
   const path = join(input.root, ".riebeckite", BUILD_OUTPUT_MARKER_FILE);
+  const completedAt = input.completedAt ?? new Date();
   try {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(
@@ -123,16 +135,117 @@ export async function writePublicationMarker(input: {
           ...(input.artifactFingerprint === undefined
             ? {}
             : { artifactFingerprint: input.artifactFingerprint }),
-          completedAt: new Date(),
+          completedAt,
         }),
       ),
       "utf8",
     );
+    return completedAt.toISOString();
   } catch (error) {
     input.warn(
       `Could not write the publication marker; publish will rebuild before deploying. ${
         error instanceof Error ? error.message : String(error)
       }`,
     );
+    return undefined;
+  }
+}
+
+export async function writePublicationSnapshotFile(input: {
+  readonly root: string;
+  readonly contentStatePath: string;
+  readonly contentRoot: string;
+  readonly configFile: string;
+  readonly markerCompletedAt?: string;
+  readonly publicationFingerprint?: string;
+  readonly snapshot?: {
+    readonly entries: readonly unknown[];
+    readonly redirects: readonly unknown[];
+    readonly outputs: readonly unknown[];
+  };
+}): Promise<void> {
+  if (
+    !input.markerCompletedAt ||
+    !input.publicationFingerprint ||
+    !input.snapshot
+  ) {
+    return;
+  }
+  const buildDir = join(input.root, ".riebeckite", "build");
+  const [contentStateBytes, contentTreeFingerprint] = await Promise.all([
+    readFile(input.contentStatePath).catch(() => undefined),
+    computeContentTreeFingerprint(input.contentRoot, input.configFile),
+  ]);
+  if (!contentStateBytes || !contentTreeFingerprint) return;
+  const contentStateChecksum = createHash("sha256")
+    .update(contentStateBytes)
+    .digest("hex");
+
+  const targetPath = join(buildDir, "publication-snapshot.json");
+  const tempPath = `${targetPath}.${randomUUID()}.tmp`;
+  const payload = {
+    version: 1,
+    contentStateChecksum,
+    contentTreeFingerprint,
+    markerCompletedAt: input.markerCompletedAt,
+    publicationFingerprint: input.publicationFingerprint,
+    entries: input.snapshot.entries,
+    redirects: input.snapshot.redirects,
+    outputs: input.snapshot.outputs,
+  };
+  try {
+    await mkdir(buildDir, { recursive: true });
+    await writeFile(tempPath, `${JSON.stringify(payload)}\n`, "utf8");
+    await rename(tempPath, targetPath);
+  } catch {
+    await rm(tempPath, { force: true }).catch(() => undefined);
+  }
+}
+
+export async function computeContentTreeFingerprint(
+  contentRoot: string,
+  configFile: string,
+): Promise<string | undefined> {
+  const files: { path: string; fingerprint: string }[] = [];
+  const walk = async (directory: string, prefix: string): Promise<void> => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      if (
+        entry.name === ".riebeckite" ||
+        entry.name === ".git" ||
+        entry.name === "node_modules"
+      ) {
+        continue;
+      }
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const full = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await walk(full, rel);
+      } else if (entry.isFile()) {
+        files.push({ path: rel, fingerprint: "" });
+      }
+    }
+  };
+  try {
+    if (!(await isDirectory(contentRoot))) return undefined;
+    const hash = createHash("sha256");
+    hash
+      .update(configFile)
+      .update("\0")
+      .update(await readFile(configFile));
+    hash.update("\0").update(contentRoot).update("\0");
+    await walk(contentRoot, "");
+    await runConcurrent(files, 16, async (file) => {
+      const info = await lstat(join(contentRoot, file.path), { bigint: true });
+      if (!info.isFile()) throw new Error("Content changed during inspection.");
+      file.fingerprint = `${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
+    });
+    files.sort((a, b) => a.path.localeCompare(b.path));
+    for (const file of files) {
+      hash.update(`${file.path}\0${file.fingerprint}\0`);
+    }
+    return hash.digest("hex");
+  } catch {
+    return undefined;
   }
 }

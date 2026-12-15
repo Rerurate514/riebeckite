@@ -272,10 +272,20 @@ test("packed @riebeckite/cli scaffolds from the installed create-riebeckite pack
         "utf8",
       )
       .replaceAll("\r\n", "\n");
+    const fragment = (name: string) =>
+      fs
+        .readFileSync(
+          path.join(path.dirname(installedDeployTemplate), `${name}.yml`),
+          "utf8",
+        )
+        .replaceAll("\r\n", "\n")
+        .trimEnd();
     const renderedTemplate = fs
       .readFileSync(installedDeployTemplate, "utf8")
       .replaceAll("\r\n", "\n")
       .replace("{{contentCheckout}}", "")
+      .replace("{{contentReady}}", "")
+      .replace("\n{{contentSave}}", "")
       .replace("{{schedule}}", "")
       .replaceAll(
         "{{cloudflareApiToken}}",
@@ -285,18 +295,14 @@ test("packed @riebeckite/cli scaffolds from the installed create-riebeckite pack
         "{{cloudflareAccountId}}",
         GITHUB_ACTIONS_SECRETS.CLOUDFLARE_ACCOUNT_ID,
       )
-      .replaceAll("{{packageManagerSetup}}", "")
-      .replaceAll("{{nodeCache}}", "npm")
+      .replaceAll("{{packageManagerSetup}}", `${fragment("npm-inputs")}\n\n`)
+      .replaceAll("{{dependencyCache}}", `${fragment("npm-cache")}\n\n`)
       .replaceAll(
-        "{{installSteps}}",
-        `          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi`,
+        "{{nodeCache}}",
+        "steps.dependencies.outputs.key == '' && steps.revision.outputs.lock != '' && 'npm' || ''",
       )
-      .replaceAll("{{lockfile}}", "package-lock.json")
-      .replaceAll("{{exec}}", "npm exec --");
+      .replaceAll("{{installSteps}}", fragment("npm-install"))
+      .replaceAll("{{lockfile}}", "package-lock.json");
     assert.equal(
       generatedWorkflow,
       renderedTemplate,

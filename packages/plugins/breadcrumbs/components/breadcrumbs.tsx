@@ -1,7 +1,10 @@
 import type { PluginSiteComponent } from "@riebeckite/core";
 import { useArticleContext, useSiteContext } from "@riebeckite/ui";
 import { html } from "hono/html";
-import { buildBreadcrumbItems } from "../src/breadcrumbs.js";
+import {
+  buildBreadcrumbItems,
+  outputLocationIndex,
+} from "../src/breadcrumbs.js";
 import type { BreadcrumbItem } from "../src/types.js";
 
 export type BreadcrumbsProps = {
@@ -23,6 +26,7 @@ const Breadcrumbs = (async ({
     (site && article?.entry
       ? buildBreadcrumbItems({
           manifest: site.manifest,
+          locations: outputLocationIndex(site.manifest),
           entry: article.entry,
           config: site.config,
           homeLabel: site.config.site.title,

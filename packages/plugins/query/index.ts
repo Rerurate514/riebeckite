@@ -25,7 +25,9 @@ export function query(options: QueryOptions = {}) {
       version: "query-v1",
       dependencyMode: "none",
     },
-    contentOutputDependencies: [{ type: "global" }],
+    resolveContentOutputDependencies: ({ entry }) =>
+      runtime.dependenciesFor(entry.slug),
+    manifestHookFastPathSafe: true,
     options,
     provides: ["content.query"],
     validateOptions: validateQueryOptions,

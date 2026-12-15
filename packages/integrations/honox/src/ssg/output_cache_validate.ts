@@ -15,6 +15,8 @@ export function isOutputCacheState(value: unknown): value is OutputCacheState {
     version?: unknown;
     appFingerprint?: unknown;
     bundleFingerprint?: unknown;
+    bundleConfigFingerprint?: unknown;
+    standaloneConfigFingerprint?: unknown;
     clientManifestFingerprint?: unknown;
     outputs?: unknown;
     finalOutputInventory?: unknown;
@@ -24,10 +26,14 @@ export function isOutputCacheState(value: unknown): value is OutputCacheState {
   };
   return (
     candidate.version === 4 &&
+    (candidate.standaloneConfigFingerprint === undefined ||
+      isChecksum(candidate.standaloneConfigFingerprint)) &&
     (candidate.appFingerprint === undefined ||
       typeof candidate.appFingerprint === "string") &&
     (candidate.bundleFingerprint === undefined ||
       typeof candidate.bundleFingerprint === "string") &&
+    (candidate.bundleConfigFingerprint === undefined ||
+      typeof candidate.bundleConfigFingerprint === "string") &&
     (candidate.clientManifestFingerprint === undefined ||
       typeof candidate.clientManifestFingerprint === "string") &&
     isOutputCacheEntries(candidate.outputs) &&
@@ -115,6 +121,8 @@ export function isFastPathCacheState(
     typeof candidate.outputCacheChecksum === "string" &&
     (candidate.appFingerprint === undefined ||
       typeof candidate.appFingerprint === "string") &&
+    (candidate.bundleFingerprint === undefined ||
+      typeof candidate.bundleFingerprint === "string") &&
     isOutputInventory(candidate.finalOutputInventory) &&
     (candidate.finalOutputStats === undefined ||
       isOutputFileStats(candidate.finalOutputStats)) &&

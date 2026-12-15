@@ -30,13 +30,23 @@ export async function finalizeSsgGeneration(
     ctx.nextOutputCache.outputs,
   ).length;
   const manifest = await ctx.module.content?.getManifest();
-  const publicationFingerprint = manifest
-    ? fingerprintPublication(
-        publicationEntriesFromManifest(manifest),
-        publicationRedirectsFromManifest(manifest),
-        publicationOutputsFromManifest(manifest),
-      )
+  const publicationEntries = manifest
+    ? publicationEntriesFromManifest(manifest)
     : undefined;
+  const publicationRedirects = manifest
+    ? publicationRedirectsFromManifest(manifest)
+    : undefined;
+  const publicationOutputs = manifest
+    ? publicationOutputsFromManifest(manifest)
+    : undefined;
+  const publicationFingerprint =
+    publicationEntries && publicationRedirects && publicationOutputs
+      ? fingerprintPublication(
+          publicationEntries,
+          publicationRedirects,
+          publicationOutputs,
+        )
+      : undefined;
   state.pendingOutputCache = {
     path: ctx.outputCachePath,
     state: ctx.nextOutputCache,
@@ -46,6 +56,15 @@ export async function finalizeSsgGeneration(
     publicDir: ctx.config.publicDir,
     configFile: ctx.config.configFile,
     ...(publicationFingerprint === undefined ? {} : { publicationFingerprint }),
+    ...(publicationEntries && publicationRedirects && publicationOutputs
+      ? {
+          publicationSnapshot: {
+            entries: publicationEntries,
+            redirects: publicationRedirects,
+            outputs: publicationOutputs,
+          },
+        }
+      : {}),
     outputPlanInput: {
       inventory: ctx.inventory,
       affectedPaths: new Set(

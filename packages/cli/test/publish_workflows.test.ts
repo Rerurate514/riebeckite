@@ -17,7 +17,15 @@ test("publish.yml is the single production deploy path", async () => {
   );
   assert.doesNotMatch(workflow, /apps\/web\/publication\/state\.json/u);
   assert.match(workflow, /Restore incremental site build cache/u);
-  assert.match(workflow, /Restore package build cache/u);
+  assert.match(workflow, /uses: \.\/\.github\/actions\/build-packages/u);
+  const build = await fs.readFile(
+    new URL("../actions/build-packages/action.yml", workflows),
+    "utf8",
+  );
+  assert.match(build, /packages\/\*\*\/dist/u);
+  assert.match(build, /\.riebeckite\/package-build-state\.json/u);
+  assert.match(build, /restore-keys:/u);
+  assert.match(build, /run: pnpm build:packages/u);
   await assert.rejects(
     fs.stat(new URL("deploy.yml", workflows)),
     "the separate deploy workflow must not exist",

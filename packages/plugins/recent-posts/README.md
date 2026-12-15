@@ -73,6 +73,10 @@ hook is the stable class themes may target.
 
 ## Options
 
+If every list on a single-language site uses the same selection rules and shows at most 10 posts, `recentPosts({ dependencyLimit: 10 })` tracks the ordered top 10 for incremental builds. A post moving into that list invalidates the pages that use it. The option does not change the number displayed. Use an integer of at least 5 that covers the longest list. Keep `recentPosts()` for custom filters or unbounded lists. Localized sites retain the broader dependency.
+
+`getRecentPosts` accepts the following options:
+
 | Option | Type | Default | Description |
 | ------ | ---- | ------- | ----------- |
 | `manifest` | `Pick<ContentManifest, "discoverableEntries">` | — | Source of candidate posts |

@@ -84,13 +84,12 @@ test("every scaffold preset supports external content and content-push dispatch"
       );
       assertWorkflowContract(workflow);
       assert.match(workflow, /Check out the external content repository/);
-      assert.match(workflow, /repository: octo-org\/notes/);
+      assert.match(workflow, /CONTENT_REPOSITORY: "octo-org\/notes"/);
       assert.match(workflow, /RIEBECKITE_CONTENT_READ_TOKEN \|\| github.token/);
-      assert.match(workflow, /path: content/);
-      assert.match(notify, /owner: "octo-org"/);
-      assert.match(notify, /repo: "site"/);
+      assert.match(workflow, /mv -T "\$RUNNER_TEMP\/external-content" content/);
+      assert.ok(notify.includes("repos/octo-org/site/dispatches"));
       assert.match(notify, /SITE_DISPATCH_TOKEN/);
-      assert.match(notify, /event_type: "content-updated"/);
+      assert.match(notify, /-f event_type=content-updated/);
       assert.match(readme, /## Deployment configuration/);
       assert.match(readme, /RIEBECKITE_CONTENT_READ_TOKEN/);
       assert.match(readme, /RIEBECKITE_APP_ID/);
@@ -175,8 +174,14 @@ test("the generated workflow is rendered from the packaged deployment template",
       ? generated
       : new TextDecoder().decode(generated);
   const normalized = generatedText.replaceAll("\r\n", "\n");
+  const fragment = (name: string) =>
+    new TextDecoder()
+      .decode(readTemplate(`deployment/github-actions/${name}.yml`))
+      .trimEnd();
   const expected = template
     .replace("{{contentCheckout}}", "")
+    .replace("{{contentReady}}", "")
+    .replace("\n{{contentSave}}", "")
     .replace("{{schedule}}", "")
     .replaceAll(
       "{{cloudflareApiToken}}",
@@ -186,18 +191,14 @@ test("the generated workflow is rendered from the packaged deployment template",
       "{{cloudflareAccountId}}",
       GITHUB_ACTIONS_SECRETS.CLOUDFLARE_ACCOUNT_ID,
     )
-    .replaceAll("{{packageManagerSetup}}", "")
-    .replaceAll("{{nodeCache}}", "npm")
+    .replaceAll("{{packageManagerSetup}}", `${fragment("npm-inputs")}\n\n`)
+    .replaceAll("{{dependencyCache}}", `${fragment("npm-cache")}\n\n`)
     .replaceAll(
-      "{{installSteps}}",
-      `          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi`,
+      "{{nodeCache}}",
+      "steps.dependencies.outputs.key == '' && steps.revision.outputs.lock != '' && 'npm' || ''",
     )
-    .replaceAll("{{lockfile}}", "package-lock.json")
-    .replaceAll("{{exec}}", "npm exec --");
+    .replaceAll("{{installSteps}}", fragment("npm-install"))
+    .replaceAll("{{lockfile}}", "package-lock.json");
   assert.equal(
     normalized,
     expected,
@@ -205,20 +206,46 @@ test("the generated workflow is rendered from the packaged deployment template",
   );
   for (const placeholder of [
     "{{contentCheckout}}",
+    "{{contentReady}}",
+    "{{contentSave}}",
     "{{schedule}}",
     "{{cloudflareApiToken}}",
     "{{cloudflareAccountId}}",
     "{{packageManagerSetup}}",
     "{{nodeCache}}",
+    "{{dependencyCache}}",
     "{{installSteps}}",
     "{{lockfile}}",
-    "{{exec}}",
   ]) {
     assert.ok(
       !normalized.includes(placeholder),
       `the generated workflow must not leak ${placeholder}`,
     );
   }
+});
+
+test("npm reuses only exact dependency matches before the publication gate", () => {
+  const workflow = deploymentWorkflow({ type: "local" });
+  const cache = workflow.slice(
+    workflow.indexOf("Restore locked npm dependencies"),
+    workflow.indexOf("Install dependencies"),
+  );
+  assert.ok(cache.includes("if: steps.dependencies.outputs.key != ''"));
+  assert.ok(!cache.includes("restore-keys"));
+  assert.match(cache, /\$\{\{ runner\.temp \}\}\/wrangler/);
+  assert.ok(cache.includes("steps.version.outputs.wrangler"));
+  assert.match(
+    workflow,
+    /RIEBECKITE_SKIP_BROWSER_DOWNLOAD != 'true'.*~\/\.cache\/puppeteer.*PUPPETEER_SKIP_DOWNLOAD=true.*npm rebuild puppeteer/s,
+  );
+  assert.match(
+    cache,
+    /key: .*runner\.os.*runner\.arch.*steps\.node\.outputs\.node-version.*steps\.dependencies\.outputs\.key/,
+  );
+  assert.match(
+    workflow,
+    /Start Wrangler version lookup.*Restore locked npm dependencies.*tar -xf.*elif .*package-lock\.json.*npm ci.*tar -cf.*install\.ok.*publish gate/s,
+  );
 });
 
 test("pnpm workflows set up pnpm and install its lockfile", () => {
@@ -238,14 +265,16 @@ test("pnpm workflows set up pnpm and install its lockfile", () => {
     /pnpm\/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4\.3\.0/,
   );
   assert.match(text, /version: 11\.5\.3/);
-  assert.match(text, /cache: pnpm/);
+  assert.ok(text.includes("steps.revision.outputs.lock != '' && 'pnpm' || ''"));
   assert.match(text, /if \[ -f pnpm-lock\.yaml \]; then/);
-  assert.match(text, /pnpm install --frozen-lockfile/);
+  assert.match(text, /pnpm install --frozen-lockfile --prefer-offline/);
   assert.ok(text.includes("hashFiles('pnpm-lock.yaml')"));
-  assert.ok(text.includes("run: pnpm exec riebeckite check"));
-  assert.ok(text.includes("run: pnpm exec riebeckite publish gate"));
+  assert.ok(
+    text.includes("run: ./node_modules/.bin/riebeckite publish gate --build"),
+  );
   assert.ok(!text.includes("package-lock.json"));
   assert.ok(!text.includes("npm ci"));
+  assert.ok(!text.includes("npm-modules.tar"));
   assert.ok(!text.includes("run: npm exec"));
   for (const placeholder of ["{{packageManagerSetup}}", "{{exec}}"]) {
     assert.ok(!text.includes(placeholder));
@@ -294,11 +323,17 @@ test("the external-content workflow and notify template render without leaking p
     typeof notify.content === "string"
       ? notify.content
       : new TextDecoder().decode(notify.content);
-  assert.ok(workflowText.includes("repository: octo-org/notes"));
-  assert.ok(notifyText.includes('owner: "octo-org"'));
-  assert.ok(notifyText.includes('repo: "site"'));
+  assert.match(
+    workflowText,
+    /Check out the external content repository.*Install dependencies.*Restore Riebeckite bundle cache.*Verify external content checkout.*publish gate/s,
+  );
+  assert.ok(
+    notifyText.includes("gh api --method POST repos/octo-org/site/dispatches"),
+  );
   for (const placeholder of [
     "{{contentCheckout}}",
+    "{{contentReady}}",
+    "{{contentSave}}",
     "{{contentRepository}}",
     "{{contentReadToken}}",
     "{{siteDispatchToken}}",
@@ -322,17 +357,15 @@ function assertWorkflowContract(workflow: string): void {
     "concurrency:",
     "contents: write",
     "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
-    "npm exec -- riebeckite check",
-    "npm exec -- riebeckite build",
-    "npm exec -- riebeckite publish validate",
-    "npm exec -- riebeckite publish gate",
-    "npm exec -- riebeckite publish record --trigger ci",
+    "./node_modules/.bin/riebeckite publish gate --build",
+    "./node_modules/.bin/riebeckite publish record --trigger ci",
     "Restore publication state",
     "Persist publication state",
     "refs/heads/$PUBLICATION_STATE_BRANCH",
   ]) {
     assert.ok(workflow.includes(value), `workflow is missing ${value}`);
   }
+  assert.ok(!workflow.includes("publish validate"));
   assert.ok(
     !workflow.includes("git add publication/state.json"),
     "the workflow must not commit publication state to the source branch",
@@ -341,9 +374,7 @@ function assertWorkflowContract(workflow: string): void {
 }
 
 function assertBuildStateCacheContract(workflow: string): void {
-  const cacheStepStart = workflow.indexOf(
-    "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
-  );
+  const cacheStepStart = workflow.indexOf("Restore Riebeckite build state");
   assert.ok(cacheStepStart >= 0, "workflow must restore a Actions cache");
   const cacheStepEnd = workflow.indexOf("\n\n", cacheStepStart);
   const cacheStep = workflow.slice(
@@ -353,16 +384,19 @@ function assertBuildStateCacheContract(workflow: string): void {
 
   for (const cachePath of [
     ".riebeckite/cache",
-    ".riebeckite/build/content-state.json",
+    ".riebeckite/build/content-state.bin",
     ".riebeckite/ssg-output-cache.json",
     ".riebeckite/ssg-output-cache.entries",
-    ".riebeckite/ssg-output-cache.fast-path.json",
   ]) {
     assert.ok(
       cacheStep.includes(cachePath),
       `build-state cache must include ${cachePath}`,
     );
   }
+  assert.doesNotMatch(
+    cacheStep,
+    /publication-snapshot\.json|ssg-output-cache\.fast-path\.json/,
+  );
   assert.ok(
     !cacheStep.includes("dist"),
     "build-state cache must never include dist/ so the deploy artifact stays authoritative",
@@ -375,6 +409,16 @@ function assertBuildStateCacheContract(workflow: string): void {
   const key = extractCacheKey(cacheStep);
   const githubExpression = (expression: string) => `$${`{{ ${expression} }}`}`;
   assert.ok(
+    workflow.includes(
+      `LOCK_HASH: ${githubExpression("hashFiles('package-lock.json')")}`,
+    ),
+  );
+  assert.ok(
+    workflow.includes(
+      `CONFIG_HASH: ${githubExpression("hashFiles('riebeckite.config.ts')")}`,
+    ),
+  );
+  assert.ok(
     key.includes("riebeckite-build-v2-"),
     "cache key must be versioned so stale contracts are never restored",
   );
@@ -384,11 +428,11 @@ function assertBuildStateCacheContract(workflow: string): void {
     "cache key must scope the runner OS and Node.js version",
   );
   assert.ok(
-    key.includes(githubExpression("hashFiles('package-lock.json')")),
+    key.includes(githubExpression("steps.revision.outputs.lock")),
     "cache key must scope the dependency lockfile",
   );
   assert.ok(
-    key.includes(githubExpression("hashFiles('riebeckite.config.ts')")),
+    key.includes(githubExpression("steps.revision.outputs.config")),
     "cache key must scope the site configuration",
   );
   assert.ok(
@@ -408,12 +452,12 @@ function assertBuildStateCacheContract(workflow: string): void {
   }
   assert.equal(
     restoreKeys[0],
-    `riebeckite-build-v2-${githubExpression("runner.os")}-node${githubExpression("env.NODE_VERSION")}-${githubExpression("hashFiles('package-lock.json')")}-${githubExpression("hashFiles('riebeckite.config.ts')")}-`,
+    `riebeckite-build-v2-${githubExpression("runner.os")}-node${githubExpression("env.NODE_VERSION")}-${githubExpression("steps.revision.outputs.lock")}-${githubExpression("steps.revision.outputs.config")}-`,
     "first restore-key must fall back within the same configuration",
   );
   assert.equal(
     restoreKeys[1],
-    `riebeckite-build-v2-${githubExpression("runner.os")}-node${githubExpression("env.NODE_VERSION")}-${githubExpression("hashFiles('package-lock.json')")}-`,
+    `riebeckite-build-v2-${githubExpression("runner.os")}-node${githubExpression("env.NODE_VERSION")}-${githubExpression("steps.revision.outputs.lock")}-`,
     "second restore-key must fall back across configuration changes with the same dependencies",
   );
 
@@ -431,19 +475,61 @@ function assertBuildStateCacheContract(workflow: string): void {
   );
 
   const installIndex = workflow.indexOf("npm ci");
-  const restoreIndex = workflow.indexOf(
-    "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
+  const restoreIndex = cacheStepStart;
+  const verifiedInstall = workflow.indexOf('test -f "$RUNNER_TEMP/install.ok"');
+  const gateIndex = workflow.indexOf(
+    "./node_modules/.bin/riebeckite publish gate --build",
   );
-  const checkIndex = workflow.indexOf("npm exec -- riebeckite check");
-  const buildIndex = workflow.indexOf("npm exec -- riebeckite build");
   const deployIndex = workflow.indexOf("cloudflare/wrangler-action");
+  const preparedDeploy = workflow.indexOf(
+    '"$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy',
+  );
+  assert.ok(gateIndex < preparedDeploy && preparedDeploy < deployIndex);
+  assert.ok(workflow.includes("./node_modules/.bin/wrangler deploy"));
+  assert.ok(workflow.includes('>> "$GITHUB_STEP_SUMMARY"'));
+  assert.match(workflow, /if: steps\.prepared\.outputs\.ready == 'true'/);
+  assert.match(workflow, /if: steps\.prepared\.outputs\.ready != 'true'/);
+  assert.ok(workflow.includes('RIEBECKITE_BINARY_BUILD_STATE: "1"'));
+  const recordIndex = workflow.indexOf(
+    "./node_modules/.bin/riebeckite publish record",
+  );
   assert.ok(
     installIndex >= 0 &&
       installIndex < restoreIndex &&
-      restoreIndex < checkIndex &&
-      checkIndex < buildIndex &&
-      buildIndex < deployIndex,
-    "workflow must install, restore state, check, build, then deploy",
+      restoreIndex < verifiedInstall &&
+      verifiedInstall < gateIndex &&
+      gateIndex < workflow.indexOf("Use prepared Wrangler") &&
+      workflow.indexOf("Use prepared Wrangler") < deployIndex &&
+      deployIndex < recordIndex,
+    "workflow must check the built artifact before deploying and record only after deploy",
+  );
+  assert.ok(
+    workflow.includes("riebeckite-wrangler-v1-") &&
+      workflow.includes("steps.wrangler.outputs.cache-hit != 'true'") &&
+      workflow.indexOf("Prepare Wrangler") < verifiedInstall,
+  );
+  assert.ok(
+    workflow.includes('RIEBECKITE_IGNORE_FS_TIMESTAMPS: "1"'),
+    "workflow must ignore checkout filesystem timestamps for stable metadata fingerprints",
+  );
+  assert.ok(
+    workflow.includes("Restore Riebeckite bundle cache") &&
+      workflow.includes(".riebeckite/client-build-cache") &&
+      workflow.includes(".riebeckite/ssg-bundle-cache") &&
+      workflow.includes("riebeckite-bundles-v1-"),
+    "workflow must cache compiled client and SSG server bundles in a low-churn cache layer",
+  );
+  const bundleStep = workflow.slice(
+    workflow.indexOf("Restore Riebeckite bundle cache"),
+  );
+  const bundleKey = extractCacheKey(bundleStep);
+  const [bundlePrefix] = extractRestoreKeys(bundleStep);
+  assert.ok(bundleKey.startsWith(bundlePrefix));
+  assert.ok(bundlePrefix.includes("steps.node.outputs.node-version"));
+  assert.ok(
+    workflow.includes("RIEBECKITE_REMOTE_CACHE_URL") &&
+      workflow.includes("RIEBECKITE_REMOTE_CACHE_TOKEN"),
+    "workflow must forward optional remote cache configuration to riebeckite build",
   );
 }
 

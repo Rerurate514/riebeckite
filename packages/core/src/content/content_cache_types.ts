@@ -37,6 +37,7 @@ export type PersistentContentCache = {
   get(key: string): Promise<PersistentContentCacheEntry | undefined>;
   set(key: string, value: PersistentContentCacheEntry): Promise<void>;
   clear(): Promise<void>;
+  prune?(referencedKeys: ReadonlySet<string>): Promise<number>;
 };
 
 export type CacheKeyInputs = {

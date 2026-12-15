@@ -46,10 +46,11 @@ export function ogImage(options: OgImageOptions = {}) {
       ? compileLayout(options.layout)
       : undefined;
   const content = { ...defaultContent, ...options.content };
-  const layout =
-    typeof options.layout === "function"
-      ? options.layout
-      : (customLayout?.load ?? presetLayout(options.preset ?? "card"));
+  const loadLayout = async (): Promise<OgLayout> => {
+    if (typeof options.layout === "function") return options.layout;
+    if (customLayout) return await customLayout.load();
+    return presetLayout(options.preset ?? "card");
+  };
   const layoutFingerprint =
     customLayout?.fingerprint ??
     options.layoutFingerprint ??
@@ -113,6 +114,7 @@ export function ogImage(options: OgImageOptions = {}) {
         },
       ],
     },
+    manifestHookFastPathSafe: true,
     onManifestCreated: ({ config, manifest }) => {
       const configurationFingerprint = fingerprintFor(
         paletteFor(config?.theme),
@@ -131,7 +133,7 @@ export function ogImage(options: OgImageOptions = {}) {
         );
       }
     },
-    planDeferredOutputs: ({ manifest, site, theme }) => {
+    planDeferredOutputs: ({ manifest, site, theme, cache }) => {
       const palette = paletteFor(theme);
       const configurationFingerprint = fingerprintFor(palette);
       return manifest.routableEntries.flatMap((entry) => {
@@ -146,37 +148,69 @@ export function ogImage(options: OgImageOptions = {}) {
         const dependencies: readonly OutputDependency[] = [
           { type: "content", slug: entry.slug },
         ];
+        const page = {
+          title: entry.title,
+          description: stringValue(entry.frontmatter.description),
+          permalink: entry.permalink,
+          language: entry.publicLocation.language,
+          kind: "article" as const,
+          tags: entry.tags,
+          author: stringValue(entry.frontmatter.author),
+        };
+        const siteInput = {
+          title: site?.title ?? "",
+          description: site?.description,
+          author: site?.author,
+          baseUrl: site?.baseUrl,
+        };
         const fingerprint = hash({
           configurationFingerprint,
           permalink: entry.permalink,
           title: entry.title,
           path,
         });
+        const renderCacheKey = hash({
+          configurationFingerprint,
+          page,
+          site: siteInput,
+          palette,
+          content,
+        });
         return [
           {
             path: path.slice(1),
             dependencies,
             fingerprint,
-            generate: async () =>
-              renderOgImage(await layout, {
-                page: {
-                  title: entry.title,
-                  description: stringValue(entry.frontmatter.description),
-                  permalink: entry.permalink,
-                  language: entry.publicLocation.language,
-                  kind: "article",
-                  tags: entry.tags,
-                  author: stringValue(entry.frontmatter.author),
-                },
-                site: {
-                  title: site?.title ?? "",
-                  description: site?.description,
-                  author: site?.author,
-                  baseUrl: site?.baseUrl,
-                },
+            generate: async () => {
+              if (cache) {
+                try {
+                  const cached = await cache.get<{ pngBase64?: string }>(
+                    renderCacheKey,
+                  );
+                  if (typeof cached?.pngBase64 === "string") {
+                    return new Uint8Array(
+                      Buffer.from(cached.pngBase64, "base64"),
+                    );
+                  }
+                } catch {
+                  // Fall back to fresh render when cache is unavailable
+                }
+              }
+              const png = await renderOgImage(await loadLayout(), {
+                page,
+                site: siteInput,
                 palette,
                 content,
-              }),
+              });
+              if (cache) {
+                await cache
+                  .set(renderCacheKey, {
+                    pngBase64: Buffer.from(png).toString("base64"),
+                  })
+                  .catch(() => undefined);
+              }
+              return png;
+            },
           },
         ];
       });
@@ -220,7 +254,7 @@ export function validateOgImageOptions(
 
 function compileLayout(path: string): {
   fingerprint: string;
-  load: Promise<OgLayout>;
+  load: () => Promise<OgLayout>;
 } {
   const entryPoint = resolve(path);
   const result = buildSync({
@@ -248,14 +282,15 @@ function compileLayout(path: string): {
   );
   mkdirSync(resolve(outputPath, ".."), { recursive: true });
   writeFileSync(outputPath, result.outputFiles[0]?.text ?? "", "utf8");
-  const load = import(
-    `${pathToFileURL(outputPath).href}?v=${sourceFingerprint}`
-  ).then((module) => {
+  const load = async (): Promise<OgLayout> => {
+    const module = await import(
+      `${pathToFileURL(outputPath).href}?v=${sourceFingerprint}`
+    );
     if (typeof module.default !== "function") {
       throw new Error(`OG layout "${path}" must have a default export.`);
     }
     return module.default as OgLayout;
-  });
+  };
   return { fingerprint: sourceFingerprint, load };
 }
 

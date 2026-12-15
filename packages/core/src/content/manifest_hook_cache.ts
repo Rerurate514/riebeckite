@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import { stableStringify } from "../plugin/plugin_memo.js";
 import type {
   ContentManifest,
   ContentManifestEntry,
@@ -286,11 +285,78 @@ function manifestFingerprintValue(manifest: ContentManifest) {
 }
 
 function fingerprintManifest(value: unknown): string {
-  const normalized = JSON.parse(JSON.stringify(value));
-  return crypto
-    .createHash("sha256")
-    .update(stableStringify(normalized))
-    .digest("hex");
+  const hash = crypto.createHash("sha256");
+  hashCanonicalValue(hash, value);
+  return hash.digest("hex");
+}
+
+function hashCanonicalValue(hash: crypto.Hash, value: unknown): void {
+  if (value === null || value === undefined) {
+    hash.update("null");
+    return;
+  }
+  const type = typeof value;
+  if (type === "string") {
+    hash.update(JSON.stringify(value));
+    return;
+  }
+  if (type === "number") {
+    hash.update(Number.isFinite(value) ? String(value) : "null");
+    return;
+  }
+  if (type === "boolean") {
+    hash.update(value ? "true" : "false");
+    return;
+  }
+  if (value instanceof Date) {
+    hash.update(JSON.stringify(value.toISOString()));
+    return;
+  }
+  if (Array.isArray(value)) {
+    hash.update("[");
+    for (let index = 0; index < value.length; index += 1) {
+      if (index > 0) hash.update(",");
+      const item = value[index];
+      hashCanonicalValue(
+        hash,
+        item === undefined ||
+          typeof item === "function" ||
+          typeof item === "symbol"
+          ? null
+          : item,
+      );
+    }
+    hash.update("]");
+    return;
+  }
+  if (type === "object") {
+    const record = value as Record<string, unknown>;
+    if (typeof record.toJSON === "function") {
+      hashCanonicalValue(hash, (record.toJSON as () => unknown)());
+      return;
+    }
+    const keys = Object.keys(record).sort();
+    hash.update("{");
+    let first = true;
+    for (const key of keys) {
+      const item = record[key];
+      if (
+        item === undefined ||
+        typeof item === "function" ||
+        typeof item === "symbol"
+      ) {
+        continue;
+      }
+      if (!first) hash.update(",");
+      first = false;
+      hash.update(JSON.stringify(key));
+      hash.update(":");
+      hashCanonicalValue(hash, item);
+    }
+    hash.update("}");
+    return;
+  }
+  hash.update("null");
 }
 
 function isManifestEntry(value: unknown): value is ContentManifestEntry {

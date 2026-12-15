@@ -73,7 +73,7 @@ GitHub Actions からデプロイするには、次のものが必要です。
 生成されるワークフローは、次のコマンドで依存パッケージをインストールします。
 
 ```sh
-if [ -f package-lock.json ]; then npm ci; else npm install; fi
+if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 ```
 
 ローカルと同じ依存バージョンで CI を動かすため、`package-lock.json` をリポジトリにコミットしてください。

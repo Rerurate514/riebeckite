@@ -1,3 +1,7 @@
+import {
+  createRemoteCacheBackend,
+  resolveRemoteCacheConfig,
+} from "../cache/remote_cache.js";
 import { getContentSourceEntry } from "../content/content_source.js";
 import type {
   ContentAsset,
@@ -128,6 +132,13 @@ export function cacheForImpl(
   const cached = m.pluginCaches.get(plugin.name);
   if (cached) return cached;
 
+  const remoteConfig = resolveRemoteCacheConfig(m.pipelineOptions.config);
+  const remote = remoteConfig
+    ? createRemoteCacheBackend(remoteConfig, {
+        logger: m.observability().logger.child({ plugin: plugin.name }),
+        tracer: m.observability().tracer,
+      })
+    : undefined;
   const cache = m.isBuildTime
     ? createPluginCache({
         pluginName: plugin.name,
@@ -135,6 +146,7 @@ export function cacheForImpl(
         cacheDirectory: resolvePluginCacheDirectory(m.pipelineOptions.config),
         logger: m.observability().logger.child({ plugin: plugin.name }),
         tracer: m.observability().tracer,
+        ...(remote ? { remote } : {}),
       })
     : createUnavailablePluginCache();
   if (!m.isBuildTime) {

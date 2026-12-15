@@ -55,7 +55,7 @@ A push to the content repository alone does not start the site workflow. If you 
 The generated workflow uses:
 
 ```sh
-if [ -f package-lock.json ]; then npm ci; else npm install; fi
+if [ -f package-lock.json ]; then npm ci --prefer-offline; else npm install; fi
 ```
 
 so a missing `package-lock.json` falls back to `npm install` instead of failing. If installation still fails, check network access and the dependency versions in `package.json`.

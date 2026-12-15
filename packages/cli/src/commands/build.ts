@@ -1,24 +1,17 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
+import type { Observability, OutputChangeSet } from "@riebeckite/core";
+import { ConsoleLogger, ContentManager, NoopTracer } from "@riebeckite/core";
 import type {
-  ContentManifest,
-  Observability,
-  OutputChangeSet,
-} from "@riebeckite/core";
-import {
-  ConsoleLogger,
-  ContentManager,
-  NoopTracer,
-  publicationEntriesFromManifest,
-  publicationFingerprint,
-  publicationOutputsFromManifest,
-  publicationRedirectsFromManifest,
-} from "@riebeckite/core";
-import type { NoChangeFastPathOutputMetrics } from "@riebeckite/honox";
+  NoChangeFastPathOutputMetrics,
+  SsgShardSpec,
+} from "@riebeckite/honox";
 import {
   buildHonoxApplication,
-  canReuseClientBuild,
   createNoChangeFastPathOutputMetrics,
   fingerprintDirectory,
+  mergeSsgShardDirectories,
+  parseSsgShard,
   verifyNoChangeFastPath,
 } from "@riebeckite/honox";
 import type { RiebeckiteProject } from "../application_root.js";
@@ -64,6 +57,8 @@ export async function runBuild(
   project: RiebeckiteProject,
   options: {
     full: boolean;
+    shard?: string;
+    mergeShards?: readonly string[];
     observability?: Observability;
     publishingBuildTime?: Date | string;
   },
@@ -77,151 +72,223 @@ export async function runBuild(
     logger: baseObservability.logger,
     tracer: spanCollector,
   };
-  const outputMetrics = createNoChangeFastPathOutputMetrics();
+  const outputDirectory =
+    project.config.outputDirectory ?? path.join(project.appRoot, "dist");
   const startedAt = performance.now();
-  await observability.tracer.span("build.total", {}, async () => {
-    const config = await loadProjectConfig(project);
-    const persistentContentCache = { hits: 0, misses: 0, bypasses: 0 };
-    const content = new ContentManager(
-      resolveProjectContentSource(config, project),
-      config.content.exclude,
-      {
-        config,
-        observability,
-        commitBuildState: false,
-        ...(options.publishingBuildTime === undefined
-          ? {}
-          : { publishingBuildTime: options.publishingBuildTime }),
-        onPersistentContentCacheResult: (result) => {
-          if (result === "hit") persistentContentCache.hits += 1;
-          else if (result === "miss") persistentContentCache.misses += 1;
-          else persistentContentCache.bypasses += 1;
-        },
-      },
-    );
 
-    let manifest: ContentManifest | null = null;
-    let fastPathBlockReason: string | undefined;
-    const rssBeforeBytes = process.memoryUsage().rss;
-    const fastPathDecisionStartedAt = performance.now();
-    let fastPathUsed = false;
-    let pluginValidationDurationMs = 0;
-    try {
-      manifest = await observability.tracer.span(
-        "content.build",
-        {},
-        async () => {
-          const outputChangeSet = options.full
-            ? undefined
-            : await content.getOutputChangeSet({ incremental: true });
-          let pluginBlockReason: string | undefined;
-          if (!options.full) {
-            const pluginValidationStartedAt = performance.now();
-            try {
-              pluginBlockReason = await content.getNoChangeFastPathBlockReason({
-                incremental: true,
-              });
-            } finally {
-              pluginValidationDurationMs =
-                performance.now() - pluginValidationStartedAt;
-            }
+  if (options.mergeShards && options.mergeShards.length > 0) {
+    await runShardMerge(
+      project,
+      options.mergeShards,
+      outputDirectory,
+      observability,
+      startedAt,
+    );
+    return;
+  }
+
+  const parsedShard = parseSsgShard(options.shard);
+  await observability.tracer.span("build.total", {}, async () => {
+    const fastPathUsed = await tryNoChangeFastPath(
+      project,
+      outputDirectory,
+      options,
+      parsedShard,
+      observability,
+      spanCollector,
+    );
+    if (fastPathUsed) {
+      observability.logger.info(contentProcessingSummary(spanCollector));
+      observability.logger.info("No-change fast path: Vite and SSG skipped.");
+      return;
+    }
+
+    await executeHonoxBuild(
+      project,
+      outputDirectory,
+      options.full,
+      parsedShard,
+      observability,
+    );
+  });
+  observability.logger.info(
+    `Build complete in ${formatDuration(performance.now() - startedAt)}`,
+  );
+}
+
+async function runShardMerge(
+  project: RiebeckiteProject,
+  shardDirectories: readonly string[],
+  outputDirectory: string,
+  observability: Observability,
+  startedAt: number,
+): Promise<void> {
+  const merged = await mergeSsgShardDirectories({
+    shardDirectories,
+    outputDirectory,
+  });
+  const artifactFingerprint = await fingerprintDirectory(outputDirectory);
+  const existingMarker = await readBuildOutputMarker(project);
+  await writeBuildOutputMarker(project, {
+    completedAt: new Date(),
+    artifactFingerprint,
+    ...(existingMarker?.publicationFingerprint === undefined
+      ? {}
+      : { publicationFingerprint: existingMarker.publicationFingerprint }),
+  });
+  observability.logger.info(
+    `Merged ${merged.shardCount} shards (${merged.mergedFileCount} files) in ${formatDuration(performance.now() - startedAt)}`,
+  );
+}
+
+async function tryNoChangeFastPath(
+  project: RiebeckiteProject,
+  outputDirectory: string,
+  options: { full: boolean; publishingBuildTime?: Date | string },
+  parsedShard: SsgShardSpec | undefined,
+  observability: Observability,
+  spanCollector: FastPathSpanCollector,
+): Promise<boolean> {
+  const config = await loadProjectConfig(project);
+  const outputMetrics = createNoChangeFastPathOutputMetrics();
+  const content = new ContentManager(
+    resolveProjectContentSource(config, project),
+    config.content.exclude,
+    {
+      config,
+      observability,
+      commitBuildState: false,
+      ...(options.publishingBuildTime === undefined
+        ? {}
+        : { publishingBuildTime: options.publishingBuildTime }),
+    },
+  );
+  const rssBeforeBytes = process.memoryUsage().rss;
+  const decisionStartedAt = performance.now();
+  let pluginValidationDurationMs = 0;
+
+  try {
+    return await observability.tracer.span("content.build", {}, async () => {
+      let outputChangeSet: OutputChangeSet | undefined;
+      let pluginBlockReason: string | undefined;
+      if (!options.full && !parsedShard && !existsSync(outputDirectory)) {
+        pluginBlockReason = "output-inventory-mismatch";
+      } else if (!options.full && !parsedShard) {
+        const plan = await content.getBuildPlan({ incremental: true });
+        if (plan.reusableOutputs) {
+          outputChangeSet = await content.getOutputChangeSet({
+            incremental: true,
+          });
+          const pluginValidationStartedAt = performance.now();
+          try {
+            pluginBlockReason = await content.getNoChangeFastPathBlockReason({
+              incremental: true,
+            });
+          } finally {
+            pluginValidationDurationMs =
+              performance.now() - pluginValidationStartedAt;
           }
-          const fastPath = await evaluateNoChangeFastPath(
+        } else {
+          pluginBlockReason = "content-or-output-changed";
+        }
+      }
+      const fastPath = parsedShard
+        ? { eligible: false, used: false, blockReason: "sharded-build" }
+        : await evaluateNoChangeFastPath(
             project,
             outputChangeSet,
             pluginBlockReason,
             outputMetrics,
           );
-          fastPathBlockReason = fastPath.blockReason;
-          fastPathUsed = fastPath.used;
-          const rssAfterBytes = process.memoryUsage().rss;
-          observability.tracer.event("build.fast-path", {
-            fastPathEligible: fastPath.eligible,
-            fastPathUsed,
-            fastPathBlockReason: fastPathBlockReason ?? "",
-            fastPathDecisionDurationMs:
-              performance.now() - fastPathDecisionStartedAt,
-            viteStartupSkipped: fastPathUsed,
-            ssgSkipped: fastPathUsed,
-            buildStateReadDurationMs: spanCollector.durationMs(
-              "content.build-state.load",
-            ),
-            contentPlanDurationMs: spanCollector.planDurationMs(),
-            externalDependencyDurationMs: spanCollector.durationMs(
-              "external.dependencies.resolve",
-            ),
-            pluginValidationDurationMs,
-            outputInventoryValidationDurationMs:
-              outputMetrics.outputInventoryValidationDurationMs,
-            outputHashValidationDurationMs:
-              outputMetrics.outputHashValidationDurationMs,
-            outputFilesHashed: outputMetrics.outputFilesHashed,
-            outputBytesHashed: outputMetrics.outputBytesHashed,
-            rssBeforeBytes,
-            rssAfterBytes,
-            peakRssBytes: Math.max(rssBeforeBytes, rssAfterBytes),
-          });
-          if (!fastPathUsed)
-            return await content.build({ incremental: !options.full });
-          return null;
-        },
-      );
-    } finally {
-      await content.dispose();
-    }
-
-    observability.logger.info(
-      `Content: ${manifest?.entries.length ?? 0} total · ${content.getProcessedContentCount()} processed · ${content.getReusedContentCount()} reused`,
-    );
-    observability.logger.info(contentProcessingSummary(spanCollector));
-    observability.logger.info(
-      `Persistent content cache: ${persistentContentCache.hits} hits · ${persistentContentCache.misses} misses · ${persistentContentCache.bypasses} bypasses`,
-    );
-
-    if (fastPathUsed) {
-      observability.logger.info("No-change fast path: Vite and SSG skipped.");
-    } else {
-      await clearBuildOutputMarker(project);
-      const reuseClientBuild =
-        !options.full &&
-        manifest !== null &&
-        (await canReuseClientBuild({
-          root: project.appRoot,
-          outputDirectory:
-            project.config.outputDirectory ??
-            path.join(project.appRoot, "dist"),
-        }));
-      await buildHonoxApplication({
-        root: project.appRoot,
-        tracer: observability.tracer,
-        reuseClientBuild,
-        outputDirectory:
-          project.config.outputDirectory ?? path.join(project.appRoot, "dist"),
+      const rssAfterBytes = process.memoryUsage().rss;
+      observability.tracer.event("build.fast-path", {
+        fastPathEligible: fastPath.eligible,
+        fastPathUsed: fastPath.used,
+        fastPathBlockReason: fastPath.blockReason ?? "",
+        fastPathDecisionDurationMs: performance.now() - decisionStartedAt,
+        viteStartupSkipped: fastPath.used,
+        ssgSkipped: fastPath.used,
+        buildStateReadDurationMs: spanCollector.durationMs(
+          "content.build-state.load",
+        ),
+        contentPlanDurationMs: spanCollector.planDurationMs(),
+        externalDependencyDurationMs: spanCollector.durationMs(
+          "external.dependencies.resolve",
+        ),
+        pluginValidationDurationMs,
+        outputInventoryValidationDurationMs:
+          outputMetrics.outputInventoryValidationDurationMs,
+        outputHashValidationDurationMs:
+          outputMetrics.outputHashValidationDurationMs,
+        outputFilesHashed: outputMetrics.outputFilesHashed,
+        outputBytesHashed: outputMetrics.outputBytesHashed,
+        rssBeforeBytes,
+        rssAfterBytes,
+        peakRssBytes: Math.max(rssBeforeBytes, rssAfterBytes),
       });
-      const buildOutputMarker = await readBuildOutputMarker(project);
+      return fastPath.used;
+    });
+  } finally {
+    await content.dispose();
+  }
+}
+
+async function executeHonoxBuild(
+  project: RiebeckiteProject,
+  outputDirectory: string,
+  full: boolean,
+  parsedShard: SsgShardSpec | undefined,
+  observability: Observability,
+): Promise<void> {
+  await clearBuildOutputMarker(project);
+  const previousShardEnv = process.env.RIEBECKITE_SSG_SHARD;
+  const previousFullEnv = process.env.RIEBECKITE_SSG_FULL_REGENERATION;
+  if (parsedShard) {
+    process.env.RIEBECKITE_SSG_SHARD = `${parsedShard.index}/${parsedShard.total}`;
+  }
+  if (full) {
+    process.env.RIEBECKITE_SSG_FULL_REGENERATION = "1";
+  }
+  try {
+    await buildHonoxApplication({
+      root: project.appRoot,
+      tracer: observability.tracer,
+      reuseClientBuild: !full,
+      application:
+        full || parsedShard
+          ? undefined
+          : {
+              config: project.config,
+              configRoot: project.configRoot,
+              configFile: project.configPath,
+              contentRoot: project.contentRoot,
+              appRoot: project.appRoot,
+            },
+      outputDirectory,
+    });
+  } finally {
+    restoreEnv("RIEBECKITE_SSG_SHARD", previousShardEnv, Boolean(parsedShard));
+    restoreEnv("RIEBECKITE_SSG_FULL_REGENERATION", previousFullEnv, full);
+  }
+  if (!parsedShard) {
+    const buildOutputMarker = await readBuildOutputMarker(project);
+    if (!buildOutputMarker?.artifactFingerprint) {
       await writeBuildOutputMarker(project, {
         completedAt: new Date(),
-        artifactFingerprint:
-          buildOutputMarker?.artifactFingerprint ??
-          (await fingerprintDirectory(
-            project.config.outputDirectory ??
-              path.join(project.appRoot, "dist"),
-          )),
-        ...(manifest === null
-          ? {}
-          : {
-              publicationFingerprint: publicationFingerprint(
-                publicationEntriesFromManifest(manifest),
-                publicationRedirectsFromManifest(manifest),
-                publicationOutputsFromManifest(manifest),
-              ),
-            }),
+        artifactFingerprint: await fingerprintDirectory(outputDirectory),
       });
     }
-  });
-  observability.logger.info(
-    `Build complete in ${formatDuration(performance.now() - startedAt)}`,
-  );
+  }
+}
+
+function restoreEnv(
+  name: string,
+  previous: string | undefined,
+  modified: boolean,
+): void {
+  if (!modified) return;
+  if (previous === undefined) delete process.env[name];
+  else process.env[name] = previous;
 }
 
 async function evaluateNoChangeFastPath(
@@ -238,7 +305,7 @@ async function evaluateNoChangeFastPath(
     return {
       eligible: false,
       used: false,
-      blockReason: "full-build-requested",
+      blockReason: pluginBlockReason ?? "full-build-requested",
     };
   }
   if (outputChangeSet.fullRegenerationRequired) {

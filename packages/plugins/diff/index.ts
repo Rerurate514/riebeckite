@@ -113,6 +113,7 @@ export function diff(options: DiffPluginOptions = {}) {
               presenceSelector: "[data-rr-diff-history]",
             }),
           ],
+    manifestHookFastPathSafe: true,
     onManifestCreated: async (context) => {
       if (context.isDevelopment || ui.enabled === false) return;
 

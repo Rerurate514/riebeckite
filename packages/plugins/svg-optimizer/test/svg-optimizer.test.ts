@@ -339,7 +339,7 @@ test("keeps optimized bytes stable across incremental rebuilds", async () => {
     const versions = await fs.readdir(
       path.join(directory, "cache", "svg-optimizer"),
     );
-    assert.equal(versions.length, 2);
+    assert.equal(versions.length, 1);
 
     includeImage = false;
     assert.deepEqual(await build({ preserveAccessibility: false }), []);

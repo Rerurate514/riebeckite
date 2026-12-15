@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   createStyleAsset,
   definePlugin,
@@ -13,7 +14,7 @@ import {
   RESPONSIVE_IMAGE_MARKER,
   rehypeResponsiveImage,
 } from "./src/rehype.js";
-import { collectKnownAssetPaths } from "./src/srcset.js";
+import { collectKnownAssetPaths, IndexedAssetPaths } from "./src/srcset.js";
 
 const PLUGIN_NAME = "responsive-image";
 
@@ -57,7 +58,18 @@ export function responsiveImage(options: ResponsiveImageOptions = {}) {
       dependencyMode: "none",
     },
     resolveContentOutputDependencies: ({ entry }) =>
-      entry.html.includes(RESPONSIVE_IMAGE_MARKER) ? [{ type: "global" }] : [],
+      entry.html.includes(RESPONSIVE_IMAGE_MARKER) ||
+      entry.html.includes("<picture")
+        ? [
+            {
+              type: "derived-query",
+              id: PLUGIN_NAME,
+              fingerprint: createHash("sha256")
+                .update(entry.html)
+                .digest("hex"),
+            },
+          ]
+        : [],
     options,
     validateOptions: validateResponsiveImageOptions,
     extendHtmlPipeline: (pipeline) => {
@@ -65,7 +77,9 @@ export function responsiveImage(options: ResponsiveImageOptions = {}) {
     },
     manifestHookFastPathSafe: true,
     onManifestCreated: (context: PluginManifestContext) => {
-      const knownPaths = collectKnownAssetPaths(context.manifest);
+      const knownPaths = new IndexedAssetPaths(
+        collectKnownAssetPaths(context.manifest),
+      );
 
       for (const entry of context.manifest.entries) {
         if (!entry.html.includes(RESPONSIVE_IMAGE_MARKER)) continue;

@@ -1,5 +1,6 @@
 import type { Plugin } from "unified";
 import type { ContentSource } from "../content/content_source.js";
+import type { PluginCache } from "../plugin/plugin_cache.js";
 import type { PluginRenderInput } from "./plugin_context.js";
 import type { UiLabelContext } from "./ui_labels.js";
 
@@ -31,6 +32,8 @@ export type MarkdownPipelineContext = {
   renderContent?: (input: PluginRenderInput) => Promise<string | null>;
   contentSource?: ContentSource;
   uiLabels: UiLabelContext;
+  /** Build-time plugin-scoped cache, undefined outside build execution. */
+  cache?: PluginCache;
 };
 
 export type MarkdownEmbedFragment = {

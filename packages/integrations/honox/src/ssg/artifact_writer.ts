@@ -65,14 +65,25 @@ export async function createBuildArtifactWriter(input: {
     async write(path, data) {
       ensureOpen(completed);
       const target = resolveArtifactPath(stagingDirectory, path);
-      await mkdir(dirname(target), { recursive: true });
+      const created = await mkdir(dirname(target), { recursive: true });
+      if (created !== undefined) {
+        try {
+          return await writeFile(target, data, { flag: "wx" });
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        }
+      }
       await replaceArtifactFile(target, data);
     },
     async copyFileFrom(source, path) {
       ensureOpen(completed);
       const target = resolveArtifactPath(stagingDirectory, path);
-      await mkdir(dirname(target), { recursive: true });
-      await rm(target, { force: true });
+      try {
+        return await link(source, target);
+      } catch {
+        await mkdir(dirname(target), { recursive: true });
+        await rm(target, { force: true });
+      }
       try {
         await link(source, target);
       } catch {

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { runConcurrent } from "./concurrency.js";
 import {
   isMissingDirectoryError,
   isNotFoundError,
@@ -157,31 +158,40 @@ export async function verifyClientBuildArtifacts(input: {
   readonly expectedInventory: Readonly<Record<string, string>>;
 }): Promise<boolean> {
   const manifestPath = ".vite/manifest.json";
-  let manifestSource: string;
+  let paths: string[];
   try {
-    manifestSource = await readFile(
+    const manifest = await readFile(
       resolveBuildArtifactPath(input.outDir, manifestPath),
-      "utf8",
     );
+    if (
+      createHash("sha256").update(manifest).digest("hex") !==
+      input.expectedInventory[manifestPath]
+    )
+      return false;
+    paths = collectClientAssetPaths(manifest.toString("utf8"));
   } catch {
     return false;
   }
-  const paths = [manifestPath, ...collectClientAssetPaths(manifestSource)];
-  for (const relativePath of paths) {
+  let valid = true;
+  await runConcurrent(paths, 16, async (relativePath) => {
+    if (!valid) return;
     const expectedChecksum = input.expectedInventory[relativePath];
-    if (!expectedChecksum) return false;
+    if (!expectedChecksum) {
+      valid = false;
+      return;
+    }
     try {
       const actualChecksum = createHash("sha256")
         .update(
           await readFile(resolveBuildArtifactPath(input.outDir, relativePath)),
         )
         .digest("hex");
-      if (actualChecksum !== expectedChecksum) return false;
+      if (actualChecksum !== expectedChecksum) valid = false;
     } catch {
-      return false;
+      valid = false;
     }
-  }
-  return true;
+  });
+  return valid;
 }
 
 function collectClientAssetPaths(manifestSource: string): string[] {

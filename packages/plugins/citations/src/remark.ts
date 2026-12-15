@@ -11,6 +11,7 @@ import {
 } from "./citations_render.js";
 import {
   createRenderContext,
+  findCitations,
   transformTextNode,
 } from "./citations_transform.js";
 import type { MarkdownFile, Parent } from "./citations_types.js";
@@ -20,6 +21,18 @@ export function remarkCitations(options: RemarkCitationsOptions) {
   return async (tree: Root, file: MarkdownFile) => {
     const blocked = new WeakSet<object>();
     prepareTree(tree, blocked);
+
+    let hasCitation = false;
+    visit(tree, "text", (node: Text) => {
+      if (
+        !hasCitation &&
+        !blocked.has(node) &&
+        findCitations(node.value).length > 0
+      ) {
+        hasCitation = true;
+      }
+    });
+    if (!hasCitation) return;
 
     const paths = bibliographyPathGroups(options, readFrontmatter(file));
     const bibliography = await loadBibliographies(paths, options);

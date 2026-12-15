@@ -38,7 +38,6 @@ export function citations(options: CitationsOptions = {}) {
     options,
     validateOptions: validateCitationsOptions,
     buildStart: () => {
-      state.bibliographies.clear();
       state.diagnostics.length = 0;
     },
     extendMarkdownPipeline: (pipeline, context) => {
@@ -58,7 +57,7 @@ export function citations(options: CitationsOptions = {}) {
             ? content
             : new TextDecoder().decode(content);
         },
-        cache: state.bibliographies,
+        cache: new Map(),
       });
     },
     pageTypes: [

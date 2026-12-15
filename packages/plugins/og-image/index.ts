@@ -46,10 +46,11 @@ export function ogImage(options: OgImageOptions = {}) {
       ? compileLayout(options.layout)
       : undefined;
   const content = { ...defaultContent, ...options.content };
-  const layout =
-    typeof options.layout === "function"
-      ? options.layout
-      : (customLayout?.load ?? presetLayout(options.preset ?? "card"));
+  const loadLayout = async (): Promise<OgLayout> => {
+    if (typeof options.layout === "function") return options.layout;
+    if (customLayout) return await customLayout.load();
+    return presetLayout(options.preset ?? "card");
+  };
   const layoutFingerprint =
     customLayout?.fingerprint ??
     options.layoutFingerprint ??
@@ -195,7 +196,7 @@ export function ogImage(options: OgImageOptions = {}) {
                   // Fall back to fresh render when cache is unavailable
                 }
               }
-              const png = await renderOgImage(await layout, {
+              const png = await renderOgImage(await loadLayout(), {
                 page,
                 site: siteInput,
                 palette,
@@ -253,7 +254,7 @@ export function validateOgImageOptions(
 
 function compileLayout(path: string): {
   fingerprint: string;
-  load: Promise<OgLayout>;
+  load: () => Promise<OgLayout>;
 } {
   const entryPoint = resolve(path);
   const result = buildSync({
@@ -281,14 +282,15 @@ function compileLayout(path: string): {
   );
   mkdirSync(resolve(outputPath, ".."), { recursive: true });
   writeFileSync(outputPath, result.outputFiles[0]?.text ?? "", "utf8");
-  const load = import(
-    `${pathToFileURL(outputPath).href}?v=${sourceFingerprint}`
-  ).then((module) => {
+  const load = async (): Promise<OgLayout> => {
+    const module = await import(
+      `${pathToFileURL(outputPath).href}?v=${sourceFingerprint}`
+    );
     if (typeof module.default !== "function") {
       throw new Error(`OG layout "${path}" must have a default export.`);
     }
     return module.default as OgLayout;
-  });
+  };
   return { fingerprint: sourceFingerprint, load };
 }
 

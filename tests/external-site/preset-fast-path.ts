@@ -206,24 +206,6 @@ function parseFastPath(output: string): FastPathParse {
   };
 }
 
-interface ContentParse {
-  readonly total: number;
-  readonly processed: number;
-  readonly reused: number;
-}
-
-function parseContent(output: string): ContentParse | undefined {
-  const match = /Content: (\d+) total · (\d+) processed · (\d+) reused/.exec(
-    output,
-  );
-  if (!match) return undefined;
-  return {
-    total: Number(match[1]),
-    processed: Number(match[2]),
-    reused: Number(match[3]),
-  };
-}
-
 interface SsgParse {
   readonly rendered: number;
   readonly reused: number;
@@ -280,7 +262,6 @@ interface BuildRecord {
   readonly fastPathEligible?: boolean;
   readonly blockReason?: string;
   readonly outputFilesHashed?: number;
-  readonly contentTotal?: number;
   readonly contentProcessed?: number;
   readonly contentReused?: number;
   readonly ssgRendered?: number;
@@ -366,7 +347,6 @@ class PresetSite {
     const output = `${result.stdout}${result.stderr}`;
     fs.writeFileSync(path.join(this.resultsDir, `${slug}.log`), output);
     const fastPath = parseFastPath(output);
-    const content = parseContent(output);
     const ssg = parseSsg(output);
     const metrics = readSsgMetrics(metricsPath);
     const record: BuildRecord = {
@@ -377,9 +357,8 @@ class PresetSite {
       fastPathEligible: fastPath.eligible,
       blockReason: fastPath.blockReason,
       outputFilesHashed: fastPath.outputFilesHashed,
-      contentTotal: content?.total,
-      contentProcessed: content?.processed,
-      contentReused: content?.reused,
+      contentProcessed: metrics?.processedContentCount,
+      contentReused: metrics?.reusedContentCount,
       ssgRendered: ssg?.rendered,
       ssgReused: ssg?.reused,
       ssgRemoved: ssg?.removed,

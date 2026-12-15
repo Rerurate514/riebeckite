@@ -185,10 +185,10 @@ async function main(): Promise<void> {
     );
     assert.match(
       `${noChange.stdout}${noChange.stderr}`,
-      /Content: \d+ total · 0 processed · \d+ reused/,
+      /No-change fast path: Vite and SSG skipped\./,
       [
-        "the no-change build re-processed content instead of reusing it, which means",
-        "the CLI-side pipeline fingerprint did not match the persisted one:",
+        "the no-change build did not use the fast path, which means the CLI-side",
+        "pipeline fingerprint did not match the persisted one:",
         `pipelineFingerprint=${fingerprintAfterNoChange}`,
         `stdout tail:\n${noChange.stdout.slice(-2000)}`,
       ].join("\n"),

@@ -152,24 +152,6 @@ function parseFastPath(output: string): FastPathParse {
   };
 }
 
-interface ContentParse {
-  readonly total: number;
-  readonly processed: number;
-  readonly reused: number;
-}
-
-function parseContent(output: string): ContentParse | undefined {
-  const match = /Content: (\d+) total · (\d+) processed · (\d+) reused/.exec(
-    output,
-  );
-  if (!match) return undefined;
-  return {
-    total: Number(match[1]),
-    processed: Number(match[2]),
-    reused: Number(match[3]),
-  };
-}
-
 interface SsgParse {
   readonly rendered: number;
   readonly reused: number;
@@ -218,7 +200,6 @@ interface CaseRecord {
   readonly fastPathUsed?: boolean;
   readonly blockReason?: string;
   readonly outputFilesHashed?: number;
-  readonly contentTotal?: number;
   readonly contentProcessed?: number;
   readonly contentReused?: number;
   readonly ssgRendered?: number;
@@ -325,7 +306,6 @@ async function main(): Promise<void> {
       const output = `${result.stdout}${result.stderr}`;
       await fsp.writeFile(path.join(resultsDir, `${slug}.log`), output);
       const fastPath = parseFastPath(output);
-      const content = parseContent(output);
       const ssg = parseSsg(output);
       const metrics = readSsgMetrics(metricsPath);
       const record: CaseRecord = {
@@ -334,9 +314,8 @@ async function main(): Promise<void> {
         fastPathUsed: fastPath.used,
         blockReason: fastPath.blockReason,
         outputFilesHashed: fastPath.outputFilesHashed,
-        contentTotal: content?.total,
-        contentProcessed: content?.processed,
-        contentReused: content?.reused,
+        contentProcessed: metrics?.processedContentCount,
+        contentReused: metrics?.reusedContentCount,
         ssgRendered: ssg?.rendered,
         ssgReused: ssg?.reused,
         ssgRemoved: ssg?.removed,

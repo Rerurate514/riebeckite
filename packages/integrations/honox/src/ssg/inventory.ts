@@ -58,17 +58,17 @@ export async function computeAppFingerprint(
   return hash.digest("hex");
 }
 
-export async function computeBundleFingerprint(
+export async function computeBundleFingerprints(
   root: string,
   configFile: string | undefined,
   precomputedAppFingerprint?: string,
-): Promise<string> {
-  const hash = createHash("sha256");
-  hash.update(`${process.version}:${process.platform}:${process.arch}\0`);
-  hash.update(
+): Promise<{
+  readonly bundleFingerprint: string;
+  readonly bundleConfigFingerprint: string;
+}> {
+  const appFingerprint =
     precomputedAppFingerprint ??
-      (await computeAppFingerprint(root, configFile)),
-  );
+    (await computeAppFingerprint(root, configFile));
   const [contentFiles, configFiles, localFiles] = await Promise.all([
     readdir(join(root, "content"), {
       recursive: true,
@@ -77,14 +77,17 @@ export async function computeBundleFingerprint(
     readdir(root),
     findLocalPackageInputFiles(root),
   ]);
+  const contentMdxFiles = new Set(
+    contentFiles
+      .filter((file) => file.isFile() && /\.mdx$/iu.test(file.name))
+      .map((file) => join(file.parentPath, file.name)),
+  );
   const files = [
     join(root, "tsconfig.json"),
     ...configFiles
       .filter((name) => /^\.?postcss/u.test(name))
       .map((name) => join(root, name)),
-    ...contentFiles
-      .filter((file) => file.isFile() && /\.mdx$/iu.test(file.name))
-      .map((file) => join(file.parentPath, file.name)),
+    ...contentMdxFiles,
     ...[".env", ".env.client", ".env.production"].flatMap((name) => [
       join(root, name),
       join(root, `${name}.local`),
@@ -92,6 +95,13 @@ export async function computeBundleFingerprint(
     ...findBundleInputFiles(root),
     ...localFiles,
   ].sort();
+  const bundleHash = createHash("sha256");
+  const configHash = createHash("sha256");
+  const runtime = `${process.version}:${process.platform}:${process.arch}\0`;
+  bundleHash.update(runtime);
+  configHash.update(runtime);
+  bundleHash.update(appFingerprint);
+  configHash.update(appFingerprint);
   const batchSize = 16;
   for (let i = 0; i < files.length; i += batchSize) {
     const batch = files.slice(i, i + batchSize);
@@ -99,9 +109,14 @@ export async function computeBundleFingerprint(
       batch.map((file) => readFile(file).catch(() => undefined)),
     );
     for (const [index, file] of batch.entries()) {
-      hash.update(file).update("\0");
       const content = contents[index];
-      if (content) hash.update(content).update("\0");
+      const includeInConfig = !contentMdxFiles.has(file);
+      bundleHash.update(file).update("\0");
+      if (includeInConfig) configHash.update(file).update("\0");
+      if (content) {
+        bundleHash.update(content).update("\0");
+        if (includeInConfig) configHash.update(content).update("\0");
+      }
     }
   }
   const environment = {
@@ -112,9 +127,23 @@ export async function computeBundleFingerprint(
     .filter(([name]) => name === "NODE_ENV" || name.startsWith("VITE_"))
     .sort(([left], [right]) => left.localeCompare(right))) {
     if (value === undefined) continue;
-    hash.update(name).update("\0").update(value).update("\0");
+    bundleHash.update(name).update("\0").update(value).update("\0");
+    configHash.update(name).update("\0").update(value).update("\0");
   }
-  return hash.digest("hex");
+  return {
+    bundleFingerprint: bundleHash.digest("hex"),
+    bundleConfigFingerprint: configHash.digest("hex"),
+  };
+}
+
+export async function computeBundleFingerprint(
+  root: string,
+  configFile: string | undefined,
+  precomputedAppFingerprint?: string,
+): Promise<string> {
+  return (
+    await computeBundleFingerprints(root, configFile, precomputedAppFingerprint)
+  ).bundleFingerprint;
 }
 
 export async function fingerprintDirectory(directory: string): Promise<string> {

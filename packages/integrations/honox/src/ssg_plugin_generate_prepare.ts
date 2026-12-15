@@ -8,7 +8,7 @@ import {
 import { formatSsrNoExternal, logSsgDiagnostics } from "./ssg/diagnostics.js";
 import {
   computeAppFingerprint,
-  computeBundleFingerprint,
+  computeBundleFingerprints,
 } from "./ssg/inventory.js";
 import {
   decideOutputCacheRejection,
@@ -74,10 +74,10 @@ export async function prepareSsgGeneration(
     (await measure(timingsMs, "appFingerprint", () =>
       computeAppFingerprint(config.root, config.configFile),
     ));
-  const bundleFingerprint =
-    restored?.bundleFingerprint ??
+  const { bundleFingerprint, bundleConfigFingerprint } =
+    restored ??
     (await measure(timingsMs, "bundleFingerprint", () =>
-      computeBundleFingerprint(config.root, config.configFile, appFingerprint),
+      computeBundleFingerprints(config.root, config.configFile, appFingerprint),
     ));
   const configFingerprint =
     "plugins" in config
@@ -117,7 +117,7 @@ export async function prepareSsgGeneration(
     (await loadOutputCacheMetadata(outputCachePath, timingsMs, warn));
   const appFingerprintMatch =
     previousOutputCache?.appFingerprint === appFingerprint &&
-    previousOutputCache.bundleFingerprint === bundleFingerprint;
+    previousOutputCache.bundleConfigFingerprint === bundleConfigFingerprint;
   const clientManifestFingerprintMatch =
     previousOutputCache?.clientManifestFingerprint ===
     state.clientBuildArtifacts?.manifestFingerprint;
@@ -232,6 +232,7 @@ export async function prepareSsgGeneration(
     standaloneConfigFingerprint: configFingerprint,
     appFingerprint,
     bundleFingerprint,
+    bundleConfigFingerprint,
     clientManifestFingerprint: state.clientBuildArtifacts?.manifestFingerprint,
     outputs: {},
     configFile: config.configFile,

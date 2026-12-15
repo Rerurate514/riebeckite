@@ -15,6 +15,7 @@ export function isOutputCacheState(value: unknown): value is OutputCacheState {
     version?: unknown;
     appFingerprint?: unknown;
     bundleFingerprint?: unknown;
+    bundleConfigFingerprint?: unknown;
     standaloneConfigFingerprint?: unknown;
     clientManifestFingerprint?: unknown;
     outputs?: unknown;
@@ -31,6 +32,8 @@ export function isOutputCacheState(value: unknown): value is OutputCacheState {
       typeof candidate.appFingerprint === "string") &&
     (candidate.bundleFingerprint === undefined ||
       typeof candidate.bundleFingerprint === "string") &&
+    (candidate.bundleConfigFingerprint === undefined ||
+      typeof candidate.bundleConfigFingerprint === "string") &&
     (candidate.clientManifestFingerprint === undefined ||
       typeof candidate.clientManifestFingerprint === "string") &&
     isOutputCacheEntries(candidate.outputs) &&

@@ -8,7 +8,7 @@ import { logSsgDiagnostics } from "./ssg/diagnostics.js";
 import { isNotFoundError } from "./ssg/file_system.js";
 import {
   computeAppFingerprint,
-  computeBundleFingerprint,
+  computeBundleFingerprints,
   fingerprintOutputContent,
   fingerprintOutputDirectory,
   fingerprintOutputInventory,
@@ -156,15 +156,15 @@ export async function buildFromCachedApplication(
   )
     return cacheMiss("missing or incompatible application metadata");
   const app = computeAppFingerprint(root, configFile);
-  const [appFingerprint, bundleFingerprint, files, publicFiles] =
-    await Promise.all([
-      app,
-      app.then((fingerprint) =>
-        computeBundleFingerprint(root, configFile, fingerprint),
-      ),
-      fingerprintOutputDirectory(clientDirectory),
-      fingerprintOutputDirectory(publicDir),
-    ]);
+  const [appFingerprint, bundle, files, publicFiles] = await Promise.all([
+    app,
+    app.then((fingerprint) =>
+      computeBundleFingerprints(root, configFile, fingerprint),
+    ),
+    fingerprintOutputDirectory(clientDirectory),
+    fingerprintOutputDirectory(publicDir),
+  ]);
+  const bundleFingerprint = bundle.bundleFingerprint;
   const inventory = Object.fromEntries(
     Object.entries(cache.finalOutputInventory).filter(
       ([path]) =>
@@ -219,6 +219,7 @@ export async function buildFromCachedApplication(
     build: { outDir },
     appFingerprint,
     bundleFingerprint,
+    bundleConfigFingerprint: bundle.bundleConfigFingerprint,
     bundleDirectory,
     previousOutputCache: cache,
   };

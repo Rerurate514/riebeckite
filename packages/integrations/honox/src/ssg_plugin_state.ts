@@ -61,6 +61,7 @@ type RestoredConfig = {
   application: ResolvedHonoxApplication;
   bundleDirectory: string;
   bundleFingerprint: string;
+  bundleConfigFingerprint: string;
   appFingerprint: string;
   previousOutputCache: OutputCacheState;
 };

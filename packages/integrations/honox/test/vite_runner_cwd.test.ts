@@ -5,7 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { saveClientBuildCache } from "../src/ssg/client_build_cache.js";
-import { computeBundleFingerprint } from "../src/ssg/inventory.js";
+import {
+  computeBundleFingerprint,
+  computeBundleFingerprints,
+} from "../src/ssg/inventory.js";
 import {
   buildHonoxApplication,
   canReuseClientBuild,
@@ -56,6 +59,27 @@ test("bundle reuse distinguishes ordinary Markdown edits from bundled content", 
   const bundled = await fingerprint();
   await fs.writeFile(note, "revised");
   assert.notEqual(await fingerprint(), bundled);
+});
+
+test("bundle config fingerprint ignores content-only MDX edits", async (t) => {
+  const root = await createTemporaryDirectory();
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.mkdir(path.join(root, "content"));
+  await fs.mkdir(path.join(root, "app"));
+  const initial = await computeBundleFingerprints(root, undefined);
+  await fs.writeFile(path.join(root, "content", "entry.mdx"), "# Component");
+  const contentChanged = await computeBundleFingerprints(root, undefined);
+  assert.equal(
+    contentChanged.bundleConfigFingerprint,
+    initial.bundleConfigFingerprint,
+  );
+  assert.notEqual(contentChanged.bundleFingerprint, initial.bundleFingerprint);
+  await fs.writeFile(path.join(root, "tsconfig.json"), "{}");
+  const configChanged = await computeBundleFingerprints(root, undefined);
+  assert.notEqual(
+    configChanged.bundleConfigFingerprint,
+    contentChanged.bundleConfigFingerprint,
+  );
 });
 
 test("client bundle reuse requires matching application inputs and manifest", async () => {

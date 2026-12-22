@@ -14,7 +14,10 @@ The Unreleased section lists changes that are merged but not yet published to np
 
 ## Unreleased
 
-No user-facing changes recorded.
+### Changed
+
+- ネイティブバイナリのビルドでCargoとリポジトリのパスを正規化し、ビルド環境に依存しない再現可能な成果物を出力するようにしました。実行時の挙動に変更はありません。
+  Packages: `@riebeckite/cli`, `@riebeckite/core`, `@riebeckite/honox`
 
 ## 0.4.1 - 2026-12-22
 

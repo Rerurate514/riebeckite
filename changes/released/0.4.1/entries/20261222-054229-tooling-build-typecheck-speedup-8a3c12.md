@@ -1,5 +1,6 @@
 ---
 packages:
+  - "@riebeckite/cli"
   - "@riebeckite/core"
   - "@riebeckite/diagnostics"
   - "@riebeckite/honox"

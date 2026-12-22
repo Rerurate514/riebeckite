@@ -17,7 +17,7 @@ const LABELS = ["Alpha", "Beta", "Gamma"] as const;
 type GroupSelection = {
   selected: Array<string | null>;
   tabindex: Array<string | null>;
-  hidden: boolean[];
+  hidden: Array<boolean | "until-found">;
   active: Array<string | null>;
 };
 

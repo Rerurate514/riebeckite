@@ -12,12 +12,18 @@ Release history in this file begins with 0.0.36. Earlier releases are available 
 
 ## [Unreleased]
 
+No user-facing changes recorded.
+
+[Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.4.2...HEAD
+
+## [0.4.2] - 2026-12-22
+
 ### Changed
 
 - ネイティブバイナリのビルドでCargoとリポジトリのパスを正規化し、ビルド環境に依存しない再現可能な成果物を出力するようにしました。実行時の挙動に変更はありません。
   Packages: `@riebeckite/cli`, `@riebeckite/core`, `@riebeckite/honox`
 
-[Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.4.1...HEAD
+[0.4.2]: https://github.com/Rerurate514/riebeckite/compare/v0.4.1...v0.4.2
 
 ## [0.4.1] - 2026-12-22
 

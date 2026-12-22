@@ -3,14 +3,14 @@
   "packages": {
     "@riebeckite/ai": "c0ae65c2e32cb159ca0597020ba30e53bc964657062c54dde8293c93cac40d63",
     "@riebeckite/analytics-cloudflare": "e2072c72d67392250bf0fbd6c43c1ffc188c85389f02e768f3416833dadaceed",
-    "@riebeckite/cli": "bbc3d77eca31c8d15985c017d96c28aaad3d2d629260cb83e05a99d393268892",
-    "@riebeckite/core": "7133568e5c6c49fe18470e0f686ef95ecc12c7dbf07cda334e141b0bed5549e4",
+    "@riebeckite/cli": "b24d0afa57b476f619839b5b4f58f6a4480f61c3335c4041bbf4d569d47f9593",
+    "@riebeckite/core": "2e4c65f41e1655c3a93882cb7f1dfece45de27e28082795741d32162db091f08",
     "@riebeckite/dev-inspector": "99c55279be9da11665e0346d0060e56e502a738efe0939cae29301d1420beeba",
     "@riebeckite/diagnostics": "9809c8e18a30df4567fe6dc37e1b535bf63a9df5ff2aa87f1afa194b61835f0b",
     "@riebeckite/diagram": "b234e2b82756259320c24dbd215a939c99cd6fa8e2f33c0f0fcd90b0effcf957",
     "@riebeckite/git-history": "069a64315d96c2a2a0f17d2035de44a195dde1353937d603fef0f652e270e9e8",
     "@riebeckite/graph": "d1c8823ffa3df96fd3f0ac315f88e60ee04a9d4aa4bdcc0e929846537d738467",
-    "@riebeckite/honox": "38d0fe9bdb83eefe95716d26fe0a9bd2d8a41b8e8767325d30a1fa267473ca3f",
+    "@riebeckite/honox": "8972c225a76f9e48daff94019d9661aae9485b715d9ef3eafaa63801e8babec1",
     "@riebeckite/mcp": "dcf58ba9596985c24d91052d867de8ed71fde43b74d2a7b2d21d784252f95a59",
     "@riebeckite/node": "30a64a9363e52b371bf08ee42906ba1ebc096f83793e89368e2fde6f94831aa9",
     "@riebeckite/og-image": "237ebe31791b69e45d9725b109537e57d86c5e285ff14978aa53ca5773d9a8e8",
@@ -120,6 +120,6 @@
     "@riebeckite/theme-tokyonight": "0d8d3e052887bf917537dd45dfea64b398fb0047a619e4fd1132de1d0d76eab1",
     "@riebeckite/ui": "5766076573906116ab2f12e743e0c35752d005400c9602f5c4816db70dfc56d2",
     "@riebeckite/webmention-cloudflare": "f0269e04c49b304799fb72e30c73516bb02573653156266a74c49f5005debc52",
-    "create-riebeckite": "c63f8f683873500de18eb93643c46df6303821c4605152c6ebf627ed2d501170"
+    "create-riebeckite": "7eb26a8f4dbf91d542237421a2b8b7e7bd93ebfc0740b7d4159deb5054ed5206"
   }
 }

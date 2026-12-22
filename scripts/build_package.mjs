@@ -1,7 +1,8 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import * as esbuild from "esbuild";
-import ts from "typescript";
 import "./copy_license.mjs";
 
 const packageDirectory = process.cwd();
@@ -121,44 +122,54 @@ function collectSourceFiles(directory) {
   return files;
 }
 
-const options = {
-  target: ts.ScriptTarget.ESNext,
-  module: ts.ModuleKind.ESNext,
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  jsx: ts.JsxEmit.ReactJSX,
-  jsxImportSource: "hono/jsx",
-  declaration: true,
-  emitDeclarationOnly: true,
-  outDir: path.join(packageDirectory, "dist"),
-  rootDir: packageDirectory,
-  skipLibCheck: true,
-  esModuleInterop: true,
-  allowSyntheticDefaultImports: true,
-  resolveJsonModule: true,
-  types: ["node"],
-};
+const tsrsPackageDirectory = path.dirname(
+  createRequire(import.meta.url).resolve("tsrs/package.json"),
+);
+const tsrsBinary = path.join(tsrsPackageDirectory, "bin", "tsrs");
+const declarationResult = spawnSync(
+  process.execPath,
+  [
+    tsrsBinary,
+    "--ignoreConfig",
+    "--strict",
+    "false",
+    "--target",
+    "esnext",
+    "--module",
+    "esnext",
+    "--moduleResolution",
+    "bundler",
+    "--jsx",
+    "react-jsx",
+    "--jsxImportSource",
+    "hono/jsx",
+    "--declaration",
+    "--emitDeclarationOnly",
+    "--outDir",
+    path.join(packageDirectory, "dist"),
+    "--rootDir",
+    packageDirectory,
+    "--skipLibCheck",
+    "--esModuleInterop",
+    "--allowSyntheticDefaultImports",
+    "--resolveJsonModule",
+    "--types",
+    "node",
+    ...collectSourceFiles(packageDirectory).map((file) =>
+      path.relative(packageDirectory, file),
+    ),
+  ],
+  { cwd: packageDirectory, stdio: "inherit" },
+);
 
-const program = ts.createProgram(collectSourceFiles(packageDirectory), options);
-const emitResult = program.emit();
-const errors = ts
-  .getPreEmitDiagnostics(program)
-  .concat(emitResult.diagnostics)
-  .filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error);
-
-if (errors.length > 0) {
-  console.log(
-    ts.formatDiagnostics(errors, {
-      getCanonicalFileName: (fileName) => fileName,
-      getCurrentDirectory: () => packageDirectory,
-      getNewLine: () => "\n",
-    }),
+if (declarationResult.error) {
+  console.error(
+    `[${packageJson.name}] failed to run declaration emit: ${declarationResult.error.message}`,
   );
-  console.log(`[${packageJson.name}] ${errors.length} declaration error(s)`);
   process.exit(1);
 }
-
-if (emitResult.emitSkipped) {
-  console.error(`[${packageJson.name}] declaration emit was skipped`);
+if (declarationResult.status !== 0) {
+  console.log(`[${packageJson.name}] declaration emit failed`);
   process.exit(1);
 }
 

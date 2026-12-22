@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, renameSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  realpathSync,
+  renameSync,
+} from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 const cwd = resolve(
@@ -9,6 +16,17 @@ const cwd = resolve(
 const target = "x86_64-unknown-linux-musl";
 const targetDir = resolve(import.meta.dirname, "../.riebeckite/native-target");
 const name = "riebeckite-inventory";
+const repositoryRoot = realpathSync(resolve(import.meta.dirname, ".."));
+const cargoHome = realpathSync(
+  resolve(process.env.CARGO_HOME || join(homedir(), ".cargo")),
+);
+const remapFlags = [
+  `--remap-path-prefix=${repositoryRoot}=/riebeckite`,
+  `--remap-path-prefix=${cargoHome}=/cargo`,
+];
+const rustFlags = [process.env.RUSTFLAGS, ...remapFlags]
+  .filter(Boolean)
+  .join(" ");
 execFileSync("cargo", ["build", "--release", "--locked", "--target", target], {
   cwd,
   stdio: "inherit",
@@ -16,6 +34,7 @@ execFileSync("cargo", ["build", "--release", "--locked", "--target", target], {
     ...process.env,
     CARGO_TARGET_DIR: targetDir,
     CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: "rust-lld",
+    RUSTFLAGS: rustFlags,
   },
 });
 mkdirSync(join(cwd, "bin"), { recursive: true });
@@ -40,7 +59,7 @@ execFileSync(
   {
     cwd,
     stdio: "inherit",
-    env: { ...process.env, CARGO_TARGET_DIR: targetDir },
+    env: { ...process.env, CARGO_TARGET_DIR: targetDir, RUSTFLAGS: rustFlags },
   },
 );
 const engine = join(core, "bin", "engine.node");
@@ -56,6 +75,7 @@ execFileSync(
     "--edition=2021",
     "--crate-type=cdylib",
     "--target=wasm32-unknown-unknown",
+    ...remapFlags,
     "-C",
     "opt-level=3",
     "-C",

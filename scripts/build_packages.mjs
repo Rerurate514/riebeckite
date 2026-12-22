@@ -180,6 +180,9 @@ export function packageSourceFingerprint(
   const hash = crypto.createHash("sha256");
   hash.update(`build-state:${BUILD_STATE_VERSION}\0`);
   hash.update(fs.readFileSync(import.meta.filename));
+  hash.update(
+    fs.readFileSync(path.join(import.meta.dirname, "build_package.mjs")),
+  );
   hashDirectory(hash, packageDirectory, "");
   for (const fingerprint of dependencyFingerprints.sort()) {
     hash.update(fingerprint);

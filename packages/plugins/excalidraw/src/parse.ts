@@ -1,14 +1,12 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { extractFrontmatter } from "@riebeckite/core";
 import type {
   ExcalidrawScene,
   ObsidianEmbeddedFile,
   ParsedExcalidrawDocument,
 } from "./types.js";
-
-const EXCALIDRAW_FRONTMATTER_RE =
-  /^---\s*\r?\n[\s\S]*?^excalidraw-plugin:\s*parsed\s*$[\s\S]*?^---\s*$/im;
 
 export async function parseExcalidrawScene(
   raw: string,
@@ -33,8 +31,18 @@ export async function parseExcalidrawScene(
   };
 }
 
+export function isExcalidrawFrontmatter(
+  frontmatter: Record<string, unknown>,
+): boolean {
+  return frontmatter["excalidraw-plugin"] === "parsed";
+}
+
 export function isObsidianExcalidrawMarkdown(raw: string): boolean {
-  return EXCALIDRAW_FRONTMATTER_RE.test(raw);
+  try {
+    return isExcalidrawFrontmatter(extractFrontmatter(raw));
+  } catch {
+    return false;
+  }
 }
 
 async function extractObsidianDrawing(markdown: string): Promise<string> {

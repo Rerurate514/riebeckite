@@ -4,7 +4,7 @@ import { visit } from "unist-util-visit";
 import {
   getFileName,
   mergeEmbeddedFiles,
-  readText,
+  readExcalidrawSource,
 } from "./excalidraw_files.js";
 import {
   parseSize,
@@ -106,12 +106,13 @@ export async function renderExcalidrawMarkdownEmbed(input: {
   session: ExcalidrawSession;
 }): Promise<string | null> {
   if (!input.contentSource) return null;
-  const raw = await readText(input.contentSource, input.path);
-  if (raw === null) return null;
+  const source = await readExcalidrawSource(input.contentSource, input.path);
+  if (source === null) return null;
+  const { path: sourcePath, raw } = source;
   if (!isObsidianExcalidrawMarkdown(raw)) return null;
 
   try {
-    const parsed = await parseExcalidrawScene(raw, input.path);
+    const parsed = await parseExcalidrawScene(raw, sourcePath);
     const scene = await mergeEmbeddedFiles({
       scene: parsed.scene,
       embeddedFiles: parsed.embeddedFiles,
@@ -120,17 +121,17 @@ export async function renderExcalidrawMarkdownEmbed(input: {
     });
 
     return renderExcalidrawFigure({
-      title: getFileName(input.path),
+      title: getFileName(sourcePath),
       svg: await renderSceneSvg(input.session, scene),
       size: parseSize(input.label),
     });
   } catch (error) {
     console.error("[plugin-excalidraw] Failed to render Excalidraw embed", {
-      path: input.path,
+      path: sourcePath,
       error,
     });
     return renderExcalidrawFigure({
-      title: getFileName(input.path),
+      title: getFileName(sourcePath),
       error: "Excalidraw could not be rendered.",
     });
   }

@@ -10,11 +10,13 @@ import {
   getFileName,
   getPathExtension,
   mergeEmbeddedFiles,
+  readExcalidrawSource,
   readText,
 } from "./excalidraw_files.js";
 import type { ExcalidrawSession } from "./excalidraw_shared.js";
 import { EMPTY_SCENE_SVG } from "./excalidraw_shared.js";
 import {
+  isExcalidrawFrontmatter,
   isObsidianExcalidrawMarkdown,
   parseExcalidrawScene,
 } from "./src/parse.js";
@@ -44,12 +46,18 @@ export async function renderAttachment(
     });
   }
 
+  let sourcePath = context.path;
   try {
-    const raw = await readText(context.contentSource, context.path);
-    if (raw === null) return null;
-    if (!isExcalidrawDocument(context.path, raw)) return null;
+    const source = await readExcalidrawSource(
+      context.contentSource,
+      context.path,
+    );
+    if (source === null) return null;
+    sourcePath = source.path;
+    const { raw } = source;
+    if (!isExcalidrawDocument(sourcePath, raw)) return null;
 
-    const parsed = await parseExcalidrawScene(raw, context.path);
+    const parsed = await parseExcalidrawScene(raw, sourcePath);
     const scene = await mergeEmbeddedFiles({
       scene: parsed.scene,
       embeddedFiles: parsed.embeddedFiles,
@@ -57,17 +65,17 @@ export async function renderAttachment(
       contentIndex: context.contentIndex,
     });
     return renderExcalidrawFigure({
-      title: getFileName(context.path),
+      title: getFileName(sourcePath),
       svg: await renderSceneSvg(session, scene),
       size: parseSize(context.label),
     });
   } catch (error) {
     console.error("[plugin-excalidraw] Failed to render Excalidraw", {
-      path: context.path,
+      path: sourcePath,
       error,
     });
     return renderExcalidrawFigure({
-      title: getFileName(context.path),
+      title: getFileName(sourcePath),
       error: "Excalidraw could not be rendered.",
     });
   }
@@ -106,9 +114,12 @@ export function listExcalidrawDocumentPaths(
   }));
 }
 
-export function isExcalidrawEntry(entry: ContentManifestEntry): boolean {
+export function isExcalidrawEntry(entry: {
+  slug: string;
+  frontmatter: Record<string, unknown>;
+}): boolean {
   if (entry.slug.toLowerCase().endsWith(".excalidraw")) return true;
-  return entry.frontmatter["excalidraw-plugin"] === "parsed";
+  return isExcalidrawFrontmatter(entry.frontmatter);
 }
 
 export function getExcalidrawPagePath(
@@ -230,13 +241,25 @@ export function resolveMarkdownTarget(
 ): string | null {
   const target = rawTarget.toLowerCase();
   const targetExtension = getPathExtension(target);
-  if (targetExtension && targetExtension !== "md") return null;
+  if (
+    targetExtension &&
+    targetExtension !== "md" &&
+    targetExtension !== "excalidraw"
+  ) {
+    return null;
+  }
 
   const indexKey = target.endsWith(".md") ? target.slice(0, -3) : target;
   const resolved = contentIndex.get(indexKey);
   if (!resolved) return null;
   const resolvedExtension = getPathExtension(resolved);
-  if (resolvedExtension && resolvedExtension !== "md") return null;
+  if (
+    resolvedExtension &&
+    resolvedExtension !== "md" &&
+    resolvedExtension !== "excalidraw"
+  ) {
+    return null;
+  }
 
   return resolved.toLowerCase().endsWith(".md") ? resolved : `${resolved}.md`;
 }

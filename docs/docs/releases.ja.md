@@ -14,7 +14,18 @@ Unreleased は、マージ済みでまだ npm に公開されていない変更�
 
 ## Unreleased
 
-No user-facing changes recorded.
+> **Breaking changes are included.** Read the migration notes before upgrading.
+
+### Changed
+
+- **Breaking:** Excalidraw drawings are now public by default even when `publish: true` is omitted under the `explicit` publish strategy. Explicit `publish`, `visibility`, `publishAt`, `draft: true`, and `private: true` frontmatter values still take precedence. Pass `defaultPublish: false` to require `publish: true` like other Markdown content.
+  Packages: `@riebeckite/plugin-excalidraw`
+  Migration: Add `publish: false` (or `draft: true` / `private: true`) to Excalidraw frontmatter that must stay unpublished, or use `excalidraw({ defaultPublish: false })` to restore requiring `publish: true`.
+
+### Fixed
+
+- Excalidraw embeddings now render as SVG when an Obsidian drawing's `excalidraw-plugin` frontmatter is quoted or has a trailing YAML comment. Embeddings of `.excalidraw.md` drawings through `![[drawing.excalidraw]]` also resolve together with `@riebeckite/plugin-obsidian-markdown` instead of falling back to a note embed or attachment link.
+  Packages: `@riebeckite/plugin-excalidraw`
 
 ## 0.4.2 - 2026-12-22
 

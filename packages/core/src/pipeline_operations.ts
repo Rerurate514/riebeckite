@@ -60,10 +60,21 @@ export async function findInvalidDependencyImpl(
   const validationTracker = createContentDependencyTracker(contentSource);
   for (const dep of dependencies) {
     if (dep.kind === "content") {
-      const content = await validationTracker.readContent(
-        dep.id,
-        async () => (await m.getMarkdownBySlug?.(dep.id)) ?? "",
-      );
+      let content: string;
+      try {
+        content = await validationTracker.readContent(
+          dep.id,
+          async () => (await m.getMarkdownBySlug?.(dep.id)) ?? "",
+        );
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message === `Content entry was not found: ${dep.id}`
+        ) {
+          return dep;
+        }
+        throw error;
+      }
       if (fingerprintContent(content) !== dep.fingerprint) return dep;
     } else if (dep.kind === "file") {
       const fileContent = await validationTracker.contentSource.read({

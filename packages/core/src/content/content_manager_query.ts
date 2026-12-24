@@ -1,5 +1,5 @@
 import type { PostContent } from "../types/post_content.js";
-import { attachErrorPath } from "../utils/error.js";
+import { attachErrorPath, ContentEntryNotFoundError } from "../utils/error.js";
 import type { ContentBuildPlan } from "./content_build_plan.js";
 import type { ContentManagerContext } from "./content_manager_context.js";
 import type { ContentPostReference } from "./content_manager_shared.js";
@@ -47,8 +47,7 @@ export async function getContentPathImpl(
   slug: string,
 ): Promise<string> {
   const entries = (await m.getContentPaths()).get(slug) ?? [];
-  if (entries.length === 0)
-    throw new Error(`Content entry was not found: ${slug}`);
+  if (entries.length === 0) throw new ContentEntryNotFoundError(slug);
   if (entries.length > 1) {
     throw new Error(
       `Content slug collision for "${slug}": ${entries.join(", ")}`,

@@ -32,6 +32,7 @@ import type {
   MarkdownPipelineContext,
 } from "./types/plugin_pipeline.js";
 import type { UiLabelContext } from "./types/ui_labels.js";
+import { ContentEntryNotFoundError } from "./utils/error.js";
 
 export function reportContentDependenciesImpl(
   m: PipelineContext,
@@ -67,12 +68,7 @@ export async function findInvalidDependencyImpl(
           async () => (await m.getMarkdownBySlug?.(dep.id)) ?? "",
         );
       } catch (error) {
-        if (
-          error instanceof Error &&
-          error.message === `Content entry was not found: ${dep.id}`
-        ) {
-          return dep;
-        }
+        if (error instanceof ContentEntryNotFoundError) return dep;
         throw error;
       }
       if (fingerprintContent(content) !== dep.fingerprint) return dep;

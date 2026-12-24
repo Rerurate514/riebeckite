@@ -25,6 +25,10 @@ Release history in this file begins with 0.0.36. Earlier releases are available 
 - Excalidraw embeddings now render as SVG when an Obsidian drawing's `excalidraw-plugin` frontmatter is quoted or has a trailing YAML comment. Embeddings of `.excalidraw.md` drawings through `![[drawing.excalidraw]]` also resolve together with `@riebeckite/plugin-obsidian-markdown` instead of falling back to a note embed or attachment link.
   Packages: `@riebeckite/plugin-excalidraw`
 
+- Persistent content cache validation now treats a content dependency whose target entry no longer exists as invalid instead of failing the build, so the affected content is rebuilt without the missing dependency.
+  Packages: `@riebeckite/core`
+  Issue: https://github.com/Rerurate514/riebeckite/issues/25
+
 [Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.4.2...HEAD
 
 ## [0.4.2] - 2026-12-22

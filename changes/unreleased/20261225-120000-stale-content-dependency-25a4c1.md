@@ -5,7 +5,7 @@ type: fixed
 breaking: false
 migration: ""
 pr: ""
-issue: "#25"
+issue: "25"
 adr: ""
 ---
 

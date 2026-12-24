@@ -28,6 +28,7 @@ import { Pipeline } from "../src/pipeline.js";
 import type { RiebeckitePlugin } from "../src/types/plugin.js";
 import { definePlugin } from "../src/types/plugin.js";
 import { defineMarkdownComponent } from "../src/types/plugin_component.js";
+import { ContentEntryNotFoundError } from "../src/utils/error.js";
 import {
   contentTestConfig,
   memoryContentSource,
@@ -1137,7 +1138,7 @@ test("findInvalidDependency treats a missing content dependency as invalid", asy
     new Map(),
     new Map(),
     async (slug) => {
-      throw new Error(`Content entry was not found: ${slug}`);
+      throw new ContentEntryNotFoundError(slug);
     },
     { contentSource: memoryContentSource({}) },
   );

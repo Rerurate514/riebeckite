@@ -3,11 +3,17 @@ import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { aiSkillFiles } from "@riebeckite/ai";
 import type { RiebeckiteProject } from "../src/application_root.js";
 import { runAiSetup } from "../src/commands/ai_setup.js";
 import { syncSkills } from "../src/commands/skills.js";
+
+const originalLog = console.log;
+console.log = () => undefined;
+after(() => {
+  console.log = originalLog;
+});
 
 const require = createRequire(import.meta.url);
 const version = require("@riebeckite/cli/package.json").version as string;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import type { RiebeckiteProject } from "../src/application_root.js";
 import {
   addCustomDomainToJsonc,
@@ -10,6 +10,12 @@ import {
   normalizeCustomDomain,
   runDeployDomain,
 } from "../src/commands/deploy_domain.js";
+
+const originalLog = console.log;
+console.log = () => undefined;
+after(() => {
+  console.log = originalLog;
+});
 
 test("normalizeCustomDomain accepts apex, subdomain, and international domains", () => {
   assert.equal(normalizeCustomDomain("example.com"), "example.com");

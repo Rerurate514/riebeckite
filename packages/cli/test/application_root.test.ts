@@ -2,12 +2,18 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import {
   ProjectRootError,
   resolveRiebeckiteProject,
 } from "../src/application_root.js";
 import { runCheck } from "../src/commands/check.js";
+
+const originalLog = console.log;
+console.log = () => undefined;
+after(() => {
+  console.log = originalLog;
+});
 
 function isHonoxApplicationRootError(error: unknown): boolean {
   return error instanceof Error && error.name === "HonoxApplicationRootError";

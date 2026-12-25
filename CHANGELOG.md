@@ -12,6 +12,12 @@ Release history in this file begins with 0.0.36. Earlier releases are available 
 
 ## [Unreleased]
 
+No user-facing changes recorded.
+
+[Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.4.3...HEAD
+
+## [0.4.3] - 2026-12-25
+
 > **Breaking changes are included.** Read the migration notes before upgrading.
 
 ### Changed
@@ -39,7 +45,7 @@ Release history in this file begins with 0.0.36. Earlier releases are available 
 - Browser bundles now use the Hono DOM JSX runtime for client components, so labels inside buttons and other form controls render correctly in interactive UI such as the text-fragment share popover.
   Packages: `@riebeckite/honox`, `@riebeckite/cli`
 
-[Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.4.2...HEAD
+[0.4.3]: https://github.com/Rerurate514/riebeckite/compare/v0.4.2...v0.4.3
 
 ## [0.4.2] - 2026-12-22
 

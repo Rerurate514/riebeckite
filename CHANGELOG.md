@@ -37,7 +37,7 @@ Release history in this file begins with 0.0.36. Earlier releases are available 
   Packages: `@riebeckite/plugin-mermaid-pele`
 
 - Browser bundles now use the Hono DOM JSX runtime for client components, so labels inside buttons and other form controls render correctly in interactive UI such as the text-fragment share popover.
-  Packages: `@riebeckite/honox`
+  Packages: `@riebeckite/honox`, `@riebeckite/cli`
 
 [Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.4.2...HEAD
 

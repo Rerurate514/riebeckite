@@ -38,6 +38,9 @@ Unreleased は、マージ済みでまだ npm に公開されていない変更�
 - Dark themes no longer render light custom node fills with unreadable light label text. Pele now picks a contrasting label color from the node fill, and existing processed-content caches are invalidated so diagrams regenerate with the fix.
   Packages: `@riebeckite/plugin-mermaid-pele`
 
+- Browser bundles now use the Hono DOM JSX runtime for client components, so labels inside buttons and other form controls render correctly in interactive UI such as the text-fragment share popover.
+  Packages: `@riebeckite/honox`
+
 ## 0.4.2 - 2026-12-22
 
 ### Changed

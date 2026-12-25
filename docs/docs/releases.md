@@ -41,6 +41,10 @@ The Unreleased section lists changes that are merged but not yet published to np
 - Browser bundles now use the Hono DOM JSX runtime for client components, so labels inside buttons and other form controls render correctly in interactive UI such as the text-fragment share popover.
   Packages: `@riebeckite/honox`, `@riebeckite/cli`
 
+- Cached code blocks no longer leave inline code unstyled. Inline code is now transformed consistently so cached and uncached renders match.
+  Packages: `@riebeckite/plugin-code-enhance`
+  PR: https://github.com/Rerurate514/riebeckite/pull/28
+
 ## 0.4.2 - 2026-12-22
 
 ### Changed

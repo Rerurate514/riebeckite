@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -49,6 +50,32 @@ test("persistent content cache prunes unreferenced entries and old schema direct
   assert.ok(await cache.get("keep-b"));
   assert.equal(await cache.get("stale-c"), undefined);
   await assert.rejects(fs.access(oldVersionDir));
+});
+
+test("plugin cache waits for stale version pruning before set resolves", async (t) => {
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "riebeckite-plugin-cache-prune-"),
+  );
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const cacheDirectory = path.join(root, "cache");
+
+  const first = createPluginCache({
+    pluginName: "demo",
+    cacheVersion: "v1",
+    cacheDirectory,
+  });
+  await first.set("block-1", { svg: "<svg/>" });
+
+  const second = createPluginCache({
+    pluginName: "demo",
+    cacheVersion: "v2",
+    cacheDirectory,
+  });
+  await second.set("block-1", { svg: "<svg/>" });
+
+  assert.deepEqual(await fs.readdir(path.join(cacheDirectory, "demo")), [
+    createHash("sha256").update("v2").digest("hex"),
+  ]);
 });
 
 test("remote file cache shares persistent content cache and plugin cache across directories", async (t) => {

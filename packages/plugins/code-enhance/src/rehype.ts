@@ -71,7 +71,7 @@ export function rehypeCodeEnhance(
     const shouldRunPrettyCode =
       !cacheSession ||
       cacheSession.hasUncachedBlocks ||
-      cacheSession.hasInlineHighlight;
+      cacheSession.hasInlineCode;
     if (shouldRunPrettyCode) {
       prettyCode ??= createPrettyCode();
       await (

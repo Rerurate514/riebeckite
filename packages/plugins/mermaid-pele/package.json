@@ -15,7 +15,7 @@
     "./style.css": "./style.css"
   },
   "dependencies": {
-    "pele": "1.7.0"
+    "pele": "1.13.0"
   },
   "peerDependencies": {
     "@riebeckite/core": "workspace:^"

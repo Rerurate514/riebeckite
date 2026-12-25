@@ -10,7 +10,7 @@ Obsidian の Excalidraw 埋め込みを SVG として表示するプラグイン
 
 ## できること
 
-`![[drawing.excalidraw]]` のような埋め込みウィキリンクを検出し、ビルド時に SVG へ変換して出力します。通常のリンクや対象外のファイルは処理せず、添付ファイル用のレンダラーに任せます。
+`excalidraw()` は埋め込まれた Excalidraw の描画をビルド時にインライン SVG へ変換します。Obsidian Excalidraw の Markdown 埋め込みは、`@riebeckite/plugin-obsidian-markdown` より先にプラグインの remark プラグインが処理します。プレーンな `.excalidraw` JSON の埋め込みや添付ファイル用レンダラーに渡された Excalidraw の描画は `renderAttachment` が処理します。
 
 ## インストール
 
@@ -38,7 +38,27 @@ export default defineConfig({
 - `*.excalidraw`：`elements`、任意の `appState` と `files` を持つ JSON シーン
 - `*.excalidraw.md`：Obsidian Excalidraw が保存する Markdown。`## Drawing` 内の `json` と `compressed-json` を読み取ります。
 
-`![[drawing.excalidraw|800]]` なら幅を、`![[drawing.excalidraw|800x600]]` なら幅と高さを指定できます。ファイルがない、内容が不正、またはコンテンツディレクトリ外を指す場合は、エラー用の図とコンソールログを出力します。描画に使うフォントはビルド時に取得し、SVG に埋め込みます。
+## 動作
+
+### Markdown の埋め込み
+
+- プラグインの remark プラグインは `@riebeckite/plugin-obsidian-markdown` より先に実行され、対象が拡張子なし、`.md`、`.excalidraw` のいずれかとしてコンテンツインデックスで解決される `![[...]]` 埋め込みを処理します
+- frontmatter に `excalidraw-plugin: parsed` がある Markdown だけを描画し、それ以外は `@riebeckite/plugin-obsidian-markdown` に任せます
+- `.excalidraw.md` は `![[drawing.excalidraw]]` でも `![[drawing.excalidraw.md]]` でも Markdown のソースファイルに解決されます
+- ウィキリンクのエイリアスでサイズを指定できます：`![[drawing.excalidraw|800]]`（幅）、`![[drawing.excalidraw|800x600]]`（幅と高さ）
+
+### 添付ファイル用レンダラー（`renderAttachment`）
+
+- 埋め込み添付ファイルのうち、パスが `.excalidraw`、`.excalidraw.md`、`.md` で終わるものを処理します。Markdown ファイルは frontmatter に `excalidraw-plugin: parsed` がある場合だけ描画し、それ以外のファイルは `null` を返して添付ファイルプラグインへ処理を任せます
+- プレーンな `.excalidraw` JSON シーンはここで描画されます
+- このレンダラーに渡された `.excalidraw.md` の描画は Markdown のソースファイルに解決されます
+
+### 描画
+
+- `config.content.directory` 配下のファイルを読み込みます（パストラバーサル対策済み）
+- `@excalidraw/excalidraw` の `exportToSvg` を使い、ヘッドレスブラウザでシーンを SVG に描画します
+- 描画に使うフォントはビルド時に取得し、SVG に埋め込みます
+- ファイルがない、内容が不正、またはコンテンツディレクトリ外を指す場合は、エラー用の図とコンソールログを出力します
 
 ## 実行例
 
@@ -49,6 +69,16 @@ export default defineConfig({
 ````
 
 ![[HW]]
+
+## 公開設定
+
+Excalidraw の描画は、`content.filters.publishStrategy` が `explicit` で frontmatter に `publish: true` がなくても、既定で公開されます。frontmatter に公開設定が書かれている場合はそちらが優先され、`publish`、`visibility`、`publishAt` はそのまま反映されます。`draft: true` または `private: true` の描画は公開されません。
+
+通常の Markdown と同じように `publish: true` を必須にしたい場合は、`defaultPublish: false` を指定します。
+
+```ts
+excalidraw({ defaultPublish: false });
+```
 
 ## 単体ページとしての表示
 
@@ -62,7 +92,8 @@ Markdown として保存された Excalidraw の描画は、通常の Markdown �
 
 ## 公開 API
 
-- `excalidraw()`：プラグインファクトリ
+- `excalidraw(options?)`：プラグインファクトリ（`defaultPublish` の既定値は `true`）
+- `ExcalidrawOptions`：プラグインのオプション型
 
 ## 関連資料
 

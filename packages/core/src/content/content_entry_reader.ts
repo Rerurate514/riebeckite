@@ -1,4 +1,5 @@
 import type { Observability } from "../observability.js";
+import { ContentEntryNotFoundError } from "../utils/error.js";
 import type { ContentSource, ContentSourceEntry } from "./content_source.js";
 
 const textDecoder = new TextDecoder();
@@ -39,7 +40,7 @@ export class ContentEntryReader {
   async readText(logicalPath: string): Promise<string> {
     await this.getEntries();
     const entry = this.entriesByPath?.get(logicalPath);
-    if (!entry) throw new Error(`Content entry was not found: ${logicalPath}`);
+    if (!entry) throw new ContentEntryNotFoundError(logicalPath);
 
     return await this.read(entry);
   }

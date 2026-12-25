@@ -15,13 +15,18 @@ function drawingMarkdown(): string {
   return `---\npublish: true\nexcalidraw-plugin: parsed\n---\n\n## Drawing\n\`\`\`json\n${DRAWING}\n\`\`\`\n`;
 }
 
-function source(): ContentSource {
-  const files: Record<string, string> = {
+function unpublishedDrawingMarkdown(): string {
+  return `---\nexcalidraw-plugin: parsed\n---\n\n## Drawing\n\`\`\`json\n${DRAWING}\n\`\`\`\n`;
+}
+
+function source(
+  files: Record<string, string> = {
     "index.md": "---\npublish: true\n---\n# Home\n\n![[note]]",
     "drawing.excalidraw.md": drawingMarkdown(),
     "note.md": drawingMarkdown(),
     "plain.md": "---\npublish: true\n---\n# Plain",
-  };
+  },
+): ContentSource {
   return {
     async scan() {
       return Object.keys(files).map((path) => ({ path }));
@@ -32,9 +37,9 @@ function source(): ContentSource {
   };
 }
 
-function createManager() {
-  return new ContentManager(source(), [], {
-    config: resolveConfig({ site: { title: "Test" }, plugins: [excalidraw()] }),
+function createManager(plugin = excalidraw(), contentSource = source()) {
+  return new ContentManager(contentSource, [], {
+    config: resolveConfig({ site: { title: "Test" }, plugins: [plugin] }),
   });
 }
 
@@ -99,4 +104,59 @@ test("excalidraw embeds replace sanitized placeholders with SVG", async () => {
   assert.match(html, /data-excalidraw="ready"/);
   assert.match(html, /<svg /);
   assert.doesNotMatch(html, /data-excalidraw-embed/);
+});
+
+test("excalidraw drawings are published by default under explicit strategy", async () => {
+  const manager = createManager(
+    excalidraw(),
+    source({
+      "drawing.excalidraw.md": unpublishedDrawingMarkdown(),
+      "plaindrawing.md": unpublishedDrawingMarkdown(),
+    }),
+  );
+  const manifest = await manager.getManifest();
+
+  assert.deepEqual(manifest.publicEntries.map((entry) => entry.slug).sort(), [
+    "drawing.excalidraw",
+    "plaindrawing",
+  ]);
+  assert.equal(
+    (await manager.resolvePage("/drawing"))?.type,
+    "excalidraw-document",
+  );
+  assert.equal(
+    (await manager.resolvePage("/plaindrawing"))?.type,
+    "excalidraw-document",
+  );
+});
+
+test("explicit publishing opt-outs are preserved for excalidraw drawings", async () => {
+  const manager = createManager(
+    excalidraw(),
+    source({
+      "hidden.excalidraw.md": `---\npublish: false\nexcalidraw-plugin: parsed\n---\n\n## Drawing\n\`\`\`json\n${DRAWING}\n\`\`\`\n`,
+      "draft.excalidraw.md": `---\ndraft: true\nexcalidraw-plugin: parsed\n---\n\n## Drawing\n\`\`\`json\n${DRAWING}\n\`\`\`\n`,
+      "private.excalidraw.md": `---\nprivate: true\nexcalidraw-plugin: parsed\n---\n\n## Drawing\n\`\`\`json\n${DRAWING}\n\`\`\`\n`,
+      "visibility.excalidraw.md": `---\nvisibility: draft\nexcalidraw-plugin: parsed\n---\n\n## Drawing\n\`\`\`json\n${DRAWING}\n\`\`\`\n`,
+    }),
+  );
+  const manifest = await manager.getManifest();
+
+  assert.deepEqual(manifest.publicEntries, []);
+});
+
+test("defaultPublish: false requires publish: true for excalidraw drawings", async () => {
+  const manager = createManager(
+    excalidraw({ defaultPublish: false }),
+    source({
+      "hidden.excalidraw.md": unpublishedDrawingMarkdown(),
+      "shown.excalidraw.md": drawingMarkdown(),
+    }),
+  );
+  const manifest = await manager.getManifest();
+
+  assert.deepEqual(
+    manifest.publicEntries.map((entry) => entry.slug),
+    ["shown.excalidraw"],
+  );
 });

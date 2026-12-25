@@ -24,9 +24,11 @@ import {
   type TraceEvent,
   type TraceSink,
 } from "../src/observability.js";
+import { Pipeline } from "../src/pipeline.js";
 import type { RiebeckitePlugin } from "../src/types/plugin.js";
 import { definePlugin } from "../src/types/plugin.js";
 import { defineMarkdownComponent } from "../src/types/plugin_component.js";
+import { ContentEntryNotFoundError } from "../src/utils/error.js";
 import {
   contentTestConfig,
   memoryContentSource,
@@ -1123,6 +1125,96 @@ test("note embed content dependency misses when embedded content changes", async
 
   assert.match(firstHtml, /Dep v1/);
   assert.match(secondHtml, /Dep v2/);
+  assert.equal(counters.pipelineExecutions, 2);
+});
+
+test("findInvalidDependency treats a missing content dependency as invalid", async () => {
+  const dependency = {
+    kind: "content" as const,
+    id: "missing",
+    fingerprint: "sha256:stale",
+  };
+  const missingPipeline = new Pipeline(
+    new Map(),
+    new Map(),
+    async (slug) => {
+      throw new ContentEntryNotFoundError(slug);
+    },
+    { contentSource: memoryContentSource({}) },
+  );
+  assert.deepEqual(
+    await missingPipeline.findInvalidDependency([dependency]),
+    dependency,
+  );
+
+  const collisionPipeline = new Pipeline(
+    new Map(),
+    new Map(),
+    async (slug) => {
+      throw new Error(`Content slug collision for "${slug}": a.md, b.md`);
+    },
+    { contentSource: memoryContentSource({}) },
+  );
+  await assert.rejects(
+    collisionPipeline.findInvalidDependency([dependency]),
+    /Content slug collision for "missing"/,
+  );
+});
+
+test("note embed content dependency misses when embedded note is removed", async () => {
+  const cacheDirectory = path.join(
+    TEST_CACHE_DIR,
+    "tracked-note-embed-removed",
+  );
+  await fs.rm(cacheDirectory, { recursive: true, force: true });
+
+  const counters = { pipelineExecutions: 0 };
+  const plugin = definePlugin({
+    name: "resolvable-embed-transformer",
+    cacheVersion: "resolvable-embed-transformer-v1",
+    processedContentCache: {
+      version: "resolvable-embed-transformer-v1",
+      dependencyMode: "tracked",
+    },
+    extendMarkdownPipeline: (pipeline, context) => {
+      pipeline.use(() => async (tree: { children?: unknown[] }) => {
+        if (context.sourceSlug !== "note") return;
+        counters.pipelineExecutions += 1;
+        if (!context.contentIndex.has("dep")) return;
+        const embedded = await context.renderNoteEmbed?.("dep", undefined);
+        tree.children ??= [];
+        tree.children.push({
+          type: "html",
+          value: `<section data-embed="dep">${embedded ?? "missing"}</section>`,
+        });
+      });
+    },
+  });
+  const note = "---\ntitle: Note\npublish: true\n---\n\n# Note\n";
+  const base = { "note.md": note };
+  const withDep = {
+    ...base,
+    "dep.md": "---\ntitle: Dep\npublish: true\n---\n\n# Dep\n",
+  };
+
+  const firstHtml = await processedHtml(
+    withDep,
+    cacheDirectory,
+    "note",
+    plugin,
+  );
+  const secondHtml = await processedHtml(
+    withDep,
+    cacheDirectory,
+    "note",
+    plugin,
+  );
+  assert.match(firstHtml, /Dep/);
+  assert.equal(secondHtml, firstHtml);
+  assert.equal(counters.pipelineExecutions, 1);
+
+  const thirdHtml = await processedHtml(base, cacheDirectory, "note", plugin);
+  assert.doesNotMatch(thirdHtml, /Dep/);
   assert.equal(counters.pipelineExecutions, 2);
 });
 

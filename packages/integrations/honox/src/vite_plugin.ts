@@ -140,6 +140,7 @@ export function riebeckite(options: RiebeckiteViteOptions = {}): Plugin[] {
         });
       },
     },
+    riebeckiteClientJsxRuntime(),
     contentVitePluginBridge(() => contentVitePlugins),
     contentBareImportResolver(
       () => requireApplication(application),
@@ -451,6 +452,47 @@ export function riebeckiteVite(options: RiebeckiteViteOptions = {}): Plugin[] {
     ),
     createRiebeckiteSsg(ssg),
   ];
+}
+
+const clientJsxRuntimeTargets = new Map<string, string>([
+  ["hono/jsx/jsx-runtime", "hono/jsx/dom/jsx-runtime"],
+  ["hono/jsx/jsx-dev-runtime", "hono/jsx/dom/jsx-dev-runtime"],
+]);
+
+function riebeckiteClientJsxRuntime(): Plugin {
+  return {
+    name: "riebeckite-client-jsx-runtime",
+    enforce: "pre",
+    configEnvironment(name, config) {
+      if (name !== "client" && config.consumer !== "client") return;
+      return {
+        optimizeDeps: {
+          rolldownOptions: {
+            plugins: [
+              {
+                name: "riebeckite-client-jsx-runtime-optimizer",
+                resolveId(source, importer) {
+                  const target = clientJsxRuntimeTargets.get(source);
+                  if (!target) return null;
+                  return this.resolve(target, importer, { skipSelf: true });
+                },
+              },
+            ],
+          },
+        },
+      };
+    },
+    async resolveId(source, importer, options) {
+      if (options?.ssr || this.environment?.config.consumer !== "client") {
+        return null;
+      }
+      const target = clientJsxRuntimeTargets.get(source);
+      if (!target) return null;
+      const resolved = await this.resolve(target, importer, { skipSelf: true });
+      if (resolved || importer === undefined) return resolved;
+      return await this.resolve(target, undefined, { skipSelf: true });
+    },
+  };
 }
 
 function riebeckiteSsrExternals(

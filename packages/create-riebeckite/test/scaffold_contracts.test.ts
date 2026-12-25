@@ -226,14 +226,38 @@ test("Contract 1: generated starter site installs and builds successfully", asyn
     assert.ok(pkg?.scripts?.doctor, "doctor script must exist");
 
     // Run npm install
-    const { execSync } = await import("node:child_process");
+    const { execSync, spawnSync } = await import("node:child_process");
     await prepareGeneratedSiteInstall(targetDir);
-    execSync("npm install", { cwd: targetDir, stdio: "pipe" });
+    const install = spawnSync("npm", ["install"], {
+      cwd: targetDir,
+      encoding: "utf8",
+    });
+    const installOutput = `${install.stdout}\n${install.stderr}`;
+    assert.equal(
+      install.status,
+      0,
+      `npm install must succeed:\n${installOutput}`,
+    );
+    assert.doesNotMatch(
+      installOutput,
+      /ERESOLVE|peer dep/i,
+      "npm install must not report peer dependency warnings",
+    );
 
     // Verify lockfile was created
     assert.ok(
       await fileExists(targetDir, LOCKFILE_NAME),
       `${LOCKFILE_NAME} must be created by npm install`,
+    );
+
+    const dependencyTree = spawnSync("npm", ["ls", "hono", "honox", "--all"], {
+      cwd: targetDir,
+      encoding: "utf8",
+    });
+    assert.equal(
+      dependencyTree.status,
+      0,
+      `npm ls hono honox --all must succeed:\n${dependencyTree.stdout}\n${dependencyTree.stderr}`,
     );
 
     // Run check command

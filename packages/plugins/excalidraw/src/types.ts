@@ -1,3 +1,7 @@
+export type ExcalidrawOptions = {
+  defaultPublish?: boolean;
+};
+
 export type ExcalidrawScene = {
   type?: string;
   version?: number;

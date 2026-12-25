@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@riebeckite/core": "workspace:*",
+    "@riebeckite/plugin-obsidian-markdown": "workspace:*",
     "@types/mdast": "catalog:",
     "tsx": "^4.22.4"
   },

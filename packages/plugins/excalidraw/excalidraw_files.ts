@@ -80,6 +80,18 @@ export async function readText(
     : new TextDecoder().decode(content);
 }
 
+export async function readExcalidrawSource(
+  source: ContentSource,
+  logicalPath: string,
+): Promise<{ path: string; raw: string } | null> {
+  const raw = await readText(source, logicalPath);
+  if (raw !== null) return { path: logicalPath, raw };
+  if (!logicalPath.toLowerCase().endsWith(".excalidraw")) return null;
+  const markdownPath = `${logicalPath}.md`;
+  const markdown = await readText(source, markdownPath);
+  return markdown === null ? null : { path: markdownPath, raw: markdown };
+}
+
 export function toBase64(content: string | Uint8Array): string {
   const bytes =
     typeof content === "string" ? new TextEncoder().encode(content) : content;

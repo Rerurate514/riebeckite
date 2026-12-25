@@ -4,3 +4,5 @@ allowBuilds:
   esbuild: true
   puppeteer: true
   sharp: true
+overrides:
+  "@hono/node-server@<2.1.8": 2.1.8

@@ -71,9 +71,9 @@ cd my-riebeckite-site
 npm install
 ```
 
-`@riebeckite/*` は npm で公開されているため、これだけで足ります。最初のインストールには少し時間がかかることがあります。npm が脆弱性を報告した場合は `npm audit` で内容を確認してください。ビルド用の推移的依存関係に由来するものも多く含まれます。`npm audit fix --force` は、変更されるバージョンを確認してからでないと実行しないでください。
+`@riebeckite/*` は npm で公開されているため、これだけで足ります。最初のインストールには少し時間がかかることがあります。npm が脆弱性を報告した場合は `npm audit` で内容を確認してください。ビルド用の推移的依存関係に由来するものも多く含まれます。`npm audit fix --force` は、変更されるバージョンを確認してからでないと実行しないでください。生成される `package.json` には `"@hono/node-server": "$@hono/node-server"` の overrides も入るため、推移的依存がサイトの devDependency と同じバージョンになり、Hono 5 で peer dependency 警告が出ません。
 
-この手順では、生成されるサイトの既定である npm を使います。pnpm を選ぶと、生成器は `"packageManager": "pnpm@11.5.3"` を書き、pnpm 用のコマンドを表示し、GitHub Actions の workflow が `pnpm install --frozen-lockfile` を実行するようにします。`pnpm-lock.yaml` をコミットしてください。生成される `pnpm-workspace.yaml` がビルドスクリプトを承認するため（esbuild、puppeteer、sharp）、最初の `pnpm install` が `ERR_PNPM_IGNORED_BUILDS` で止まることはありません。厳格なパッケージマネージャーは推移的依存を解決しないため、`@riebeckite/node`、`@riebeckite/runtime`、`@riebeckite/spa` がサイトのマニフェストに追加される前に作成したサイトでは、これらを明示的に追加する必要があります。
+この手順では、生成されるサイトの既定である npm を使います。pnpm を選ぶと、生成器は `"packageManager": "pnpm@11.5.3"` を書き、pnpm 用のコマンドを表示し、GitHub Actions の workflow が `pnpm install --frozen-lockfile` を実行するようにします。`pnpm-lock.yaml` をコミットしてください。生成される `pnpm-workspace.yaml` がビルドスクリプトを承認するため（esbuild、puppeteer、sharp）、最初の `pnpm install` が `ERR_PNPM_IGNORED_BUILDS` で止まることはありません。pnpm 向けに生成したサイトでは、Hono 5 用に `@hono/node-server` を 2.1.8 以上へ上書きする設定も含まれます。厳格なパッケージマネージャーは推移的依存を解決しないため、`@riebeckite/node`、`@riebeckite/runtime`、`@riebeckite/spa` がサイトのマニフェストに追加される前に作成したサイトでは、これらを明示的に追加する必要があります。
 
 最近の npm 11 では依存パッケージのインストールスクリプトが実行されないことがあります。`npm install` が `Ignored build scripts: esbuild` と表示した場合は、`npm approve-scripts esbuild` で承認してから `npm install` を再実行してください。
 
@@ -87,7 +87,7 @@ npm install
 | `public/` | そのままコピーされた静的ファイル：`favicon.ico` と `riebeckite-logo.png`。同梱の favicon とヘッダーロゴはプレースホルダーなので、サイトのブランドに合わせて置き換えてください。`starter` プリセットはリンクプレビュー（OG）画像を生成しませんが、`blog` と `writer` プリセットは生成します。[サイトのアイコンとロゴ](../guides/branding.ja.md) を参照してください |
 | `vite.config.ts` | ビルド設定。通常は変更しない |
 | `package.json` | 依存パッケージと `riebeckite` コマンド |
-| `pnpm-workspace.yaml` | npm と pnpm の両方で生成される。pnpm が既定でスキップするビルドスクリプト（esbuild、puppeteer、sharp）を承認するために使い、npm は読まない |
+| `pnpm-workspace.yaml` | npm と pnpm の両方で生成される。pnpm が既定でスキップするビルドスクリプト（esbuild、puppeteer、sharp）を承認するために使い、pnpm 向けに生成したサイトでは Hono 5 用に `@hono/node-server` を上書きする。npm は読まない |
 | `README.md` | 生成されたサイト向けの短い説明 |
 | `.gitignore`、`.editorconfig`、`.gitattributes`、`biome.json` | 既定のプロジェクトファイル。`Customize extra project files?` のプロンプトまたは `--utilities` で変更できる |
 
@@ -104,7 +104,7 @@ my-site/
 ├─ app/                   生成されたアプリコード（通常は編集しない）
 ├─ riebeckite.config.ts   サイト設定
 ├─ package.json
-├─ pnpm-workspace.yaml    pnpm のビルドスクリプト承認（npm は読まない）
+├─ pnpm-workspace.yaml    pnpm のビルドスクリプト承認と Hono 5 用の上書き（npm は読まない）
 ├─ vite.config.ts
 ├─ tsconfig.json
 ├─ biome.json             既定のプロジェクトファイル

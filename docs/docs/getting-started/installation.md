@@ -70,9 +70,9 @@ cd my-riebeckite-site
 npm install
 ```
 
-The `@riebeckite/*` packages are published to npm, so this is all it takes. The first install can take a minute. If npm reports vulnerabilities, review them with `npm audit`; many come from transitive build dependencies. Avoid `npm audit fix --force` unless you have checked the version changes it would make.
+The `@riebeckite/*` packages are published to npm, so this is all it takes. The first install can take a minute. If npm reports vulnerabilities, review them with `npm audit`; many come from transitive build dependencies. Avoid `npm audit fix --force` unless you have checked the version changes it would make. The generated `package.json` also overrides `@hono/node-server` with `$@hono/node-server`, so the transitive copy matches the site's devDependency and works with Hono 5 without peer dependency warnings.
 
-These instructions use npm, the default package manager for generated sites. When you choose pnpm, the generator writes `"packageManager": "pnpm@11.5.3"`, prints pnpm commands, and makes the GitHub Actions workflow run `pnpm install --frozen-lockfile`; commit `pnpm-lock.yaml`. The generated `pnpm-workspace.yaml` approves the build scripts pnpm asks about (esbuild, puppeteer, sharp), so the first `pnpm install` does not stop with `ERR_PNPM_IGNORED_BUILDS`. Strict package managers do not expose transitive dependencies, so sites scaffolded before `@riebeckite/node`, `@riebeckite/runtime`, and `@riebeckite/spa` were declared in the site manifest need those packages added explicitly.
+These instructions use npm, the default package manager for generated sites. When you choose pnpm, the generator writes `"packageManager": "pnpm@11.5.3"`, prints pnpm commands, and makes the GitHub Actions workflow run `pnpm install --frozen-lockfile`; commit `pnpm-lock.yaml`. The generated `pnpm-workspace.yaml` approves the build scripts pnpm asks about (esbuild, puppeteer, sharp), so the first `pnpm install` does not stop with `ERR_PNPM_IGNORED_BUILDS`, and it overrides `@hono/node-server` below 2.1.8 for Hono 5. Strict package managers do not expose transitive dependencies, so sites scaffolded before `@riebeckite/node`, `@riebeckite/runtime`, and `@riebeckite/spa` were declared in the site manifest need those packages added explicitly.
 
 Recent npm 11 releases can also skip dependency install scripts. If `npm install` reports `Ignored build scripts: esbuild`, approve it with `npm approve-scripts esbuild`, then rerun `npm install`.
 
@@ -86,7 +86,7 @@ Recent npm 11 releases can also skip dependency install scripts. If `npm install
 | `public/` | Static assets copied as-is: `favicon.ico` and `riebeckite-logo.png`. The bundled favicon and header logo are placeholders; replace them when you brand the site. The `starter` preset does not generate a link-preview/OG image; the `blog` and `writer` presets do. See [Branding your site](../guides/branding.md) |
 | `vite.config.ts` | Build settings. You normally leave this alone |
 | `package.json` | The packages and the `riebeckite` commands |
-| `pnpm-workspace.yaml` | Generated for npm and pnpm. pnpm uses it to approve the build scripts it would otherwise skip (esbuild, puppeteer, sharp); npm ignores it |
+| `pnpm-workspace.yaml` | Generated for npm and pnpm. pnpm uses it to approve the build scripts it would otherwise skip (esbuild, puppeteer, sharp) and, for sites generated with pnpm, to override `@hono/node-server` for Hono 5; npm ignores it |
 | `README.md` | A short note specific to the generated site |
 | `.gitignore`, `.editorconfig`, `.gitattributes`, `biome.json` | Default project files. Choose the `Customize extra project files?` prompt or `--utilities` to change them |
 
@@ -103,7 +103,7 @@ my-site/
 ├─ app/                   Generated app code (rarely edited)
 ├─ riebeckite.config.ts   Site configuration
 ├─ package.json
-├─ pnpm-workspace.yaml   pnpm build-script approvals (npm ignores it)
+├─ pnpm-workspace.yaml   pnpm build-script approvals and Hono 5 override (npm ignores it)
 ├─ vite.config.ts
 ├─ tsconfig.json
 ├─ biome.json             Default project files

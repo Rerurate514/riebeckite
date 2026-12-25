@@ -10,10 +10,11 @@ Excalidraw drawing rendering for Obsidian wikilinks.
 
 ## Overview
 
-`excalidraw()` provides the `renderAttachment` hook that
-`@riebeckite/plugin-obsidian-markdown` uses when an embedded wikilink
-(`![[drawing.excalidraw]]`) resolves to an Excalidraw file. The plugin renders
-the drawing to an inline SVG at build time.
+`excalidraw()` renders embedded Excalidraw drawings to inline SVG at build
+time. Obsidian Excalidraw Markdown embeds are handled by the plugin's remark
+plugin before `@riebeckite/plugin-obsidian-markdown` processes them. Plain
+`.excalidraw` JSON embeds and Excalidraw drawings passed to the attachment
+renderer are rendered through `renderAttachment`.
 
 ## Installation
 
@@ -54,18 +55,37 @@ fenced code block is extracted and supports both `json` and lz-string
 
 ## Behavior
 
-### Build (`renderAttachment`)
+### Markdown embeds
 
-- Only handles embedded wikilinks (`![[...]]`) to paths ending in
-  `.excalidraw` or `.excalidraw.md`; everything else returns `null` and falls
-  through to the attachment plugin
+- The plugin's remark plugin runs before
+  `@riebeckite/plugin-obsidian-markdown` and scans `![[...]]` embeds whose
+  target resolves through the content index to a path with no extension,
+  `.md`, or `.excalidraw`
+- Only Markdown sources with `excalidraw-plugin: parsed` frontmatter are
+  rendered here; other targets are left for
+  `@riebeckite/plugin-obsidian-markdown`
+- `.excalidraw.md` drawings resolve to their Markdown source file for both
+  `![[drawing.excalidraw]]` and `![[drawing.excalidraw.md]]`
+- Wikilink aliases can set a size: `![[drawing.excalidraw|800]]` (width) or
+  `![[drawing.excalidraw|800x600]]` (width x height)
+
+### Attachment renderer (`renderAttachment`)
+
+- Handles embedded attachments whose path ends in `.excalidraw`,
+  `.excalidraw.md`, or `.md`; Markdown files render only when frontmatter has
+  `excalidraw-plugin: parsed`, and other files return `null` and fall through
+  to the attachment plugin
+- Plain `.excalidraw` JSON scenes are handled here
+- `.excalidraw.md` drawings passed to this renderer resolve to their Markdown
+  source file
+
+### Rendering
+
 - Reads the file under `config.content.directory` (path-traversal safe)
 - Parses the scene and renders it to SVG in a headless browser with
   `exportToSvg` from `@excalidraw/excalidraw`
 - Inlines the fonts used by the drawing into the SVG; font files are fetched
   during the build
-- Wikilink aliases can set a size: `![[drawing.excalidraw|800]]` (width) or
-  `![[drawing.excalidraw|800x600]]` (width x height)
 - Missing files, invalid scenes, or out-of-directory paths render an error
   figure and log to the console
 
@@ -78,6 +98,21 @@ The following source is rendered to an inline SVG at build time.
 ````
 
 ![[HW]]
+
+## Publishing
+
+Excalidraw drawings are treated as public by default, even when
+`content.filters.publishStrategy` is `explicit` and the frontmatter has no
+`publish: true`. Explicit publishing frontmatter takes precedence: `publish`,
+`visibility`, and `publishAt` are respected, and `draft: true` or
+`private: true` keeps the drawing unpublished.
+
+Set `defaultPublish: false` to require `publish: true` like other Markdown
+content:
+
+```ts
+excalidraw({ defaultPublish: false });
+```
 
 ## Standalone pages
 
@@ -98,7 +133,8 @@ required. Only public entries are listed.
 
 ## Exports
 
-- `excalidraw()` — plugin factory
+- `excalidraw(options?)` — plugin factory; `defaultPublish` defaults to `true`
+- `ExcalidrawOptions` — plugin options type
 
 ## See also
 

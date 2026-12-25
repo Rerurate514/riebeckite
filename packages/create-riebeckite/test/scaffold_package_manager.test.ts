@@ -21,8 +21,10 @@ test("pnpm sites use pnpm in package metadata, docs, and workflows", async () =>
 
     const packageJson = JSON.parse(await read("package.json")) as {
       packageManager?: string;
+      overrides?: Record<string, string>;
     };
     assert.equal(packageJson.packageManager, "pnpm@11.5.3");
+    assert.equal(packageJson.overrides, undefined);
 
     const readme = await read("README.md");
     assert.ok(readme.includes("pnpm install"));
@@ -31,6 +33,9 @@ test("pnpm sites use pnpm in package metadata, docs, and workflows", async () =>
 
     const workspace = await read("pnpm-workspace.yaml");
     assert.ok(workspace.startsWith("# pnpm skips install scripts"));
+    assert.ok(
+      workspace.includes('overrides:\n  "@hono/node-server@<2.1.8": 2.1.8\n'),
+    );
 
     const workflow = await read(".github/workflows/publish.yml");
     assert.ok(

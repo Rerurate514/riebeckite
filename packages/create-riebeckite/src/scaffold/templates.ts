@@ -210,8 +210,15 @@ function pnpmWorkspace(packageManager = "npm"): string {
 # Commit pnpm-lock.yaml so the GitHub Actions workflow can install with it.`
       : `# npm is the reference package manager for this site. This file only
 # affects pnpm, which skips install scripts unless they are approved here.`;
+  const overrides =
+    packageManager === "pnpm"
+      ? `overrides:
+  "@hono/node-server@<2.1.8": 2.1.8
+`
+      : "";
   return `${comment}
-allowBuilds:\n${allowBuilds.map((name) => `  ${name}: true`).join("\n")}\n`;
+allowBuilds:\n${allowBuilds.map((name) => `  ${name}: true`).join("\n")}
+${overrides}`;
 }
 
 const DEPLOY_PLUGIN_PACKAGE = "@riebeckite/plugin-deploy";
@@ -276,6 +283,13 @@ function packageJson(
         ...(options.ai?.mcp ? { "@riebeckite/mcp": RIEBECKITE_VERSION } : {}),
         ...(options.cloudflareWorkers ? { wrangler: WRANGLER_VERSION } : {}),
       },
+      ...(options.packageManager === "pnpm"
+        ? {}
+        : {
+            overrides: {
+              "@hono/node-server": "$@hono/node-server",
+            },
+          }),
     },
     null,
     2,

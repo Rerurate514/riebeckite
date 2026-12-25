@@ -1,9 +1,9 @@
 {
   "version": 1,
   "lastSuccess": {
-    "runId": "b0c04f61-6ed9-4807-bf39-f1861bab2fa8",
-    "publishedAt": "2026-11-30T06:48:51.561Z",
-    "publicationFingerprint": "c59607dc139d5cefe48296fffc1a358e623632a6faa378b9f5fb8331b789dd32",
+    "runId": "9852edc5-0e84-4349-9730-9df0c03a65b4",
+    "publishedAt": "2026-12-25T23:56:37.581Z",
+    "publicationFingerprint": "22361116acdd07325da8d7e6d03095c61dff5a3952254990bf81d61b6ae31d8a",
     "entries": [
       {
         "slug": "blog/how-this-blog-is-built",
@@ -114,64 +114,64 @@
         "permalink": "/docs/framework/architecture",
         "title": "Architecture",
         "visibility": "public",
-        "fingerprint": "197548dc6900fd45da9ee54482b2aea2238a1dc8d1f647106fe365de411ac3e8",
-        "contentFingerprint": "c1f40bc772f6e28cf2903eb4c48602d582ff7cc23a94102f889731d7d2c55291"
+        "fingerprint": "03b84f53032cab2b680fc621536afd7c4cbf6b8f7400f52a4ee67af7941c3b7e",
+        "contentFingerprint": "1e099829e875fc0ed3df7adc36c69a08652dd6d2d91d6f5b571d09b050e43bd4"
       },
       {
         "slug": "docs/framework/architecture.ja",
         "permalink": "/ja/docs/framework/architecture",
         "title": "アーキテクチャ",
         "visibility": "public",
-        "fingerprint": "d451162217e6a48b27054695aff64a6fee6f856a5189f6242bd177fd1f6b6e31",
-        "contentFingerprint": "2cc56bf81f22e5aa717adbd23f4ae6f0bd6190f439ce078586142c5e71b4119b"
+        "fingerprint": "f2792269725f5b5b1366e13452081d745d2fddde435399bf10a383ee8b18f3bc",
+        "contentFingerprint": "26e5bdd4125422802d1dc4d546b2bb265d01dae7c4ad47ad294024c4d644122d"
       },
       {
         "slug": "docs/framework/architecture/boundaries",
         "permalink": "/docs/framework/architecture/boundaries",
         "title": "Boundaries",
         "visibility": "public",
-        "fingerprint": "fce9a854efb24045431467ca030c9677ea7cdb709ca2d2c7199bd3c1e91d5fc3",
-        "contentFingerprint": "f6c1389c030956b740ffa036598c57a2019a29eb61442a084e7135823c38582e"
+        "fingerprint": "d3d36b8d7bc1ac4b1a559dbc519872b7eaa9171e7674b85341f8ae2c09617d43",
+        "contentFingerprint": "b808225dcda93b969ac9db942d03cf2fea51105f64c37ff67d768bb36421d36a"
       },
       {
         "slug": "docs/framework/architecture/boundaries.ja",
         "permalink": "/ja/docs/framework/architecture/boundaries",
         "title": "境界",
         "visibility": "public",
-        "fingerprint": "c7c5edacd555372d82f8b2ba150ea57ed278c740880135c9f9a7c4f15212f3ac",
-        "contentFingerprint": "d43940448a409939c859315c04cb774afa841269127280f888ecf30a033ebb16"
+        "fingerprint": "d054b4af046f7dd0718b709c4585db9722d2c013e52b88246341933823df3d9f",
+        "contentFingerprint": "2e6a05e8751301ae98f415c25bbd4ead2558def12119b437d674ab11d25cc51f"
       },
       {
         "slug": "docs/framework/architecture/flows",
         "permalink": "/docs/framework/architecture/flows",
         "title": "Flows",
         "visibility": "public",
-        "fingerprint": "c130d85467206176cde45801d75f2c52b606841d13dcec913e063d87e43c7267",
-        "contentFingerprint": "972ec220edb571c42ccbc3ed35dea5da78f675857a322b7adda500ea5e30ac89"
+        "fingerprint": "b906b356a8c3cdebb754fd4e523dc8a6358c8e3cd8649f82cf711041c2426475",
+        "contentFingerprint": "34e9ed93d69c562e3c060e8ef7863925486c083465e7b54d4790ed0ae578e062"
       },
       {
         "slug": "docs/framework/architecture/flows.ja",
         "permalink": "/ja/docs/framework/architecture/flows",
         "title": "処理の流れ",
         "visibility": "public",
-        "fingerprint": "ee76976c6d1178ae9ac96e6dcb511164559fa3f318573c48c17d1b891a236d68",
-        "contentFingerprint": "4ba2817e61446a1a73135f7f13e328014a778b71ea052285fbc4aff81b759e8e"
+        "fingerprint": "6c09ad1d8b5fa443af9904221110c4280afa0ee59c7537c6dd435cbcf3f68de2",
+        "contentFingerprint": "81eba7287f332ac2327109ce854a0d140468a734c32f1259b7d4ee29652a1740"
       },
       {
         "slug": "docs/framework/architecture/packages",
         "permalink": "/docs/framework/architecture/packages",
         "title": "Packages",
         "visibility": "public",
-        "fingerprint": "079cf463ca505a98d51dc988371eb701d89ae625222e89fb27cd27daf090779b",
-        "contentFingerprint": "911fcdab6a1c4168d623165fdcd1740c0590a7117a601d5402e2cc4336c3969c"
+        "fingerprint": "04634db0d5337246b61c87a416072a328f5301ddcffda58ea282a1003e95977a",
+        "contentFingerprint": "9c5182bfd43bad8030b0b03e95c42c7b80ebb04b73b3ae4fbd5c76f1cf2e7ec9"
       },
       {
         "slug": "docs/framework/architecture/packages.ja",
         "permalink": "/ja/docs/framework/architecture/packages",
         "title": "パッケージ構成",
         "visibility": "public",
-        "fingerprint": "837ece4581230b44c988d294f8c106e1c1c15293a9e7bdda7da51f2c76ba701a",
-        "contentFingerprint": "f1f2d0c0bf4cc02ac07d0c5819e3f6ee806cae83bfea9244fb92e045be9cbc8d"
+        "fingerprint": "10fac9370a2a3745ffd630d598a52380418d121ea444723db3b5913f9a43d2e1",
+        "contentFingerprint": "7914e45871002717878d52e8d22046c7aed05ff6ee168bb6c86f6672b85426c2"
       },
       {
         "slug": "docs/framework/build-dependency",
@@ -186,8 +186,8 @@
         "permalink": "/ja/docs/framework/build-dependency",
         "title": "ビルド依存関係の取り決め",
         "visibility": "public",
-        "fingerprint": "095a5e241c1e7581b65c5c870e739add60b3def70c57a8779fb3e9342b5d9fbb",
-        "contentFingerprint": "df70f55487746253c37b7cc1e01dc0707a690738429c985c0570760100807a10"
+        "fingerprint": "a96fd2fc93d4fe8fb0eacff59978e9e5281301f7121a974464fa650338117d8e",
+        "contentFingerprint": "20ccdfe668ee1f587467878227e571fa47412ae163516a398d394f79961dff9c"
       },
       {
         "slug": "docs/framework/build-system",
@@ -226,32 +226,32 @@
         "permalink": "/docs/framework/build-system/incremental",
         "title": "Incremental builds",
         "visibility": "public",
-        "fingerprint": "fc18a19c1469a5fef43a0eb83d6e91f4cdac65ae1dfc4db2a17ec52fd02d097d",
-        "contentFingerprint": "b2f3e88a1b1aa3f2d6277184c03fbb6dc0c2e8cf0d85019468c59fa571fda10e"
+        "fingerprint": "177919d7a0f1a0409937757c103ccbd673358af5fd75778b1bb1e2cf9d864d40",
+        "contentFingerprint": "62e8ea17d4337af920a354c78b851097609e7407624f9173f727fbd290bdf0cf"
       },
       {
         "slug": "docs/framework/build-system/incremental.ja",
         "permalink": "/ja/docs/framework/build-system/incremental",
         "title": "増分ビルド",
         "visibility": "public",
-        "fingerprint": "18d5bbce74df2c296701f79aed320ea46fda6fd64fe2eab31bdf1fc18975897e",
-        "contentFingerprint": "5e941467178892a1d0186adbefe5c8633bae685185ea336b928661a510b12eb3"
+        "fingerprint": "835e3c96a833e3892a3c0144c7d301046b75cdd934c3fa68523000887a900f2a",
+        "contentFingerprint": "a2dc40f479082e74e8303f89a124a83e6767e8d5d1c6052d14574e67b77b9cbd"
       },
       {
         "slug": "docs/framework/build-system/provenance",
         "permalink": "/docs/framework/build-system/provenance",
         "title": "Data Provenance",
         "visibility": "public",
-        "fingerprint": "c5b878d0867d9bb48c149200f9e8cb3a6e654914ab996307bb70bee5fd238140",
-        "contentFingerprint": "bef41cbe89bc39ee08ce15f8fd10efa032037554adc71a33d77278f99201fd5a"
+        "fingerprint": "2a17c36722793d73010b6a4e62548945d362652999cf93de5411a26bc2dc99fe",
+        "contentFingerprint": "41ccd5ac4e03ad0747068a4e1b4579ab31361b348e2ef636b6c1d1f8e463344b"
       },
       {
         "slug": "docs/framework/build-system/provenance.ja",
         "permalink": "/ja/docs/framework/build-system/provenance",
         "title": "データ来歴",
         "visibility": "public",
-        "fingerprint": "ba010e9c943e03d868d9fae7c6f3c1b6e844bf8f324ff9a5f95d1d8afe07f66b",
-        "contentFingerprint": "cafe53994a345092158b87e5d1e0d6200760371bbe75e26e5bcd55c5db41ef22"
+        "fingerprint": "c79181c4020ad957bd1b68a30db91837a4ce9b6415cb72b10f57ad5599b21805",
+        "contentFingerprint": "d1baea2f35df8cdfcb97415139f9873f376876c1b1197b795c6729388a44095b"
       },
       {
         "slug": "docs/framework/content-migration",
@@ -274,16 +274,16 @@
         "permalink": "/docs/framework/content-mutation",
         "title": "Content Mutation System",
         "visibility": "public",
-        "fingerprint": "92cfc5d119c979a7312e3565afa3356bcf5d8a2efed65a92ad132a794690981a",
-        "contentFingerprint": "15e300dc8c87d98c1eb7eb3605f4b8b1b7bf8f6c6cb7a02d8fdfdd6765ec815b"
+        "fingerprint": "99a544c212dac9ec02c2bc0a7f9fdfe6583b23516737e822dfc7f39cfd8966bf",
+        "contentFingerprint": "20ab525c449c13f1bf3e005974fc5458e58f3c672807c1a8bc6a48184ef1e34f"
       },
       {
         "slug": "docs/framework/content-mutation.ja",
         "permalink": "/ja/docs/framework/content-mutation",
         "title": "コンテンツ変更システム",
         "visibility": "public",
-        "fingerprint": "54251d7ae9c1567b66878eb77f04630f77c40aa643e8ab79a1ee9ee38037bb64",
-        "contentFingerprint": "ae59405ce8c873dbe3788ffe00d65cb91cea1f6a571e011b499934f72ff38e73"
+        "fingerprint": "8e07112d082425831cedbdb9f1482b38746effb1c31ca281e399ffe78f5409bb",
+        "contentFingerprint": "3e4a7a9fdcb44a9478218a93403cf3bc413da142528fc13ca2867ca4bc193e89"
       },
       {
         "slug": "docs/framework/content-system",
@@ -306,80 +306,80 @@
         "permalink": "/docs/framework/content-system/identity",
         "title": "IDs and URLs",
         "visibility": "public",
-        "fingerprint": "10cbc4d019bb00afdcac18e01fbee3c15e57303f0d8547a41a4b056e406bba28",
-        "contentFingerprint": "70195a6eee7c3039b67c651d2d733a4f5973f18fbf427ab99e77f5892d30b5ae"
+        "fingerprint": "99dbff56c645ad9e70ca034e1531bd7d2559a96ba4a3e1590b6a08ebc97585b3",
+        "contentFingerprint": "5b0a36ce199650f2d6019eac11eb6659ad16976f288b3f0e818976cc6bb51cd1"
       },
       {
         "slug": "docs/framework/content-system/identity.ja",
         "permalink": "/ja/docs/framework/content-system/identity",
         "title": "IDとURL",
         "visibility": "public",
-        "fingerprint": "73ffccc626366ceb2ea4c22e3b9b0146c862d617effc1be70d50c7eee17cb610",
-        "contentFingerprint": "b66bac667c55e367d9bb6bd911430474c8c8c6a969625bf58013b8ed26132845"
+        "fingerprint": "ae66496d8e1f475c0b4456deb1ffae111ff185cc7ec39d3f347f92d1a828afcc",
+        "contentFingerprint": "8d0990c2f1c2879a390536524eb18724b642d11c5b6ef3cc85e812f1277a071d"
       },
       {
         "slug": "docs/framework/content-system/manifest",
         "permalink": "/docs/framework/content-system/manifest",
         "title": "Manifest",
         "visibility": "public",
-        "fingerprint": "fba506ed36e93a3df77731e15f6a1b1941e530bfcf56e2779e45205e464d8b71",
-        "contentFingerprint": "2da71cd36cd54b8112fdc6e19feb5cf9c7c5b411824e01dc6d3192e2eeca9621"
+        "fingerprint": "ad6af9216603dd617a3470af05dcab957daf6f032b218605617810bb3f5716fd",
+        "contentFingerprint": "26bb12d21beb75721ced1dd213c48d37f1c668f447cf006fcb3cbdb84fc32e13"
       },
       {
         "slug": "docs/framework/content-system/manifest.ja",
         "permalink": "/ja/docs/framework/content-system/manifest",
         "title": "マニフェスト",
         "visibility": "public",
-        "fingerprint": "e927682708ac7d5a781a9162a935ab0f04ab1f7151c181a02980e8d1944f99cd",
-        "contentFingerprint": "c11776da65ebbbedb8d2598a49d4872a3e359b5828bda039e7271fd825a8bb2a"
+        "fingerprint": "90c82d50ba4a3e87ef9885708b60a2fc338412b09b84cc0ef91a572c857952c9",
+        "contentFingerprint": "43344d07ff7cc7adaca6c93e13c01d0f9ee68f68d3d5ac66fb722d076f9de1b8"
       },
       {
         "slug": "docs/framework/content-system/operations",
         "permalink": "/docs/framework/content-system/operations",
         "title": "Operations",
         "visibility": "public",
-        "fingerprint": "ad18c566145faeff02a7f71e4c81d484245aab43a8f15e10d3e6f265ef2282d2",
-        "contentFingerprint": "1600b438e6f8763ac9f13cb640f96be634b7b0096a7e077574ef4e0caa6a3831"
+        "fingerprint": "31173672c25a6e381070caa924ba53b76fac28f0134e41175eee0061ccea1876",
+        "contentFingerprint": "a4526a9f8e687a4a6234a27fa822d30d424c1cfc2fb909febe9b42b01f78ebe2"
       },
       {
         "slug": "docs/framework/content-system/operations.ja",
         "permalink": "/ja/docs/framework/content-system/operations",
         "title": "運用",
         "visibility": "public",
-        "fingerprint": "ac3bb816ee29100e48b669dfd8bb66e621e10c6e657d8e10bbbde91244d9cf34",
-        "contentFingerprint": "feee4eddc7a2f3585c524b3079e6013377773ce21c7f5a5f9b6f55d220d3a4bd"
+        "fingerprint": "41993316fdbe2f02b52314926c7356bfa02736080635f5e5e526add96c299e09",
+        "contentFingerprint": "a34c53ffb7eef953c42024f84699048ea275069f229eb73d4127965e026466f6"
       },
       {
         "slug": "docs/framework/content-system/sources",
         "permalink": "/docs/framework/content-system/sources",
         "title": "Sources and management",
         "visibility": "public",
-        "fingerprint": "2bf136ab2aed9e8899d028ff30512fdf4caf4b89cfab9e40f5dc02d7d19ad8fc",
-        "contentFingerprint": "69cccbbb3831d5e30377212c0d5e7fe2bedf51f2b87df18632445a86c28bd3c1"
+        "fingerprint": "386892b571488fb34f43a561296cc87ef52d4079bc05cebb6650a7fc8b70e716",
+        "contentFingerprint": "9b6966b3515b186de811139dc667bb65850e2f422a85dd75f5657d9f23c12dc5"
       },
       {
         "slug": "docs/framework/content-system/sources.ja",
         "permalink": "/ja/docs/framework/content-system/sources",
         "title": "ソースと管理",
         "visibility": "public",
-        "fingerprint": "366b98e545278c650e95d44112474883350a2ffe179981f6254968f46c011c69",
-        "contentFingerprint": "7bbdb0429e2c4696de39a7da87eeca02e0bf206c7bb652f12825d5f5cab2fc05"
+        "fingerprint": "1c544078c169ae25d9ff19b66c3e27a734ebe1af0c206e40b8e110e646bf8b7c",
+        "contentFingerprint": "9fca57d5cba5f2416082f1d5db41aa603d4c63cf6686c458b8ae2d64a9cfaee7"
       },
       {
         "slug": "docs/framework/derived-data",
         "permalink": "/docs/framework/derived-data",
         "title": "Derived Data",
         "visibility": "public",
-        "fingerprint": "7df15e12093733f74d553aea84be59fcf745e9fa1cbdd8ab0041b60c5d4dcee3",
-        "contentFingerprint": "6b9f777da5336b3dd43df438545a94382eedb96c666b79dbc5a35d35fe79579b"
+        "fingerprint": "9d1a4bb48015a1c63af640ef9ca9f8366968c7a7de432dcaf986c3cb24a0f85c",
+        "contentFingerprint": "66cf7bb3ee5719b8efd0d19f21443f72dd31842bf279ded5e65f8c5091f6554b"
       },
       {
         "slug": "docs/framework/derived-data.ja",
         "permalink": "/ja/docs/framework/derived-data",
         "title": "派生データ",
         "visibility": "public",
-        "fingerprint": "8230c0844f86b3cad4566dd32695e113d42e0b5655594e7257d2fc86d2c926d9",
-        "contentFingerprint": "bc5d8451e79c4f802d906b69e94ff6fecb26e17c0dafd6e2fd4d2a6de87b1305"
+        "fingerprint": "89339c9986ec1eddd68e0591139199287a190ec8118579693d29c9ae443ee257",
+        "contentFingerprint": "6f87b6083e7389172fb08cd2ec29a9c90d794149dfb3c069055b94c73e652363"
       },
       {
         "slug": "docs/framework/development",
@@ -434,16 +434,16 @@
         "permalink": "/docs/framework/development/setup",
         "title": "Setup",
         "visibility": "public",
-        "fingerprint": "caa592f5f4c7f74794a4c960a421e225ca56014b26612c37f32b4ed5a073e56e",
-        "contentFingerprint": "b9b896eb9f0ce68ff275366287ed605db3ded8ea027ccf70826b916fee271fc7"
+        "fingerprint": "18198cb6e098a85e5774981c6b3545efceb1651c4489a99f85a1201b5a5d851e",
+        "contentFingerprint": "ed7c1f44c5a567cfa9b5d4f210f3e635a7c9658162fcedcf7dbcbd70719fc2ed"
       },
       {
         "slug": "docs/framework/development/setup.ja",
         "permalink": "/ja/docs/framework/development/setup",
         "title": "セットアップ",
         "visibility": "public",
-        "fingerprint": "3726210ec2e379983bd2c8597997362eec2e5514efc20ad783d0eb3256e3474a",
-        "contentFingerprint": "5e82358d2d64b1f19257c4ae1ef4233baabee60107a1368c5dc532c13f1f3961"
+        "fingerprint": "3ba0da8372e6b3a85bb5df337e7743ed2017023f38d2cc91012b91b21271b7c2",
+        "contentFingerprint": "d92b290743cc9bcd5864215d167a5358ccc6293b603ee81c688d35153cd80727"
       },
       {
         "slug": "docs/framework/development/startup-scaling",
@@ -466,16 +466,16 @@
         "permalink": "/docs/framework/development/workflow",
         "title": "Workflow",
         "visibility": "public",
-        "fingerprint": "2145fcc494eb5b734b2763d136188abbb04855d38879b4adfa40a7a6f4dbcc30",
-        "contentFingerprint": "dc6eabc45594bd99979c4124a73582cf9f20587dfc2e0c89f1b094649dcab60a"
+        "fingerprint": "68a72ad2ec78a9e101e2f24991f3245289030d0d71094889ae011e05ec328091",
+        "contentFingerprint": "a3535014d3e9a83b7b58859b8344efee1c223cac26c0cba4aefd9eba9b308ab1"
       },
       {
         "slug": "docs/framework/development/workflow.ja",
         "permalink": "/ja/docs/framework/development/workflow",
         "title": "変更の流れ",
         "visibility": "public",
-        "fingerprint": "88e57051791f84367579f9339018333b8166a540d21e8e32b717ff48fd3988e1",
-        "contentFingerprint": "afb2fbb9f2170a1cb6a4faf855fe85d0c9406bbcfe5bfd7eacc1a15254c68376"
+        "fingerprint": "75a3ee7baa0c4748cca9f298faeae03ef980a4f8aae0e1fbc4f5f6bee1da6c54",
+        "contentFingerprint": "c59f1ae343efc16d607ff6b8a37c26e829851576d244955f7283f8be4d1d8866"
       },
       {
         "slug": "docs/framework/diagnostics",
@@ -514,32 +514,32 @@
         "permalink": "/docs/framework/honox-integration",
         "title": "HonoX Integration",
         "visibility": "public",
-        "fingerprint": "6bb1c4a8100c4b115fa7412d2a632e0ef1823dc1d3ea3eea194a940a073501ff",
-        "contentFingerprint": "df15c4a9644324b4a885d3b1b245505fcffd91593957b276a8a3012770ab7818"
+        "fingerprint": "e551db8d2376a271aabc80e55f0766b5cd89abcc0574ba776224a161022c13bb",
+        "contentFingerprint": "09d8813e4b3bf71d772e47129a214f2f02fc7596b4feb60c22f8c31da48bd162"
       },
       {
         "slug": "docs/framework/honox-integration.ja",
         "permalink": "/ja/docs/framework/honox-integration",
         "title": "HonoX との統合",
         "visibility": "public",
-        "fingerprint": "6131b2ad2295ca7deb62beed359db4d736c43332275a6e89be907ce50b53bb35",
-        "contentFingerprint": "23913a5136342b9e937619ce9e043d45211c84a60a299cb4f7f7232bcb475537"
+        "fingerprint": "a877f164149d08c19fbc01f8ce9e42fc6e7893991621eb8b940a6384a063ff59",
+        "contentFingerprint": "c7aa3bbfbf615921c78c1bf25df4285c7c11c1491d455987cfba19f30a19add6"
       },
       {
         "slug": "docs/framework/honox-integration/site",
         "permalink": "/docs/framework/honox-integration/site",
         "title": "Site application contract",
         "visibility": "public",
-        "fingerprint": "47e9e2df4a7ce157ec741b5770b9fd170d83f916a90e0730533d5b925e7c8aa8",
-        "contentFingerprint": "3ac44e76d5215040837e5c00743bcd5bd8445fcb95fc1495786e6a4c35c8835a"
+        "fingerprint": "2b3ac6dce5b062ef51152deadcf5d89a7d89233182409e0c90a3e19e12ab47c4",
+        "contentFingerprint": "3440b9ebe1b8c75d4d9508a59557a7ac337b284f876f2fbce52646b389975d4d"
       },
       {
         "slug": "docs/framework/honox-integration/site.ja",
         "permalink": "/ja/docs/framework/honox-integration/site",
         "title": "サイトアプリケーションの責務",
         "visibility": "public",
-        "fingerprint": "219e18b118ebc4665c693141c29b0c76d15efc98f0c968fd5d30ea76a64c9b46",
-        "contentFingerprint": "4b6057b4dc1c9ef0a54890c1c7decb3a93bcc9559cf4b9c9a2925fd07b72d441"
+        "fingerprint": "60aacabe84f0d2e0759b2d4816c5d8fcee5a6c1a3c2afb3f8f92d885856cd496",
+        "contentFingerprint": "186ebeefe31a55e7802c2ac586406c47328e438e5274078899ab6ba9aa665149"
       },
       {
         "slug": "docs/framework/honox-integration/ui",
@@ -562,8 +562,8 @@
         "permalink": "/docs/framework/inspector",
         "title": "Inspector",
         "visibility": "public",
-        "fingerprint": "0f35c4a5fb30503189b342e0ec3f2b263735a1403b7344c71cf429a89ea481b5",
-        "contentFingerprint": "98ef5178d55597d5ad1143dafe765da72c3f0e5820b810ac3757115454f31e15"
+        "fingerprint": "d2cd12b241c51a8e42c263dc5b02a3b4fa57f6dedcda1cc022884b68be7ed0cc",
+        "contentFingerprint": "2bf2681472887e793c4d911882c76e65048ac20c452daf4388240fd1a8d5fc0d"
       },
       {
         "slug": "docs/framework/inspector.ja",
@@ -594,96 +594,96 @@
         "permalink": "/docs/framework/observability",
         "title": "Observability",
         "visibility": "public",
-        "fingerprint": "2b33b789943cd06e4ef26606300b389021f4e4bdd536c006453dda8720d87c19",
-        "contentFingerprint": "b4656805e34345371c047900eadab4b214453fee3f53bb91d692e8eb9ecb24f7"
+        "fingerprint": "2096ac693debeb8863b8db6b531aab29ebf08556f2e09bfaa5ab3de16be36c8f",
+        "contentFingerprint": "576c3ab00a6bd7018e10930dcdaa396ddf3600546d7685d0321464e339ea3326"
       },
       {
         "slug": "docs/framework/observability.ja",
         "permalink": "/ja/docs/framework/observability",
         "title": "可観測性",
         "visibility": "public",
-        "fingerprint": "c82d1b5b54c8b98d1bf1aeb93047a48dab4ec29872de687e9999199e30ad6792",
-        "contentFingerprint": "71529ea60ec9cb3db800e57eecdccff763893fbd07771c7177ac206cf5d43e8c"
+        "fingerprint": "0dd8917937a86cf5f826f0e51ad7e4d93f1beb4edecdf75ebe4d6fca5c7b19f8",
+        "contentFingerprint": "13d73a93a8496fafca6bc9221e059e4f3110ab15863c02beea9ce797de4f7e14"
       },
       {
         "slug": "docs/framework/page-system",
         "permalink": "/docs/framework/page-system",
         "title": "Page System",
         "visibility": "public",
-        "fingerprint": "ae91bffe18ba1611a75cf75b552f40f472dfcf96f78ea848bf73e5dc5ddf7553",
-        "contentFingerprint": "d47ac71e81bbf658730c0c97cf5400c2722742bf1d53f5eb46585e550ccd6e1b"
+        "fingerprint": "207166ea3ceddbdba3a09080787ad09ace9fdb674401c164d6fa36b494b02d5e",
+        "contentFingerprint": "2dc43605937e5f79c5f8a9975bbc973f895b24db35783723c49b294f7822933b"
       },
       {
         "slug": "docs/framework/page-system.ja",
         "permalink": "/ja/docs/framework/page-system",
         "title": "プラグインの独立ページ",
         "visibility": "public",
-        "fingerprint": "398eb5a543001bb99b47ed6949aa6810217cf088d1b9dd084b338108f7e82b66",
-        "contentFingerprint": "46c1deb1b86e944fc2ce7610abdc1531bc9765d5af9fb1c231bf77ec02d6cdb6"
+        "fingerprint": "598118ec16f464c054b333f5ff836ed77e6db9d5e655ca7939faba7c952ae393",
+        "contentFingerprint": "de148fd7167f53e123add98431f8aa54c1180923520a427a0eb3e70f4f5f8a2b"
       },
       {
         "slug": "docs/framework/page-system/flow-and-authoring",
         "permalink": "/docs/framework/page-system/flow-and-authoring",
         "title": "Flow and authoring",
         "visibility": "public",
-        "fingerprint": "ce787cc2a31ca5700ed5e8c340d5219b3aa4c26afd9bd0bbd97adbabc164678d",
-        "contentFingerprint": "8233b95b30ede2e648057c6d99035bd975afd1990499b23c5d8840b711093afc"
+        "fingerprint": "b2c6dd6204d20b873ce2becf99c59b9433918f1df68f3c7fe18d061d8f162804",
+        "contentFingerprint": "cba1c7d2a8e00d404cbd127dd85bc8248119137b4186de848aeb72c6d989b7f7"
       },
       {
         "slug": "docs/framework/page-system/flow-and-authoring.ja",
         "permalink": "/ja/docs/framework/page-system/flow-and-authoring",
         "title": "ページの流れと定義",
         "visibility": "public",
-        "fingerprint": "f01ba502fdc6f9fea63ae659579ee94b12ce6737e9ad7208e54308079e77b908",
-        "contentFingerprint": "d84263e7ff29d47c00401b28043c474d7c1b49a54d1723b7ed7ff7dd346d382e"
+        "fingerprint": "0753a028fae483e4053163e212254b0a1fa012b0855b66031b81bf3683f16696",
+        "contentFingerprint": "f5d1f9f677a870747713ad935f34e39a068a113f2801ae51b0d58ed153c84100"
       },
       {
         "slug": "docs/framework/page-system/integration",
         "permalink": "/docs/framework/page-system/integration",
         "title": "Integration",
         "visibility": "public",
-        "fingerprint": "bfb958d979c243f08253eeec1cd3fa1486bde637a5e5d6342ff0102072416d63",
-        "contentFingerprint": "ebdeeb53be92f9b4cc6efdf591ff9bb345f5983b7dae88a5a00ca293460327fb"
+        "fingerprint": "cd93fdb9f5c5ac7da3789d3f2c8755367448a2b02f266c15473eea37ae5e0bbb",
+        "contentFingerprint": "cf255a74948e67ab6a974c79e31e265705bda796cb740d1461c545804aa4b68d"
       },
       {
         "slug": "docs/framework/page-system/integration.ja",
         "permalink": "/ja/docs/framework/page-system/integration",
         "title": "サイトとの接続",
         "visibility": "public",
-        "fingerprint": "71ebef07bfa5017ba58063260e44efe62a65e6ad3b047560a857dfc02c7882f4",
-        "contentFingerprint": "e40e0d42e4ce140afbf383e03de0dcb01e117924c1939a7734a5a2c2a0c53d04"
+        "fingerprint": "9dbd715130253c48472e057811be62f049e8f8236065f3b92f0dbe9474a60b7d",
+        "contentFingerprint": "c3171a8ecf952caab393624f926f98a0ba229f1ed9633b83010e555471745d57"
       },
       {
         "slug": "docs/framework/page-system/overview",
         "permalink": "/docs/framework/page-system/overview",
         "title": "Overview",
         "visibility": "public",
-        "fingerprint": "dbcb8cbd55ae2d00b8a4d2046637ffe62110736335ffb53fbf6d67f1d0db1a18",
-        "contentFingerprint": "ab764438491f54e09e2aa9ca55d0363ec3eae2053b4bd2c9b485ee0093e074fc"
+        "fingerprint": "89a6b52cbd97c96f1ea9729f19723471a625bc78efebdfac6fb45d80d13113a6",
+        "contentFingerprint": "802bc50cdccbf248aab99bc11a68077047a1ff1cc36db9ecb71e4d0982e3d342"
       },
       {
         "slug": "docs/framework/page-system/overview.ja",
         "permalink": "/ja/docs/framework/page-system/overview",
         "title": "概要",
         "visibility": "public",
-        "fingerprint": "6a1b23391c6ad45f028f7c1ce5d2bcf78b0c264a0c25ada436424dda556f136f",
-        "contentFingerprint": "64a8836e407410be44cff4ef59e32e0fe0160ffffeacef811f10a86ebf39d977"
+        "fingerprint": "f2a3d2a10a19bdabcd4f5dde9924ffbcf8e0b00f727f1e42dd25418756efbdac",
+        "contentFingerprint": "48a0091806ba846127a18a94110f91e1c10529f18b72ce620dd0a001ca3d6f2e"
       },
       {
         "slug": "docs/framework/plugin-system",
         "permalink": "/docs/framework/plugin-system",
         "title": "Plugins in Depth",
         "visibility": "public",
-        "fingerprint": "6261ede1775423a55ca450b6b145ec9a873278765cc6623d7387f8a6a656693d",
-        "contentFingerprint": "85dabe24d681eae983e910910e694f1b7e756f1dd382510ffffff96f03908573"
+        "fingerprint": "3379887f713436ed7bc352aee66727c96e27ff9d81f985903e5a5b6da67b73eb",
+        "contentFingerprint": "0652e4d187f92608882deb8eb890db22161442822ed7223f29f6a0d3091c22de"
       },
       {
         "slug": "docs/framework/plugin-system.ja",
         "permalink": "/ja/docs/framework/plugin-system",
         "title": "プラグイン作成の詳細",
         "visibility": "public",
-        "fingerprint": "f7bc66f2e4dba802d2eda85254da54acbdf137f950229b999e80fb7e2d58e5ce",
-        "contentFingerprint": "f2af22c12268d9d2136cc3bb9bee4dc5e83da0423240d56bcd1cb5c2705a34e5"
+        "fingerprint": "122884597aa238c7196e58b55c7cd204427255938e26fa9e6597661bedde07fa",
+        "contentFingerprint": "ee6bca7a337c6194478cf737ebabffe0f39fa28a9fa8dfd23c40f13899d6572b"
       },
       {
         "slug": "docs/framework/plugin-system/distribution",
@@ -706,32 +706,32 @@
         "permalink": "/docs/framework/plugin-system/lifecycle",
         "title": "Dependencies, context, and lifecycle",
         "visibility": "public",
-        "fingerprint": "16fcecf86a0f569eb0e17321a159d138292a6764010bea7bb4eb995166481c33",
-        "contentFingerprint": "067dbd2c8c033767d92705ad9950c4c9aa76c3f111a443f945c2a852cb78e15f"
+        "fingerprint": "dad1c8d6dba34f2d96699587fbc8c7179b51619dbbacb73c27dba014516f1c13",
+        "contentFingerprint": "0f339ad40df96ed60acf27a6636d701ad8e7c2b0682dd539f79d54af28782dff"
       },
       {
         "slug": "docs/framework/plugin-system/lifecycle.ja",
         "permalink": "/ja/docs/framework/plugin-system/lifecycle",
         "title": "プラグインの依存関係とライフサイクル",
         "visibility": "public",
-        "fingerprint": "289616ca7053828eaf387708c556d87ce3ee25dbae910b76809dc77d73549b72",
-        "contentFingerprint": "f3368e0e151da488381800d45ba53822be551454c8f96af1c0b30789c7a1cdb3"
+        "fingerprint": "3a05281d5e448d3c01ddf04ecd79b33daeb0720183ead764765b3d5a3973d21d",
+        "contentFingerprint": "4b5cc21e600fd3649c8b7fabe7c729ed9d0db14c026f2806f51b38c52b07383a"
       },
       {
         "slug": "docs/framework/plugin-system/pipeline",
         "permalink": "/docs/framework/plugin-system/pipeline",
         "title": "Content processing and extension points",
         "visibility": "public",
-        "fingerprint": "a5bf68d685a6777b0645dc7893babc8ad7c349dccbbb375c8e84364d57028e8f",
-        "contentFingerprint": "0e494610869d8f6943bc73d80bc0e5701431e2148e0033079696e2851cf4deeb"
+        "fingerprint": "fc783e60ae64bdd215e2563441a799f4681148cd07e828c9b18158b7afc49b81",
+        "contentFingerprint": "f2be9f2d94fdb318834dd3285f543ed61051e21c021940ccedac061881c56ac0"
       },
       {
         "slug": "docs/framework/plugin-system/pipeline.ja",
         "permalink": "/ja/docs/framework/plugin-system/pipeline",
         "title": "コンテンツ処理のパイプラインと拡張ポイント",
         "visibility": "public",
-        "fingerprint": "2aaf76247f204a458a17ae03777ed3a826164f13f78a3818f9334050bee9d48a",
-        "contentFingerprint": "c1affd66aa10116636444d33ab42abe358cb290bc8d762950e6d2287002f0215"
+        "fingerprint": "9670d9337124b66fc384189a32da1a4a66f4eb431b58e050b4448a8f40f7abfb",
+        "contentFingerprint": "e6a6b1df58ec5678e6a05f4ca785df236b02c849a5e2ad30b0b3c6fd0e4dde56"
       },
       {
         "slug": "docs/framework/README",
@@ -754,32 +754,32 @@
         "permalink": "/docs/framework/release",
         "title": "Release Operations",
         "visibility": "public",
-        "fingerprint": "569384c1031f0500657153efeb6ccc28558a7f1d42ff687f564a2bd6e3ad9878",
-        "contentFingerprint": "b34d298a4758e8c8d986c74a3052bab962159d5bc789729b55d898f558056041"
+        "fingerprint": "8896d23a1be4c5cd68566729a1a91e7ee0f92cc23d14e74cda900ba84b19a926",
+        "contentFingerprint": "225cb1b3c1d88cbd3a7f383595c6961db12b228fde03fe93dea4a02ecd9734b7"
       },
       {
         "slug": "docs/framework/release.ja",
         "permalink": "/ja/docs/framework/release",
         "title": "リリース作業",
         "visibility": "public",
-        "fingerprint": "34cf96652149c681a2071ac9ab3fb9b281e881fd2d74270865d6f7c3e9be5ed7",
-        "contentFingerprint": "3ed8ad66ee3f43ddf7324b0284b38511fc068903d018ab9bbc07b0231cd3d98c"
+        "fingerprint": "bc1f3d20b6002a4b666757df3e83d9480643f6401922a32daf9725928f871fc7",
+        "contentFingerprint": "376d561331679eee8115a567d005b3327cee59c38d2878baf29ed2752979b7e5"
       },
       {
         "slug": "docs/framework/spa-navigation",
         "permalink": "/docs/framework/spa-navigation",
         "title": "SPA Navigation",
         "visibility": "public",
-        "fingerprint": "6046148e769416dd31b8f45cec1a146c687a5ccf9a50b7d5de2e19cb9c5ca07a",
-        "contentFingerprint": "de4c47680ff669279e928739fe86618b3703492f65a74cd3fb5e8fae3e19d2f7"
+        "fingerprint": "bfb1b488d8dd99cc292acbe629ab4a1787ed0aaf74cbee58fe6990ff2ce70f16",
+        "contentFingerprint": "f0d83ebf510402a57f16ab717aca247a79bba8dd81f63ed3e2aac2a27a965a55"
       },
       {
         "slug": "docs/framework/spa-navigation.ja",
         "permalink": "/ja/docs/framework/spa-navigation",
         "title": "SPAナビゲーションの構成",
         "visibility": "public",
-        "fingerprint": "23cf4efd6c65652c2995842728e11ed8607e95ff89d9fdc90897faf7ceccfff9",
-        "contentFingerprint": "872fca217adfe28c0ba71b8c1160fa71421dde157683ecbd688b477f06638ccf"
+        "fingerprint": "7f8f66dd3090cb45f46877cc309aca9ddefecd84f539c34b1368efa24ec08de1",
+        "contentFingerprint": "2f415dd229e408276d3e0548d9f1d654c62d255e35146f5f40e979bde3ac0085"
       },
       {
         "slug": "docs/framework/spa-runtime",
@@ -898,24 +898,24 @@
         "permalink": "/docs/framework/testing/plugins",
         "title": "Plugins",
         "visibility": "public",
-        "fingerprint": "9ff89c5d0fe5670ded863ffa0119524cabf34ba86fb9dae967468024364d5246",
-        "contentFingerprint": "0be408834d733a946ab9d7a3c1e8186d98616bf0a04169e8e98a4fda92ca593b"
+        "fingerprint": "901e5ab5d0fc6d00c4782a43f8c25b1b450d3d8955d4a9680d722a0bbb2707d9",
+        "contentFingerprint": "a6d69230981b3a74ac1854ae2f627d238a7b18bc615554b6049b6bcbf21258e9"
       },
       {
         "slug": "docs/framework/testing/plugins.ja",
         "permalink": "/ja/docs/framework/testing/plugins",
         "title": "プラグイン",
         "visibility": "public",
-        "fingerprint": "f2c44fdce0ef20b20b1645ede9615e83b3afbbec4d4c280c9bc354bef7fd9eca",
-        "contentFingerprint": "8331c470adc2d92f97e46ac4510bdd3d1db0502687fe51682d7cd227ada3ceaf"
+        "fingerprint": "965a3afee74355cef36c0cc19413a0cff8dc8e3651ccd610be8ba3247e3fef46",
+        "contentFingerprint": "92ca6cfbc3a7fb4cbe7764afb2c3114bf334b1c978a6613a5c09f9c9a94af52b"
       },
       {
         "slug": "docs/framework/testing/policy",
         "permalink": "/docs/framework/testing/policy",
         "title": "Policy",
         "visibility": "public",
-        "fingerprint": "ce58152b48ad21c9abc0fd7f05628ee8c3f5f4aa2856bba942d552ab94ff9959",
-        "contentFingerprint": "3732098f1eec175f7c665f68032f3775ef3f3182be6e7b61b950cf13f3a81d4d"
+        "fingerprint": "7678c0ad61e5954b72e7bae0bca5a5dd7e53289deada4f3784907f456d191e50",
+        "contentFingerprint": "03c9d41355ad6c830bbd9032b38cda65f4e35046aa8a69ab825ff04023deafc2"
       },
       {
         "slug": "docs/framework/testing/policy.ja",
@@ -930,32 +930,32 @@
         "permalink": "/docs/framework/testing/running",
         "title": "Running",
         "visibility": "public",
-        "fingerprint": "2027dbc66a628b137763541b8c303484ef6c514291a197546372f117e5a8114f",
-        "contentFingerprint": "56d371cce2f80e3c2401b4eb0326f62429dc9b6eb4273d0c710c6e5405513cea"
+        "fingerprint": "f1429fcd416512f802c01b5947ebcd08b33c2adc4ee1217b4eb079cf451f528f",
+        "contentFingerprint": "2a5b138d2db29494e4ff427429a9a946664e4b74ce416ad159acaa4133a11fa6"
       },
       {
         "slug": "docs/framework/testing/running.ja",
         "permalink": "/ja/docs/framework/testing/running",
         "title": "実行",
         "visibility": "public",
-        "fingerprint": "cf2582ccb6a9f93440ccfe5f525635686c95fa4152002d66752f24d4adfee576",
-        "contentFingerprint": "3e9995d7c24d8090d1151ecbf75ce69b3b5dbc41b8df0d63b9bd2d6a3a28827f"
+        "fingerprint": "179d86dbf0ff730185116fb9bc348b367a3bdacb97f1c81e249b9f655a813e01",
+        "contentFingerprint": "85049df7b193285d76fca6f91a4f5f6d1de2bf2f9f16a9770e48b87b9c88f5a6"
       },
       {
         "slug": "docs/framework/theme-system",
         "permalink": "/docs/framework/theme-system",
         "title": "Themes in Depth",
         "visibility": "public",
-        "fingerprint": "6225e8fe92f3021994f88f515344ce8cb099eafe308cf911cd1b9dc50c86fa01",
-        "contentFingerprint": "c93d14a6a1bab6d27d5e580a757f884bcee2a847b6ea9a165318d480ef775dfd"
+        "fingerprint": "a4ad2099ee5a563aa88c21c0ab4d77d340a51a0e3c279d1f717324ff80552613",
+        "contentFingerprint": "35b827dd2dc3e3df5451fb763b842bda88acebd70db9d193b9a2e44929ff697f"
       },
       {
         "slug": "docs/framework/theme-system.ja",
         "permalink": "/ja/docs/framework/theme-system",
         "title": "テーマ作成の詳細",
         "visibility": "public",
-        "fingerprint": "7eaa6afb2ab54bfcf3cb29ca43eaf546b0ca097b67dae1d0229611604fc198f7",
-        "contentFingerprint": "88648711aa6cf75ca953dab0f5bbd36d4ea8ebd860ee7528a77905cf1f2931ca"
+        "fingerprint": "f95e048f4631cb34bd1da310bd2d6b945760eb12d1fa7c690ba32dd95e72956f",
+        "contentFingerprint": "161891f8f9888f2e3f0ab2415894b5622390a55e87b4b5b989bc039b4c391241"
       },
       {
         "slug": "docs/framework/theme-system/color-mode",
@@ -978,16 +978,16 @@
         "permalink": "/docs/framework/theme-system/css",
         "title": "Stable CSS hooks and the cascade",
         "visibility": "public",
-        "fingerprint": "386d5ee9b849c0a704466a85a395d47a507f7b6e9038b1078bef934182343f04",
-        "contentFingerprint": "3c06f299f06a912e57d4007bdf6110fd7851469718b091170756b9ef7fafb250"
+        "fingerprint": "6b4dd208e4947a6ad4e7ae8fb7df1c9aa1be4b14102091afdc453180ac96427c",
+        "contentFingerprint": "c4da4459e38b87a1aec0d29147f69e821eabc5b9e578726962bfe971b0bb8b6f"
       },
       {
         "slug": "docs/framework/theme-system/css.ja",
         "permalink": "/ja/docs/framework/theme-system/css",
         "title": "安定した CSS フックとカスケード",
         "visibility": "public",
-        "fingerprint": "799e0bc6ced86045368f3e9e2caf7ce618606891538931fe816c65e64e2162be",
-        "contentFingerprint": "9ee08ce3f032039986d38e635afe818d470f3605da3ee3a7c5f0183062b370f1"
+        "fingerprint": "893714ce2f9447721683a21844a146e811facbc2c69655d66d389d9bbbc45395",
+        "contentFingerprint": "b2eb307fa947e8d06edb7b9a6d22dd693b863d23d30ca76e768269e2625e5b47"
       },
       {
         "slug": "docs/framework/theme-system/distribution",
@@ -1010,48 +1010,48 @@
         "permalink": "/docs/framework/theme-system/theme-root",
         "title": "Theme root and attributes",
         "visibility": "public",
-        "fingerprint": "cf77aef31225c2282073ac7476c0eae7cb8ccaefcf81f3524ca69d2a0a33acf3",
-        "contentFingerprint": "aab8590dab2d9bdcce673d203b355b97748dfebb99d650599370c30de1f7d0bb"
+        "fingerprint": "f727dbb0d8cae637c09bacae84fefe4fe24188cc04ab0633d52696859a5a5fd3",
+        "contentFingerprint": "573df9bfdc2cc17cd60bbc870acba3225e688ea6909588519397eab8320776ca"
       },
       {
         "slug": "docs/framework/theme-system/theme-root.ja",
         "permalink": "/ja/docs/framework/theme-system/theme-root",
         "title": "テーマルートと属性",
         "visibility": "public",
-        "fingerprint": "e4e6302f0847069ef4d02d470aa0de30f4c22d078fcb3be144407041f184c4a0",
-        "contentFingerprint": "fd4744a002394d7d5d174bd7bb280dbe66e4836da4e0ec72b3a96ec1a5a7f674"
+        "fingerprint": "f15278265efbdd8f02f869125be73d8c4a5eba20446e17747bf762e2d5f9b52c",
+        "contentFingerprint": "21f31946240c7a2fd02fdf9007801f0dfdcecdf845c38938807176af9c542904"
       },
       {
         "slug": "docs/framework/theme-system/tokens",
         "permalink": "/docs/framework/theme-system/tokens",
         "title": "Design tokens",
         "visibility": "public",
-        "fingerprint": "2e01b9e7ca44f99338571ce602e17217f3c372a94d871f59d20d2d09b5e90bd1",
-        "contentFingerprint": "4958379d87ac684dd1d36b574787e7bd7aa8383f90de04c1a57485d20b0f05d7"
+        "fingerprint": "58f2b458897d07d2a5531cec57cd4ff65db09773a8a2466a016cecf1a8c5876e",
+        "contentFingerprint": "04f40f2bed0165bf8373126df7e616b6eecf2dbb23d0d335c49efd9f1d966b62"
       },
       {
         "slug": "docs/framework/theme-system/tokens.ja",
         "permalink": "/ja/docs/framework/theme-system/tokens",
         "title": "デザイントークン",
         "visibility": "public",
-        "fingerprint": "cc3975e2b6931ec163ab56fa4c1852ec2c5ac3e3f815359283aae4a9cfb9b076",
-        "contentFingerprint": "80d97e0039ba1d21e57114d998bfd23273c3af0babe537c2ad3b0368ddc691da"
+        "fingerprint": "3abf2292d3709765d274a93b005d0a3ea28cfdf0e7505c67d1320e149fe095da",
+        "contentFingerprint": "44e4f1763034868bfcf66df065591378fdd091f789208fff0a156d6ab4a5699c"
       },
       {
         "slug": "docs/framework/theme-system/typography",
         "permalink": "/docs/framework/theme-system/typography",
         "title": "Typography and article layout",
         "visibility": "public",
-        "fingerprint": "f1491a6ba55b2bd8b04a140d0da434acc7e8dd24f97b2cc962aa6e8faf6f1df2",
-        "contentFingerprint": "e15e113683143b8ae5261912f76a16396d6d9853a4cf2f519f5fee704cc7c57c"
+        "fingerprint": "3e1caec46340c33853cb4257ccfc27515740b784f62f914c75c446527a805750",
+        "contentFingerprint": "edaf24490de43f7c90372ef0e35eccf0bab6a4101ced1600ee66cd49c10632e4"
       },
       {
         "slug": "docs/framework/theme-system/typography.ja",
         "permalink": "/ja/docs/framework/theme-system/typography",
         "title": "タイポグラフィと記事レイアウト",
         "visibility": "public",
-        "fingerprint": "d579886b1f13e4c951d0cc664c7e783c9a4daf067a79ba05ef0e2243f566f991",
-        "contentFingerprint": "17e93a91593733993816e2588de2b2e73124218e8c3bd148098e4bd83931a606"
+        "fingerprint": "6a2388bec8f0a90c9cb7bd127d16b5da99180abcd447ebfe00259417b118e558",
+        "contentFingerprint": "27024e512e28bdef6a659ebd054626b932301d20e2a4eaa4511c9d64f732ca33"
       },
       {
         "slug": "docs/framework/ui",
@@ -1122,16 +1122,16 @@
         "permalink": "/docs/getting-started/installation",
         "title": "Installation",
         "visibility": "public",
-        "fingerprint": "c9067ed99cc658f0ef67588707ec86854f0a1d0f307aa2c587640d2366fdf3dd",
-        "contentFingerprint": "64cb8bfb6ca51b5522e916292ed830eba9fe76b4dd4820ce228ee0cf775fb4cb"
+        "fingerprint": "325e25cbad83aff0986450979cb9e00f23b45ae99a7e545ef60cc5492b449fcf",
+        "contentFingerprint": "8df70e2772f06e1501ce74cea29ae65b455a4706fff08b393993a95fd78a0a5d"
       },
       {
         "slug": "docs/getting-started/installation.ja",
         "permalink": "/ja/docs/getting-started/installation",
         "title": "インストール",
         "visibility": "public",
-        "fingerprint": "7631a44f490f7873660e89336cf8917046146189d301e4d729260ee81a04a70e",
-        "contentFingerprint": "5109418c26759c30ae35bb8d1ed21098d333b0191d849b1d65d8546c27751b47"
+        "fingerprint": "7bb9fd6bfca225f2f29f66e4014d5da758dd89730ed019a3756376e16b999ac6",
+        "contentFingerprint": "2861b3b9a777334201012396480cc93508a8eb0ec6e0894622082c6a5558cef8"
       },
       {
         "slug": "docs/getting-started/integrated-setup",
@@ -1386,16 +1386,16 @@
         "permalink": "/docs/glossary/build-state",
         "title": "Build State",
         "visibility": "public",
-        "fingerprint": "22ec46033b687ab7b920d6c573d328fa8a36af31c17e2762c3f723706203de2b",
-        "contentFingerprint": "1f704697dd9ef3f2d365a2a8e8ba17a22b81e74018bd43a3fc776ed753f4d629"
+        "fingerprint": "77f48e70425a7d55de008301b5b70f7019a3ef1fe2415c46d1b372697c9f448f",
+        "contentFingerprint": "c43961d80f6631bba7ee6095710a011e7e612252b1f40b67617aa597d04c50b7"
       },
       {
         "slug": "docs/glossary/build-state.ja",
         "permalink": "/ja/docs/glossary/build-state",
         "title": "ビルド状態（Build State）",
         "visibility": "public",
-        "fingerprint": "d70c826d46e8b43d43673142ca41e3d01a13311c179c28953ab1e3e45e40774d",
-        "contentFingerprint": "0087832f02c3398e22ccdc38770a5005a023e9e5ec71c101ce97ec8c17072f96"
+        "fingerprint": "b1e4cf1e417795349792c37f49143225a6f425f7601eb8dc396a5f083cadbc61",
+        "contentFingerprint": "1ac4ad5e68abe2c6411439656121338037c545d7678f16c9cab4bbaa168d0221"
       },
       {
         "slug": "docs/glossary/build.ja",
@@ -2290,16 +2290,16 @@
         "permalink": "/docs/glossary/output-cache",
         "title": "Output Cache",
         "visibility": "public",
-        "fingerprint": "fd792ed6e47bb4162b31f1df06e22e4059577393eca22355db12fff3e15b3f93",
-        "contentFingerprint": "cf9367c81a75c3b0a6114b93fc3e6e144e198303d00dc4aa1f7a7341dec70cb7"
+        "fingerprint": "66aef4253e1513f0f2e0bfe56e3e1192a620f154abfa769fc7272546333612c2",
+        "contentFingerprint": "d5743c485aca7c84d017073a9be0deb60c5cbae677d1b4a82da47822c839fc16"
       },
       {
         "slug": "docs/glossary/output-cache.ja",
         "permalink": "/ja/docs/glossary/output-cache",
         "title": "出力キャッシュ（Output Cache）",
         "visibility": "public",
-        "fingerprint": "e25c33ff4c0e7afefe5955a9ae65713a2575a2db09d9eda1167e488da4132069",
-        "contentFingerprint": "3e6cd129c549937e0f63678f30406072842bed671d157bbbce638531f4eabb97"
+        "fingerprint": "a7df08b8becfb2d39d3f4e6f752ed8cd6b68ae5f1402e68b04c0a8b71b1d6528",
+        "contentFingerprint": "598bf10345b68ccbbc0e45f7dae3d063a3c7966a41b7caad69d6cc52006b2b22"
       },
       {
         "slug": "docs/glossary/output-dependency",
@@ -2458,16 +2458,16 @@
         "permalink": "/docs/glossary/plugin-dependency",
         "title": "Plugin dependency",
         "visibility": "public",
-        "fingerprint": "636b30b60e53545ae94c26e415020b15e94c78e1cb67e17c72d9bcc6a3b4a1f7",
-        "contentFingerprint": "3ba15ffdd0318f6a4da025d340b33c03ba8eef51f7bcac01f233c3c3011be924"
+        "fingerprint": "325e3370a33f5430eaaa341d614e3d9c510e3ebe1223c885f20e9fa9f6491d56",
+        "contentFingerprint": "ee928ac806a43379ba01f1d89ca26471b927f58b2212148a48c76396a3e6fcb0"
       },
       {
         "slug": "docs/glossary/plugin-dependency.ja",
         "permalink": "/ja/docs/glossary/plugin-dependency",
         "title": "プラグイン依存関係（Plugin Dependency）",
         "visibility": "public",
-        "fingerprint": "a58847cd9a6a52f158de7c61bb1ce9bec52316a17924ee053f06769563863be0",
-        "contentFingerprint": "3d9614ba4015ada0c9b7f965d1c794eaba2b4171c684cbd7d279e9a6e005ad2f"
+        "fingerprint": "19d08484976a0fcb8803eb2ca0856569e9c9b7901a7b604227df850fe1a502a5",
+        "contentFingerprint": "a9c24ce00a22d3d4e30c90b32a7b0f6cfb23d0bdfefbc810c3ff16d2720ff589"
       },
       {
         "slug": "docs/glossary/plugin-options",
@@ -2762,8 +2762,8 @@
         "permalink": "/ja/docs/glossary/semantic-token",
         "title": "セマンティックトークン（Semantic Token）",
         "visibility": "public",
-        "fingerprint": "68df04a3a38a669683d961b00ff1d82cddf9cdf4e20c19f67d4912c5af78cda8",
-        "contentFingerprint": "a58100c6d53684f2bbff9f2c1004ccf1ff035ec3df284db79b984cd241714b70"
+        "fingerprint": "26c25a87c62536baf83093ed698f6e88cc275f43bd01e4397e7d79723ce8fd3e",
+        "contentFingerprint": "92089d1a44db32a8501804cc8b09aa4f514bed13c8fe136a7519485420d50922"
       },
       {
         "slug": "docs/glossary/series",
@@ -3170,16 +3170,16 @@
         "permalink": "/docs/guides/analytics",
         "title": "Analytics",
         "visibility": "public",
-        "fingerprint": "aad390f7e1ededda4802840698c789b83bbf709eca9c436ddb92dc64b9e46028",
-        "contentFingerprint": "ed004e58510b4caa45dbb00deac6af97ff125c253a25e2065a9b8eaf3d7a290b"
+        "fingerprint": "c87b0147d538a7bc02826e0a377e210d6e607555c2cff3ef0bd22c3690cd8b7a",
+        "contentFingerprint": "efad467c190cfd1239f08beb3b5c1cb8b7a096ecf50e5e6b78df99dc1627dacc"
       },
       {
         "slug": "docs/guides/analytics.ja",
         "permalink": "/ja/docs/guides/analytics",
         "title": "アクセス解析",
         "visibility": "public",
-        "fingerprint": "0f5afa2bfd8f418bef1a4d7b877958b05ebe6aa3a6cc5ee40c6b1531a4532d7f",
-        "contentFingerprint": "7109eb2474359a178dae11678c7fdc72aad5057ec89ee841f9dfb2e4d67367b0"
+        "fingerprint": "65e2fbe30dd8236762aa5ef945bf9134aed277bdd998704aecc5fd95df61c7d6",
+        "contentFingerprint": "4aff9c321f5d01490df760916c06f59b5e012fdcc45be2a813ab0667fb70c42f"
       },
       {
         "slug": "docs/guides/analytics/setup",
@@ -3202,16 +3202,16 @@
         "permalink": "/docs/guides/analytics/worker",
         "title": "Cloudflare Worker",
         "visibility": "public",
-        "fingerprint": "8520ca270077c762f391c1995c57e3a9ab6bf3147187568efbfda325a386f3fd",
-        "contentFingerprint": "8735e2fe94387de1487bdc1b9de5338203373ea094dc655f2592e583d93032bb"
+        "fingerprint": "fa2540878bf3c87e9f5524fe7aa9b330e57fb032c4c4917502d0f19420184283",
+        "contentFingerprint": "c566a344e3426cff2f8758af08319f0fbb73c92f607c5c658a2e6f60e341f784"
       },
       {
         "slug": "docs/guides/analytics/worker.ja",
         "permalink": "/ja/docs/guides/analytics/worker",
         "title": "Cloudflare Worker",
         "visibility": "public",
-        "fingerprint": "c9fba2c1913c989cc34d6677c97607d38e51e4ca6ab85bae5ad675de17a57887",
-        "contentFingerprint": "9564e2282d469ebce1cd0bee5ce7401f397a03cc644e42cf47c5ffa44f79d8f0"
+        "fingerprint": "bcaa210d92d79a0207e70342648623f90ffa85ccd41d7616b99ba976dd171efe",
+        "contentFingerprint": "141b40c8c74a53d917b4bd7757c5122dc9a622a5bc1fb2367ceb1e960ae2d240"
       },
       {
         "slug": "docs/guides/branding",
@@ -3338,24 +3338,24 @@
         "permalink": "/ja/docs/guides/deployment/cloudflare-workers/operations",
         "title": "運用",
         "visibility": "public",
-        "fingerprint": "4fabc83bbdf755ff30c17ef79a6bcfd290aa36ef9ac5bcd2bd60c2874299ed15",
-        "contentFingerprint": "f3dc0940e30c2549f5e21fa5a04762a4922b89ac5535156ac7279b75151266a1"
+        "fingerprint": "78b32dde1ebb34a77385df6a6bcbe6035bf03b2164d7b6fc0b760c35db4b5e84",
+        "contentFingerprint": "55b9c77c752586544f07fb3a3c39ef72b46ceba85bc1d74e7c14a47fafb1868f"
       },
       {
         "slug": "docs/guides/deployment/cloudflare-workers/setup",
         "permalink": "/docs/guides/deployment/cloudflare-workers/setup",
         "title": "Setup",
         "visibility": "public",
-        "fingerprint": "9f895e8d8f1dfd83d45d97f564aa4a97edde2b7f58bf8017caddea7a55547dc1",
-        "contentFingerprint": "4414fd1ec5c19f3aa61ae674334912a3e6dba21a43ec695c2e73d4a796a8feb9"
+        "fingerprint": "5bc6acf522cc6dee2ef72bbf31e3a68f9627aec90203a526cd45e975f3202275",
+        "contentFingerprint": "a527a4e9644dc7636fb0556e53599474f9ae39aa1e4a3d8a22da46a5fbf1e1f7"
       },
       {
         "slug": "docs/guides/deployment/cloudflare-workers/setup.ja",
         "permalink": "/ja/docs/guides/deployment/cloudflare-workers/setup",
         "title": "セットアップ",
         "visibility": "public",
-        "fingerprint": "cdef2f7bba314f0eab9a5dcbda0fdd9163c8904a780808827519be06e48bf183",
-        "contentFingerprint": "784a0e193f9f4fef85e51444b55c8eb448c15afa190528dfc0b7be6c735d4f53"
+        "fingerprint": "c307568af951a5c1985875d36806d3a820cbb17b16a6f90f39348c67828a55d7",
+        "contentFingerprint": "b233567ad4ed877373903c54da7f80d0a0ffdabc1d297dc2c29c481eb2bf7968"
       },
       {
         "slug": "docs/guides/deployment/github-actions",
@@ -3378,64 +3378,64 @@
         "permalink": "/docs/guides/deployment/github-actions/setup",
         "title": "Setup",
         "visibility": "public",
-        "fingerprint": "a261d108f2e3a207b0b7929ccf1c143b06d8b6d670720db026f5b30b345a3f27",
-        "contentFingerprint": "d39f333af6671be9064c70b756b3d0c33eb65b2bcbebf7d1d7720f456ed04a8d"
+        "fingerprint": "60666519d4abd44ea593163ee10062f1f60403e9de8698c4170c809b773c5009",
+        "contentFingerprint": "14d8b42508a549137cf2379e6503a55e952c709130275c5f584009d878f3dc6a"
       },
       {
         "slug": "docs/guides/deployment/github-actions/setup.ja",
         "permalink": "/ja/docs/guides/deployment/github-actions/setup",
         "title": "セットアップ",
         "visibility": "public",
-        "fingerprint": "bf29c9de5f8f2dfb6caeb23a074e9e5c1ffd96510f15860c5df9110fee1821a3",
-        "contentFingerprint": "71d339719e8789e37dc1e913ac321a955af32b3506f1463c02d52e99875ccd70"
+        "fingerprint": "35a377d18b06b8248334efbbe7c7be28bf9eba1f25f8a8ae00b340a079225729",
+        "contentFingerprint": "33990cd621db55991a9984288c589c00529ff1f11a9e766b914076e72b74ac00"
       },
       {
         "slug": "docs/guides/deployment/github-actions/triggers",
         "permalink": "/docs/guides/deployment/github-actions/triggers",
         "title": "Triggers",
         "visibility": "public",
-        "fingerprint": "ce5ba466a847ef7d9890a519fedc9cf9382b86860a2434c4c7189384d1943b68",
-        "contentFingerprint": "8b381a63fb48c60d1be191c0136402fb983961c224bfd04ab6a3402539971fe7"
+        "fingerprint": "e3cc979f3fde6748c5feef9948bedbbc57cda860610fcf1df782b42196ad296f",
+        "contentFingerprint": "7d8a48951591499518a8a00c292800fb39cd2dd0d56d66e43b2c863d3329b6a9"
       },
       {
         "slug": "docs/guides/deployment/github-actions/triggers.ja",
         "permalink": "/ja/docs/guides/deployment/github-actions/triggers",
         "title": "トリガー",
         "visibility": "public",
-        "fingerprint": "4ad5712068fcf3792a2c78a3775cec583c1ae55a0b26a12616bbd24b4a55331a",
-        "contentFingerprint": "03d29083c1df6323aa85cb7caadb93dc822fde123483fc5a815332a9b305a2bd"
+        "fingerprint": "82f1d23a0e8a031c093c2d4904b8ae9fc872ea7b5a73db735a626d0dc0181aaf",
+        "contentFingerprint": "460509ba19cf432d9c982936ec878d8fcf10444ee075b1c87b6a1cb46af205d6"
       },
       {
         "slug": "docs/guides/deployment/github-actions/troubleshooting",
         "permalink": "/docs/guides/deployment/github-actions/troubleshooting",
         "title": "Troubleshooting",
         "visibility": "public",
-        "fingerprint": "de01df8cafad53015c9b1416498dab1b044246fd63ad42f04fbd7a8eb2eac744",
-        "contentFingerprint": "a310116ceb0761ed5a32a937f2659b09164ad3fb63bd388d2b2979cbc5d78c92"
+        "fingerprint": "3841629d4b6988325536794cb5aaaeba9022255a402e2fd91ee0e4824e3e7c81",
+        "contentFingerprint": "5528777a57918ceacb697aab78dd39e814ef70984792395ecb2032ba5d3ab105"
       },
       {
         "slug": "docs/guides/deployment/github-actions/troubleshooting.ja",
         "permalink": "/ja/docs/guides/deployment/github-actions/troubleshooting",
         "title": "トラブルシューティング",
         "visibility": "public",
-        "fingerprint": "63443aceb9110700213db248a93fe990898b3c55845fbc796d68aa2a051092c4",
-        "contentFingerprint": "073bda482c4ef5c4133068734f2baf68bf3bed6ad90504a4594b3a50a13501c3"
+        "fingerprint": "355ad36b52b38368effbeff1ca3b1fff376f7dcf2aa131b87585297618e5d260",
+        "contentFingerprint": "9bd47954740818f2b8cf8fb43bf4c2f77d6d2dd3b78a89ffa612d24e8d1833e6"
       },
       {
         "slug": "docs/guides/deployment/github-actions/workflow",
         "permalink": "/docs/guides/deployment/github-actions/workflow",
         "title": "Workflow",
         "visibility": "public",
-        "fingerprint": "7d216be542432b1394ef98dc7ae0fcfd5371f871edac3722c0388ddc5223561d",
-        "contentFingerprint": "a85489a0d0428b14f24f8d440144c217ba0b7bdaea3bbcb0bcc08628d255d91d"
+        "fingerprint": "887a18c2d9f0e3425958ffd9cc09183e15436e3a49df1f08af21bbaf981f4016",
+        "contentFingerprint": "e1fdb8154d73a90b4b44cee8d9b2d9099680aa6fa031c71b01c4032ea4fb6011"
       },
       {
         "slug": "docs/guides/deployment/github-actions/workflow.ja",
         "permalink": "/ja/docs/guides/deployment/github-actions/workflow",
         "title": "ワークフロー",
         "visibility": "public",
-        "fingerprint": "6bf4218ac4a7031c6bea064b9e9a878a629dfa6e900ab47be9b1c4c77af66432",
-        "contentFingerprint": "fe1e6553129677517d5a54d234de01cb0ad3fa80afd45d8f158eb590d035d743"
+        "fingerprint": "34e4c19d4494813867544b382df2ef89d49d8f20ad4a7dc78468a8a445463638",
+        "contentFingerprint": "c1370ce21c74c40d41a8340e6ac02a6b0db918b4075ec009d5806405845b9148"
       },
       {
         "slug": "docs/guides/deployment/other-hosts",
@@ -3458,32 +3458,32 @@
         "permalink": "/docs/guides/deployment/publication-workflow",
         "title": "Publication Workflow",
         "visibility": "public",
-        "fingerprint": "3c5ccd146238df74a91196f5417cfd7788e27b17b4027759054b607baccef5b8",
-        "contentFingerprint": "dcd55e93e0bd7a6137f5342b8e79655ec54d59db5867f88170d0fa03847bfdf7"
+        "fingerprint": "9b4709f9e859481a008dfa1082ce37c8b225405f4f11a949565eb5573ef9157f",
+        "contentFingerprint": "21693bcc7ff3faac67f692f284fcf7251b112375db063301a6f754ac979dfacc"
       },
       {
         "slug": "docs/guides/deployment/publication-workflow.ja",
         "permalink": "/ja/docs/guides/deployment/publication-workflow",
         "title": "公開ワークフロー",
         "visibility": "public",
-        "fingerprint": "238906af388ee2ba995d1d5b27e8a630267ba6256564883c60d256b91a75e388",
-        "contentFingerprint": "9a374f525ee82f2dbe7db1e96430282b6f32c417cf86c2c398c2f06a7c7da131"
+        "fingerprint": "63cd13ab195d0b53995899599798e92af3bde6f9c92bb066096b4528ac8c6db2",
+        "contentFingerprint": "a888fa5af02e1b5b6c17b6fafb4cbe5b6f1ff18ea7f1f5333470f8d86a5990f1"
       },
       {
         "slug": "docs/guides/deployment/README",
         "permalink": "/docs/guides/deployment/",
         "title": "Deployment",
         "visibility": "public",
-        "fingerprint": "96c96a3e110aa2a1d8ce37f5c7aa08164acb6dd364ba3bfc1b0c611f8bfaadd8",
-        "contentFingerprint": "275f409001323c4ff7a47909f39d14d8c947ef2fb2c1074b468ca13b16df684e"
+        "fingerprint": "9dc9650993be9c92de28c06b9f38c9c5c5b48742c80aa388df9435c690187050",
+        "contentFingerprint": "26ecb08c992942c651b0c87d64d4291396fca6e716be1911ac2aa99c6ac766e0"
       },
       {
         "slug": "docs/guides/deployment/README.ja",
         "permalink": "/ja/docs/guides/deployment/",
         "title": "デプロイガイド",
         "visibility": "public",
-        "fingerprint": "2bd33d4df7e1323da2cd000c64203b40da0094948c81411a24a0d6e1f5aa3cc5",
-        "contentFingerprint": "614a705ba050b1946688019dcda4502dfa9ff14f35e3e0c21da659c5f32f7a3d"
+        "fingerprint": "fd3d3e24664211c9ca62b4e2f081f2814cae26feb0dbae2e15c4c87781658512",
+        "contentFingerprint": "6b259f7933397c80cfcd8f37d373d6f065215c084312924d93de80ba83ba8f9d"
       },
       {
         "slug": "docs/guides/deployment/separate-content-repository",
@@ -3506,64 +3506,64 @@
         "permalink": "/docs/guides/deployment/separate-content-repository/concepts",
         "title": "How it works",
         "visibility": "public",
-        "fingerprint": "3e4c2e9b5993f9af950d3998dc0e99acebea599db950fd73022ce6a23a4bc3d5",
-        "contentFingerprint": "e394ef14d3939e0d5ebb95f73fe73369193e474429254d69768504cb102c8f8a"
+        "fingerprint": "ff21456e5336dfb9c23581e674598c6824a80e3bf8ab7ea55e8f9c481c133295",
+        "contentFingerprint": "990681c84e99be9c3dc5e80f116ebbcf73844836677cfef1d40ff44889be0649"
       },
       {
         "slug": "docs/guides/deployment/separate-content-repository/concepts.ja",
         "permalink": "/ja/docs/guides/deployment/separate-content-repository/concepts",
         "title": "仕組み",
         "visibility": "public",
-        "fingerprint": "9d4f4aed4afa7a640ea12882e3e481c5fdb713e56642a481a2f9cd6dac79afca",
-        "contentFingerprint": "b9b80cddda891ba39ba83ee7ed1676071a8a1ded858261849559cadffb2dbed4"
+        "fingerprint": "ad200366af6818b2d98e89ba1f6d43e35fb6e56d871f52a05cc71c93abf49871",
+        "contentFingerprint": "13a724ac5a756e417df414b3e387e3ea9869cc03c7dc047820d8b8c4ec2d0850"
       },
       {
         "slug": "docs/guides/deployment/separate-content-repository/publishing",
         "permalink": "/docs/guides/deployment/separate-content-repository/publishing",
         "title": "Publication and verification",
         "visibility": "public",
-        "fingerprint": "6c321f6f4fdcdb6e98587902b7f4ee02c58dddfae26513dd09531db5cacd4cbd",
-        "contentFingerprint": "71bbf02a8470ea59c339df945b4f44993d5c8d21ae165512ca14a719006c5b57"
+        "fingerprint": "1e8ce48e40de71d1bca62929bb6a44eb6d54f3e5a55fbcf115c1b441cc1c495d",
+        "contentFingerprint": "be2599de0ada82565dab518188c4125c3d2a06328479172e55509537178e3a24"
       },
       {
         "slug": "docs/guides/deployment/separate-content-repository/publishing.ja",
         "permalink": "/ja/docs/guides/deployment/separate-content-repository/publishing",
         "title": "公開とトラブルシューティング",
         "visibility": "public",
-        "fingerprint": "070ded96a0a2f56b4ef95a987e77d8989d35a32e9c832ed71347774dfaad99e8",
-        "contentFingerprint": "ca7fdb712015095e756b94e85942f8f5c514223fe0af785b96a4b452a1fd3dcc"
+        "fingerprint": "de5bf9ae2f0b7f93b0f67e597fd2912a24205fc55eb4df2b41ea4078354b1305",
+        "contentFingerprint": "989d6f17f2ee90af95a9f6f0a792eb18a8c994da314ac994cf6549b12fb4c499"
       },
       {
         "slug": "docs/guides/deployment/separate-content-repository/setup",
         "permalink": "/docs/guides/deployment/separate-content-repository/setup",
         "title": "Setup",
         "visibility": "public",
-        "fingerprint": "5a6eec29869c8ba6ab42c693d13acb80b18fbedc1792d47a5ef2997a11ba1bc1",
-        "contentFingerprint": "69ce589b3c872a4ac7a3f58a19d5d1f57ee8c67647e5cb1cbf6ce90feb2fd81a"
+        "fingerprint": "b995cbbb62e537354535c81ab3e0fc7ea87ee5b58f7511c27900808dbe1f20d4",
+        "contentFingerprint": "1273f745b968c5664e85f27a5c5efea18965bd1586d42ca80a81dad02f6aaab2"
       },
       {
         "slug": "docs/guides/deployment/separate-content-repository/setup.ja",
         "permalink": "/ja/docs/guides/deployment/separate-content-repository/setup",
         "title": "セットアップ",
         "visibility": "public",
-        "fingerprint": "d753549d5ad382411edb5f4ae65da84f600cb556e21551b91e9332320b45efcc",
-        "contentFingerprint": "c4e9b7ec0a8ad033fba3dcd7f0fafe51a9b729793611295856f799cdc30f4df7"
+        "fingerprint": "2b8e8b8bd3ee4ca2b0b7b06391f2c261408c303aa2644a06393d27ff4c4a8f76",
+        "contentFingerprint": "3c32c350f9904f2c1c229b8df1debbaeb9ec9e1482174626ae9635d83e4eda74"
       },
       {
         "slug": "docs/guides/deployment/separate-content-repository/troubleshooting",
         "permalink": "/docs/guides/deployment/separate-content-repository/troubleshooting",
         "title": "Troubleshooting",
         "visibility": "public",
-        "fingerprint": "cb4c7e581612e2675b09e1e0e256373fecf01d36b866ec618ffde6285ddbddb0",
-        "contentFingerprint": "7cb6fd125ab2628f8033bbe1848726433002a34e8c8c17dd4711629ead50ad7f"
+        "fingerprint": "524a6cbbcb8beee08cfe0146cb97152c30d36216e4e5864ebe5f46e436cf5f32",
+        "contentFingerprint": "e492b6b073aa66a17cbd5b745ff5e428be4ae63a49f5850a86b9eda2e3f9a8d4"
       },
       {
         "slug": "docs/guides/deployment/separate-content-repository/troubleshooting.ja",
         "permalink": "/ja/docs/guides/deployment/separate-content-repository/troubleshooting",
         "title": "トラブルシューティング",
         "visibility": "public",
-        "fingerprint": "32e6e7dd9e4457b79a52f32ab68315d320d12be9ec962e338df41f73310fa03d",
-        "contentFingerprint": "554fe7b762372c1220f054d32449f51dedef12ce9de3e447e2146faa2473f84f"
+        "fingerprint": "0efdf7e8441c33bc9db8b7c5a8c7fca5bb8f6d38e500a564dcd245f7d9b6e05e",
+        "contentFingerprint": "8918965971f1900f122d6bc01aa28e25fbbada9ce4eed27ade8727926ea4b16a"
       },
       {
         "slug": "docs/guides/discovery-recipes",
@@ -3634,48 +3634,48 @@
         "permalink": "/docs/guides/localization",
         "title": "Localization",
         "visibility": "public",
-        "fingerprint": "bbf79c881cfdae3a58d4c2307ba2860e32c9ad04dad4e9899ac710d8d121a53b",
-        "contentFingerprint": "22bf19d41dbd178dc3bf076b59fe47f06044ac221234560b60e62ad89bdf3332"
+        "fingerprint": "7a003310bd6f5c31dd8ff6ae59939b8d9b112b49e4fff91e0120e1194e58d76b",
+        "contentFingerprint": "778cee0c04ddef2b32e091c40318d769623a271c5ef57f1b189d81c1dcec90d6"
       },
       {
         "slug": "docs/guides/localization.ja",
         "permalink": "/ja/docs/guides/localization",
         "title": "多言語サイト",
         "visibility": "public",
-        "fingerprint": "7ba988157d19f383cb9f0190bc1499c04ec3cb15f382f22150a973b0bffdf0fc",
-        "contentFingerprint": "b69d0018f5483011f7dae7e7da7f0c93d5f1a32419e5039cee2d23445670ffad"
+        "fingerprint": "1fab045ce8b888d48aac6292f799a0527d92d800dd784503acc8331227ce9392",
+        "contentFingerprint": "dfe2fad1047410eeae463afb7a392d2e83e1905aa721c9b7fc720772cca5094d"
       },
       {
         "slug": "docs/guides/localization/setup",
         "permalink": "/docs/guides/localization/setup",
         "title": "Setup",
         "visibility": "public",
-        "fingerprint": "6dd2dd320d144628ce0444aa38ace33288d72989ae83942101efb8aad28b8c86",
-        "contentFingerprint": "7fe095cef5b77194b9ab97d058aab6a946cde678c8841ab1473f56aa42b9122a"
+        "fingerprint": "4bdd9db18d19dd0a3d79e2deee05eaee238a6008e4569b4e10b8ecc23c97827d",
+        "contentFingerprint": "957db0ef8b2e0e24e917f992422be34db6e8e6db67e64db26a43a2314c218547"
       },
       {
         "slug": "docs/guides/localization/setup.ja",
         "permalink": "/ja/docs/guides/localization/setup",
         "title": "セットアップ",
         "visibility": "public",
-        "fingerprint": "1bed7c049c509a6380fd15410a95a419c07b16b6c58c3820be18f075086c9b01",
-        "contentFingerprint": "33d6ed81115e900d9b4987af7baad2d7c88b33340774ac6328cb9a23fadd0049"
+        "fingerprint": "dd238d4018f7f32a012f5d3807d4b805a296d0602b31818271f41dbb5b266e1d",
+        "contentFingerprint": "a905996d3b43c045e86eb95b84ca40072071875bf3040794feddd69813ee3b7a"
       },
       {
         "slug": "docs/guides/localization/translations",
         "permalink": "/docs/guides/localization/translations",
         "title": "Translations",
         "visibility": "public",
-        "fingerprint": "373c75cf6b1243e1cfb504700c8320dd5e20584a858109b04c363c8d86fee5e3",
-        "contentFingerprint": "31ea5f9444e98af69aa045cd652c0b507d66c159f49480233b4cba59adf3a2d9"
+        "fingerprint": "796861cfe35e6baa7a5a474d98d3b4cf0035cbfe9acde8554515cd82077ac5e0",
+        "contentFingerprint": "5a6cdcbe6035dc3c1e64c5f91f9c495cf410d609187cf187cc99794a47f1a6f9"
       },
       {
         "slug": "docs/guides/localization/translations.ja",
         "permalink": "/ja/docs/guides/localization/translations",
         "title": "翻訳の対応付け",
         "visibility": "public",
-        "fingerprint": "e5c2357d31fd87be3f3459558f1608dd48d173e51fedb1c0bb0bdc876a91563a",
-        "contentFingerprint": "6dd0436edd71ef51ae1f043a456a255ec6bb9c14e6f8b92194aea4b2fe6059cd"
+        "fingerprint": "71e629b856e38dfc86edcc839906d329671af91bae1278916d6b3ffa78d2c99b",
+        "contentFingerprint": "9dd4f3582996c615fe9a4f305a82044130fc390fb4808caa91828165f7fcf1e8"
       },
       {
         "slug": "docs/guides/obsidian",
@@ -3698,48 +3698,48 @@
         "permalink": "/docs/guides/obsidian/placement",
         "title": "Where to put the vault",
         "visibility": "public",
-        "fingerprint": "56013c261596d04c386bb296b92c12bbbe0b2520dd63876ac9f7a08fdd3932fa",
-        "contentFingerprint": "04cd9ff8cd6a4384bac0bf7f80ad29225e54f5fa4270b100e703809032c05a17"
+        "fingerprint": "ac2ba6fec0eec63aa29aeb2cf506e4b204353c6f2eac4338cd4c3a00c0536bc6",
+        "contentFingerprint": "0c5cfd1a3790552d57c90ebb9fab532d316333d419333c106fbb83c3b61e0c80"
       },
       {
         "slug": "docs/guides/obsidian/placement.ja",
         "permalink": "/ja/docs/guides/obsidian/placement",
         "title": "Vaultの置き場所",
         "visibility": "public",
-        "fingerprint": "0ea5d7407461095a52d31f9244ffa6dfee2e0264c56b0f29a60d338a3f75c1bb",
-        "contentFingerprint": "9a1fb0078115ae6eac09dffd5ae48c7ba2c55e6c4bac872fd354db1cdb249c6d"
+        "fingerprint": "01450e084783c7b896d524d8b38b8f8a1aa38bfaa5cb19fd47386d6b2ed0043a",
+        "contentFingerprint": "2a6b62c36fd48e112c298ef94fc317d372bd54f205ba08c67bd9f1d27713e3dd"
       },
       {
         "slug": "docs/guides/obsidian/setup",
         "permalink": "/docs/guides/obsidian/setup",
         "title": "Setup",
         "visibility": "public",
-        "fingerprint": "0d7cfec033b2fc23c4dd2f39dae0b43386d9d6d89c03f35f81fba4202c083ec9",
-        "contentFingerprint": "222730b3feadab4ae2d70d7edc41cef6b34cb377e2a193da3d5fbfc0c8736386"
+        "fingerprint": "6edfdb4bc83038ac98d6b43a50dd2dda4dd448fa6d516ea84e694a8697b379ec",
+        "contentFingerprint": "9dcf8dc38092f406636d1e8de4e70bace75fbcfce0e2277a50bf7e8fbbf23be6"
       },
       {
         "slug": "docs/guides/obsidian/setup.ja",
         "permalink": "/ja/docs/guides/obsidian/setup",
         "title": "セットアップ",
         "visibility": "public",
-        "fingerprint": "6efed6189d174d217ed666a25766f046f097a5f8e969481d4da7fa54f1c729fb",
-        "contentFingerprint": "747138c695553a4323f433a8fd6058796a286746107450b3ee2638f612a659b8"
+        "fingerprint": "42df0a56c52ba12f0b7201c1a3695bc57c3e1a61dbff54d74e9d90a3490820ed",
+        "contentFingerprint": "f108ec061c1df98e034aeef7079f95c55032616f14dfd5cbe523721fc346ad70"
       },
       {
         "slug": "docs/guides/obsidian/troubleshooting",
         "permalink": "/docs/guides/obsidian/troubleshooting",
         "title": "Troubleshooting",
         "visibility": "public",
-        "fingerprint": "5f19a7e74cd77eb4bcee2b81645f217ca9273f1c0003b131f38aa8cd37b6c029",
-        "contentFingerprint": "08714990f50ddaf090b05d0508607a5e138b93ef93adf195ea7bcccf197a4fc4"
+        "fingerprint": "fbc670cfc523aa3d7a664df3f1b97140c4af3f5b24b1e45ac8c0984979691c05",
+        "contentFingerprint": "2fa1b4244f4c77d3e995c57389354bdde8cef6a70ef4b3e4eab973f5085b506f"
       },
       {
         "slug": "docs/guides/obsidian/troubleshooting.ja",
         "permalink": "/ja/docs/guides/obsidian/troubleshooting",
         "title": "トラブルシューティング",
         "visibility": "public",
-        "fingerprint": "e35bbf1f9c7b14da23994203669624d82dfc992739bd399cdf4a7b8a49cc0d37",
-        "contentFingerprint": "0b2c5693a9d6339468f4cca8f8feef53af2feb3deec767191c803a38d9301976"
+        "fingerprint": "b62fde73cfb64d549c2a9c136d2cf1475c04ddf06216b21afe33003c8bf1e965",
+        "contentFingerprint": "b6ad1616667c876ce18ff53619a8e6f5615b0381498313fcc8ee206617d07a63"
       },
       {
         "slug": "docs/guides/obsidian/writing",
@@ -3762,16 +3762,16 @@
         "permalink": "/docs/guides/",
         "title": "Guides",
         "visibility": "public",
-        "fingerprint": "29dcd42a738329284577f8e06dc05f84cd774599aa005828b03e6da980dc54fb",
-        "contentFingerprint": "87d01ab8ae96b0647d68ed6e21bcd44834982388066375a6ab5f2e81aba11afd"
+        "fingerprint": "c7636032cba8ded13b0e7cac020048684fb299dea1a0761ced6d39444427165a",
+        "contentFingerprint": "981da2ef13bc7bf9c2b1a2e0c40d4d72ea932aed00934c84eae4b0d62ebf16ab"
       },
       {
         "slug": "docs/guides/README.ja",
         "permalink": "/ja/docs/guides/",
         "title": "ガイド",
         "visibility": "public",
-        "fingerprint": "409eea334ebbb37a16b8dc6589521f5d2a07a740ead6c5e4217ec0e318fed9b9",
-        "contentFingerprint": "ce0eec15507bc4f4060e52449bab9b07bc6169ac8f09a9bf065d159182aff1e9"
+        "fingerprint": "bcd6c1c4e4b1074d8fe7a0083776a6d2b718673e6a42911da1bcbf5404a71c18",
+        "contentFingerprint": "53244fecc11d0f0a699edf454bdb2c66084dfd14d471f17836e6db0d6d37dd73"
       },
       {
         "slug": "docs/guides/spa-navigation",
@@ -3794,16 +3794,16 @@
         "permalink": "/docs/guides/upgrading",
         "title": "Upgrading Riebeckite",
         "visibility": "public",
-        "fingerprint": "af353b7e52d8d2c8b0e27698554dbebd419ad1e540088f4ecfbbfa27a4c4398e",
-        "contentFingerprint": "0f6c4ad280de246fa395a4e2fd397f0f5b84f6eb327e4c72b7ca4284beb2c6ea"
+        "fingerprint": "118db337509ff3827829ab57300d6db7af92949e2c257ad22d7290eb6196e570",
+        "contentFingerprint": "0eb5f1ca51feac2f3568e4804c3092cb616123426fbd640f953ab3ca96504163"
       },
       {
         "slug": "docs/guides/upgrading.ja",
         "permalink": "/ja/docs/guides/upgrading",
         "title": "Riebeckite をアップグレードする",
         "visibility": "public",
-        "fingerprint": "017ea5c175b54a7c0b420f4d8be87fc425e8a5373837012e2766f05758ddbfcb",
-        "contentFingerprint": "f386df5db38693d2f71e4480261036958bd346010ca801939fe16d0f010a0eba"
+        "fingerprint": "053da5d5c278bb87bd267e57854e41672f0d0f9128c8e453983541db796731be",
+        "contentFingerprint": "142b21f10411b41bcaa43ff89bf9e4931031844333193fe774b06a6ff0c100c1"
       },
       {
         "slug": "docs/guides/writing-content",
@@ -4354,16 +4354,16 @@
         "permalink": "/docs/plugins/excalidraw",
         "title": "Excalidraw",
         "visibility": "public",
-        "fingerprint": "1ca837bbdf2d18b3ea078e3f297bc9c3f6449111c1a64d6a8e431799ae921a72",
-        "contentFingerprint": "0d3ca815d24ddd427b81c5dcf778fcc704892b0b7682b2a04701006e63965bc6"
+        "fingerprint": "76276fa6f51fc5b25ef7016cf2809a7215ddd42d00b4b2ae783dc8962a00b878",
+        "contentFingerprint": "6bdf14bc1467f391f64eed8afb3546ac4fc1197d6c6ec4b6c17b8e71f9b0e2a2"
       },
       {
         "slug": "docs/plugins/excalidraw.ja",
         "permalink": "/ja/docs/plugins/excalidraw",
         "title": "Excalidraw",
         "visibility": "public",
-        "fingerprint": "653dc10373208f12372fb472a7a603c7fc8bbe157c70e2bed0e2344603563775",
-        "contentFingerprint": "370ea265127dd2a072a95c492d6cb4403d41126dc2d485b71c4c08547800d7d1"
+        "fingerprint": "f74363665e3214a9f3ef6dbab1c7714905cb95c8d866fbbc4a5bb5d3bd4f0433",
+        "contentFingerprint": "fda5c26c3f4c2db707d65ddcde1388b3433f96fa9b9391fd0e9e356bf6f5f041"
       },
       {
         "slug": "docs/plugins/flashcards",
@@ -4978,16 +4978,16 @@
         "permalink": "/docs/plugins/recent-posts",
         "title": "Recent Posts",
         "visibility": "public",
-        "fingerprint": "cde7f545d9ec76ec774d96425ce19c917ca7de1112682ece0c41984c0c451134",
-        "contentFingerprint": "c79e522d23d05e548f1d8befb13c435d7ddd80c5cc14755bc6f7f271a83f102e"
+        "fingerprint": "2fbcdfcd61ab48208694dcc4f3d6d0063ccf95fa40932132aacfe28fda34934e",
+        "contentFingerprint": "1f105f41e084837a1ba5b407c3e3b9311cac0a200e76430eebadd46f5a5cba3b"
       },
       {
         "slug": "docs/plugins/recent-posts.ja",
         "permalink": "/ja/docs/plugins/recent-posts",
         "title": "Recent Posts",
         "visibility": "public",
-        "fingerprint": "9643ac4095d53029231c4e2014a5af465fd049c1732cbd1ae0a4a11a4fffefd3",
-        "contentFingerprint": "77990bc30eb2f86f1668bfcbd146d73d863686f7fbccd38fd14e961b3297c7b4"
+        "fingerprint": "d1c9ce3e18ee25f036629e1622b916ef7df735ba0900c113129b84ddc9bf4e9f",
+        "contentFingerprint": "5d922296cdd787dbed753c72e157a46b4bd0f5b11720323bfb378a10fe587181"
       },
       {
         "slug": "docs/plugins/recipes/assets-and-client-entries",
@@ -5850,24 +5850,24 @@
         "permalink": "/ja/docs/reference/cli",
         "title": "CLI リファレンス",
         "visibility": "public",
-        "fingerprint": "5ca45f9caaf270350e04f5abb599f22650eba22c5d33de43dca79d905ba46f36",
-        "contentFingerprint": "0ac577b5d9466186b60ce7d385058f2dba9b07373dce60cae11338d553d99681"
+        "fingerprint": "c44fe852797da2bfcaf7cb39d1836456439cfff3b91d66ad42dffaa7e493b007",
+        "contentFingerprint": "8e121eed18fed3b6fbb6b5df1c627d6de1634fc17f470d4e2817bd459a52f7fe"
       },
       {
         "slug": "docs/reference/cli/build-and-inspect",
         "permalink": "/docs/reference/cli/build-and-inspect",
         "title": "Build and inspection",
         "visibility": "public",
-        "fingerprint": "21778375a72c31773ed4703c73ba4dd723f37023bae5b065b5f29a66a451f8c0",
-        "contentFingerprint": "cbb6d8e15d59c2fda5543722fcd4d854de89cb300adc6bbcc3b78f677a295486"
+        "fingerprint": "964ab6eeabfa450ec6df6c39d201f7a04988b2956779005bc1060bbe68a2bac1",
+        "contentFingerprint": "43f45807bd62a8080bfd6766994e8a0f462528857f3e5f0566e20b82ab601f2d"
       },
       {
         "slug": "docs/reference/cli/build-and-inspect.ja",
         "permalink": "/ja/docs/reference/cli/build-and-inspect",
         "title": "ビルドと検査",
         "visibility": "public",
-        "fingerprint": "2f4e88a2139c70c5a3671aa6d28122b2de288a90389b5cdd5ddf35a59b580b70",
-        "contentFingerprint": "615a405799ed6095565f3d59ff32e5982ac52ed31d64b9528097696fa314b86a"
+        "fingerprint": "24c24ee39164bfa1d596dee1fe32dd0ea58614bb369448a9e7857eb106afaa54",
+        "contentFingerprint": "53dd729ac7b092b726bebf7d90768cf0dabaf9abb8d8a4b0384f83bb56cdd0a0"
       },
       {
         "slug": "docs/reference/cli/development",
@@ -5922,8 +5922,8 @@
         "permalink": "/docs/reference/configuration",
         "title": "Configuration",
         "visibility": "public",
-        "fingerprint": "93b55ea50d6f082d182880cf67c144ef161a8b80d26c160391556f579d946f89",
-        "contentFingerprint": "76f182100eb4d738d6c6db29529413db797bad0be78ea37d6bd637e3076bd075"
+        "fingerprint": "6365e4296f3284a6d9d17b36453a5731bf32aec519ac606d85deaaafaee36b05",
+        "contentFingerprint": "6d9488d3f98b79bf29682bd02c0c9d470d25fa5cb7b51d208c3d907fbc14b967"
       },
       {
         "slug": "docs/reference/configuration-reference",
@@ -5994,8 +5994,8 @@
         "permalink": "/ja/docs/reference/configuration",
         "title": "設定",
         "visibility": "public",
-        "fingerprint": "6eaf22049581c83868cbb84346269008d7e81ce7110c9e2d8a579d970c73b2b8",
-        "contentFingerprint": "2fcc5c8dbabee5bbee74b8efb4958e7ca6a16a7b97cffae3b0c730892c965291"
+        "fingerprint": "1e90c76b76001ff602783b7030df937d632a61564630cbf6929103e0a755114b",
+        "contentFingerprint": "c305ae9e41a5b1e4b05470a7386b38257561aab08a397888e4cb4bc228232f77"
       },
       {
         "slug": "docs/reference/configuration/assets",
@@ -6018,16 +6018,16 @@
         "permalink": "/docs/reference/configuration/cache",
         "title": "Build cache",
         "visibility": "public",
-        "fingerprint": "eab15b6cf49dcd9a8ca5237cd712960a81cf8d72b5f6b0d3fceabd4dc877eb3e",
-        "contentFingerprint": "809b3a74e036a72aabfdbc0f86c985365e7ca3058508cf543f981e790c10d58f"
+        "fingerprint": "ed31f67caa00766df3801b1f8e1e1710f4cb1c201f135e5ce6e8748e3c8d4d60",
+        "contentFingerprint": "5aadcc078ab6f4e4cc5d96f57f424f48ada018f308dcff30dc5a5ee72708f95f"
       },
       {
         "slug": "docs/reference/configuration/cache.ja",
         "permalink": "/ja/docs/reference/configuration/cache",
         "title": "ビルドキャッシュ",
         "visibility": "public",
-        "fingerprint": "2ef3ac16d7528d7f00bd1783ecc54bec27f932811bd5ada1e4369bac48e7ecff",
-        "contentFingerprint": "50913359313b4f8e9967ab2856c8540274f79891645938b3a891d17c1395403f"
+        "fingerprint": "49bb78b9a27bb2e828ea5e8537ca75de52725f1659c8e95d88e696e099dc4230",
+        "contentFingerprint": "585fdec74204c17cbe17ca19074ddb6bd1c5ec3b8c3362e5b0447b59e640074a"
       },
       {
         "slug": "docs/reference/configuration/content",
@@ -6082,16 +6082,16 @@
         "permalink": "/docs/reference/configuration/roots",
         "title": "Filesystem roots and external vaults",
         "visibility": "public",
-        "fingerprint": "526e63704924ab91443a2154cd46958087c87824d6f4f47477310295fa4f6577",
-        "contentFingerprint": "0052bbebe72c7c2537fed47f53a34ec4ac85d38675acd77ccd801ef51ed1ff90"
+        "fingerprint": "ab002091a405ffd997f167cdaa1a0d8991f796fd93ed262ff84637fa8b3546a7",
+        "contentFingerprint": "df7795cbfc09e865c913b0e5506f1a86cb25c583f5f89bde594f6033d9c5402e"
       },
       {
         "slug": "docs/reference/configuration/roots.ja",
         "permalink": "/ja/docs/reference/configuration/roots",
         "title": "3つの Root と外部 Vault",
         "visibility": "public",
-        "fingerprint": "58b630899b7e300dd4b9ee70d63a227fd81713e68ec52c49b718293094bed79c",
-        "contentFingerprint": "67e11acab5628fbd27d1b02a869f32b256c4542d8b3aa36d6eba223bc880c33f"
+        "fingerprint": "768a671fe8218aa4d61269395dfba2fae0b0bfc96617922b8cbac8850cbd756e",
+        "contentFingerprint": "78b7b056b4aa8e54c8cfef666a91a237d7458eb2cc4291fc4235adf03f2390c1"
       },
       {
         "slug": "docs/reference/configuration/theme",
@@ -6146,16 +6146,16 @@
         "permalink": "/docs/reference/packages",
         "title": "Packages",
         "visibility": "public",
-        "fingerprint": "1d7d03cf15b2728b936464577570e131ea5cad617ce23691d8138e1f399d822c",
-        "contentFingerprint": "8e74542f6bbf8b700b173f80b98fa3be8977c7aef72c0777c7a0ef7de0663abd"
+        "fingerprint": "7173f735d58cf70621dae4e286e3aa2424ef9aaefd7ffcbd4382a7cadf71d440",
+        "contentFingerprint": "849fc8c147d1a8d22a6e0266cccd25f6cea22f8904dd7dd474ac4ab2333f6298"
       },
       {
         "slug": "docs/reference/packages.ja",
         "permalink": "/ja/docs/reference/packages",
         "title": "公開パッケージ",
         "visibility": "public",
-        "fingerprint": "8c0cfc01ba0d798ec36305282bbeeef12f627938b6d726de657871ba7d7f1e96",
-        "contentFingerprint": "7276d170e73ae7a6bbf8d189e3c3fe1cc5f71da394a0407e61a4b400c7f5635d"
+        "fingerprint": "7171d6bf16aa527b9d207bb0c66b091dc3744c4643a5480709323d528923659a",
+        "contentFingerprint": "f53bc684947f40eeb7c4ff9a971b73c2bc1907bcc2b2a3a5ae5965f8fccb2e2f"
       },
       {
         "slug": "docs/reference/plugin-api",
@@ -6178,16 +6178,16 @@
         "permalink": "/docs/reference/plugin-api/basics",
         "title": "The basic contract",
         "visibility": "public",
-        "fingerprint": "53f4a2aecbddccf3c1648192e8e76995b8908ad3caf48f39b8c795d88412d66c",
-        "contentFingerprint": "7d6facc09065a65f6a660fe545ee58a745866d7d3c3c2ccfa7e481d84ab64b4d"
+        "fingerprint": "f19047726f791e88e6912f9be06a7500985efb35b4b38d53bc7ed7bdc7084d5f",
+        "contentFingerprint": "76f5222cbbe752da2d8422f18b416ae795399cc03dc15d7dd2f9174d4744714c"
       },
       {
         "slug": "docs/reference/plugin-api/basics.ja",
         "permalink": "/ja/docs/reference/plugin-api/basics",
         "title": "基本の契約",
         "visibility": "public",
-        "fingerprint": "2112e1bfab077931137c89cfebd7b7a13f1e72b4b2d3c3e42736af1651d69a21",
-        "contentFingerprint": "d9cc7126e4226947c965aaf879fbaa5c7381d710d1e85284648e5b4e0f1cb4d6"
+        "fingerprint": "29aa3328b6ee684cefb71ac64fdfe026698d9effa30febc8dfb0c7849e43afaa",
+        "contentFingerprint": "15b00a85e8e6c283ec3efdaaa6e59c8cb2300e6bf74899d5bacd00caaa1439f3"
       },
       {
         "slug": "docs/reference/plugin-api/content-processing",
@@ -6218,8 +6218,8 @@
         "permalink": "/ja/docs/reference/plugin-api/distribution",
         "title": "配布とパッケージ構成",
         "visibility": "public",
-        "fingerprint": "c2b1e74f8b36b4d566ab7342d4aeb00aaea0266ea310f6ff763522bc2fc1ecc3",
-        "contentFingerprint": "367c44b15ee8e3de2328c37eb1da3bbc2e9377c91e73646d82a58f84824dc654"
+        "fingerprint": "7cfb50235590d3410ab27b1924ee152d3d9a0ceb9e24ee0ceffea81f13b00302",
+        "contentFingerprint": "84f5c8b2453fc95d5bdad9c6589782656379e8beff74fe976218a1fbb7009586"
       },
       {
         "slug": "docs/reference/plugin-api/ui-and-assets",
@@ -6258,8 +6258,8 @@
         "permalink": "/docs/reference/",
         "title": "Reference",
         "visibility": "public",
-        "fingerprint": "d960e0fcb01629a2418032302089c2f65b8819ed4abd7f3c208f56018f06d026",
-        "contentFingerprint": "dbe8c687a5822867a8b7b49dae354d660b2fafb941bea8df8b31f9270cf1421e"
+        "fingerprint": "0dc14459b6c5581a53038405bbb420d4b84854e591560ab7574b94cda684b7ff",
+        "contentFingerprint": "4436a357f540a216eda293731b8f86c3222e3bf118170f8823dee7ceec5ae6f1"
       },
       {
         "slug": "docs/reference/README.ja",
@@ -6306,16 +6306,16 @@
         "permalink": "/docs/releases",
         "title": "Release Notes",
         "visibility": "public",
-        "fingerprint": "048609c3bfb386207f5378a605a3440ecca490ad3739f1ab4593d234d397621d",
-        "contentFingerprint": "c0c98aca73f6eece76594d22e0da470f86a1c98c0dcfc52c0f5ecc0cd36b1e17"
+        "fingerprint": "198973e2f37fba6201e46191928d62d451e71578d9f05edf6cb6ad218c31f169",
+        "contentFingerprint": "153a05e1a852b8acbfdde4f2503038c6aab736bf8e0d57ee574e22b0ad2b1f43"
       },
       {
         "slug": "docs/releases.ja",
         "permalink": "/ja/docs/releases",
         "title": "リリースノート",
         "visibility": "public",
-        "fingerprint": "69da8cd7a4d748b280149060b47ae180b763147531eebf86ee573cc3ff32d08a",
-        "contentFingerprint": "936283321a4129bcacfb1ae9c0a848d20337ead96bfc45501d30c1081b9403d0"
+        "fingerprint": "9e3694ffbbf328b387f84b8a36918164ac287f502318b9935a250b9ede76efc4",
+        "contentFingerprint": "4f2bc0ab3b10175d46223db22c2252ad657a4bce3eced05d704ede42334428f4"
       },
       {
         "slug": "docs/security",
@@ -6626,16 +6626,16 @@
         "permalink": "/README",
         "title": "Riebeckite documentation",
         "visibility": "public",
-        "fingerprint": "d9500508f29ce162fd14672945a4cbce19eb5ad65ab9a5761c570a4678e073ec",
-        "contentFingerprint": "afcbf081119a7a983c78b093d5d1245acdd76bcefd7013cee634b8ab7a912c7a"
+        "fingerprint": "4215773ce8fd32ab98f2f5d4f22dbb2a6fc3ea0a4b4ca187313fafca392c4099",
+        "contentFingerprint": "94d693ef26474e572a702cadd82714c57974596ce3a07204d74d30582520aa39"
       },
       {
         "slug": "README.ja",
         "permalink": "/ja/README",
         "title": "Riebeckite ドキュメント",
         "visibility": "public",
-        "fingerprint": "e09d7dc306393db7c9acf8618d127c27c9b76ef91446b809e6b1629876b446dc",
-        "contentFingerprint": "13ebd034c054e3544e5741326c6d1667a8809db6462b8b7e215f3b6b4634c727"
+        "fingerprint": "828d307905276aa098034d3fd55e081b3549ebbccf2b6a32902337bf1255ddc9",
+        "contentFingerprint": "fb9ef0d8d9ce5d34c159a9c162646371ba207261ef3025a8da3aa5c5e25a3da8"
       }
     ],
     "redirects": [
@@ -6840,7 +6840,7 @@
         "status": 301
       }
     ],
-    "artifactFingerprint": "6c63bff3baec1e9dd7e2f4057668816cabf76987fb38339973c0548cbab7f9bd",
+    "artifactFingerprint": "35a2559e0043eb2f30182156133475cd6d585623b63b1d6d77603410c5bf80ca",
     "provider": "cloudflare-workers"
   }
 }

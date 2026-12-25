@@ -29,7 +29,7 @@ export function codeEnhance(options: CodeEnhanceOptions = {}) {
     name: "code-enhance",
     cacheVersion: "code-enhance-block-v1",
     processedContentCache: {
-      version: "code-enhance-v3",
+      version: "code-enhance-v4",
       dependencyMode: "none",
     },
     options,

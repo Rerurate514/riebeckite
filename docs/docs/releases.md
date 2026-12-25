@@ -31,6 +31,10 @@ The Unreleased section lists changes that are merged but not yet published to np
   Packages: `@riebeckite/core`
   Issue: https://github.com/Rerurate514/riebeckite/issues/25
 
+- Scaffolded sites now override `@hono/node-server` to a Hono 5-compatible version through `package.json` for npm and `pnpm-workspace.yaml` for pnpm, so `npm install` no longer prints peer dependency warnings and `npm ls hono honox --all` succeeds.
+  Packages: `create-riebeckite`
+  Issue: https://github.com/Rerurate514/riebeckite/issues/23
+
 ## 0.4.2 - 2026-12-22
 
 ### Changed

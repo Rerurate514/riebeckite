@@ -22,6 +22,34 @@ npm exec riebeckite build
 environment, project discovery, configuration, plugins, content source, and
 build state. `build` verifies that the site can be generated.
 
+## Hono 5 peer dependency warnings
+
+Sites generated with Riebeckite 0.4.2 on Hono 5 can report peer dependency
+warnings from `@hono/node-server` 1.x during `npm install`, and
+`npm ls hono honox --all` can fail with `ELSPROBLEMS`. Newer scaffolds align the
+transitive `@hono/node-server` with the site's devDependency. To apply the same
+fix to an existing site, add the override for your package manager and run the
+install again.
+
+For npm, add this to `package.json`:
+
+```json
+{
+  "overrides": {
+    "@hono/node-server": "$@hono/node-server"
+  }
+}
+```
+
+For pnpm, add this to `pnpm-workspace.yaml`:
+
+```yaml
+overrides:
+  "@hono/node-server@<2.1.8": 2.1.8
+```
+
+Then run `npm install` or `pnpm install`.
+
 ## Compatibility policy
 
 Riebeckite records deprecated public APIs in API lifecycle metadata and marks

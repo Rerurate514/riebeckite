@@ -45,6 +45,10 @@ The Unreleased section lists changes that are merged but not yet published to np
   Packages: `@riebeckite/plugin-code-enhance`
   PR: https://github.com/Rerurate514/riebeckite/pull/28
 
+- Plugin cache writes now wait for stale cache pruning, preventing intermittent ENOENT failures when cache version directories are recreated.
+  Packages: `@riebeckite/core`
+  PR: https://github.com/Rerurate514/riebeckite/pull/28
+
 ## 0.4.2 - 2026-12-22
 
 ### Changed

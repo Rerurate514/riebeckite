@@ -1281,8 +1281,8 @@ importers:
   packages/plugins/mermaid-pele:
     dependencies:
       pele:
-        specifier: 1.7.0
-        version: 1.7.0
+        specifier: 1.13.0
+        version: 1.13.0
     devDependencies:
       '@riebeckite/core':
         specifier: workspace:*
@@ -5985,8 +5985,8 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
-  pele@1.7.0:
-    resolution: {integrity: sha512-nkYb5VnxsTgwD4NThF6j4pJEC4AhGLJ9ptiL4q/vIzGr9q6ZtoRE3hFr94LgHpZ/xy56d1pw42UAQGaZkjM5XA==}
+  pele@1.13.0:
+    resolution: {integrity: sha512-Ie8UKY9x00MsuR3jO6AzUwzK2Z6MIV3Tf4EDdITiuk8Uaz8K7g0R082WqsqNaSU8DdgkrRvZThzhit83mi/uiw==}
     engines: {node: '>=20'}
 
   perfect-freehand@1.2.0:
@@ -10836,7 +10836,7 @@ snapshots:
 
   pathe@2.0.3: {}
 
-  pele@1.7.0: {}
+  pele@1.13.0: {}
 
   perfect-freehand@1.2.0: {}
 

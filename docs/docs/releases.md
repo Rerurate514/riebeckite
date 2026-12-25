@@ -35,6 +35,9 @@ The Unreleased section lists changes that are merged but not yet published to np
   Packages: `create-riebeckite`
   Issue: https://github.com/Rerurate514/riebeckite/issues/23
 
+- Dark themes no longer render light custom node fills with unreadable light label text. Pele now picks a contrasting label color from the node fill, and existing processed-content caches are invalidated so diagrams regenerate with the fix.
+  Packages: `@riebeckite/plugin-mermaid-pele`
+
 ## 0.4.2 - 2026-12-22
 
 ### Changed

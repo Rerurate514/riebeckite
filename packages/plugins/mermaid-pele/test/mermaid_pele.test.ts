@@ -88,6 +88,18 @@ test("does not emit executable SVG markup from diagram text", () => {
   assert.doesNotMatch(result.svg, /javascript:/i);
 });
 
+test("keeps label text readable on custom node fills", () => {
+  const result = renderPeleSvg(
+    "flowchart LR\n  A[Light]:::light --> B[Dark]:::dark\n  classDef light fill:#c4d9fb\n  classDef dark fill:#1f1f1f",
+    "contrast",
+  );
+
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.match(result.svg, /fill="var\(--pele-fg-on-light,#1f1f1f\)"/);
+  assert.match(result.svg, /fill="var\(--pele-fg-on-dark,#fff\)"/);
+});
+
 test("rejects concurrent use with the existing Mermaid renderer", () => {
   const input = tree({
     type: "element",

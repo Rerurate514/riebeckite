@@ -12,7 +12,7 @@ export function mermaidPele(options: MermaidPeleOptions = {}) {
     name: "mermaid-pele",
     order: -10,
     processedContentCache: {
-      version: "mermaid-pele-v1",
+      version: "mermaid-pele-v2",
       dependencyMode: "none",
     },
     options,

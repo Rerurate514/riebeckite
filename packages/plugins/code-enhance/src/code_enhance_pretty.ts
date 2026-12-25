@@ -50,12 +50,13 @@ export function enhancePrettyCodeFigures(
       ...(isSourceFile ? { dataSourceFile: "true" } : {}),
     };
 
+    const { className: preClassName, ...preProperties } = pre.properties ?? {};
     pre.properties = {
-      ...pre.properties,
       className: mergeClassName(
-        pre.properties?.className,
+        preClassName,
         options.wrapToggle ? "rr-code__pre rr-code__pre--wrap" : "rr-code__pre",
       ),
+      ...preProperties,
       tabindex: "0",
     };
 

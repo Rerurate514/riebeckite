@@ -12,7 +12,15 @@ Release history in this file begins with 0.0.36. Earlier releases are available 
 
 ## [Unreleased]
 
-No user-facing changes recorded.
+### Fixed
+
+- Cached code blocks no longer leave inline code unstyled. Inline code is now transformed consistently so cached and uncached renders match.
+  Packages: `@riebeckite/plugin-code-enhance`
+  PR: https://github.com/Rerurate514/riebeckite/pull/28
+
+- Plugin cache writes now wait for stale cache pruning, preventing intermittent ENOENT failures when cache version directories are recreated.
+  Packages: `@riebeckite/core`
+  PR: https://github.com/Rerurate514/riebeckite/pull/28
 
 [Unreleased]: https://github.com/Rerurate514/riebeckite/compare/v0.4.3...HEAD
 

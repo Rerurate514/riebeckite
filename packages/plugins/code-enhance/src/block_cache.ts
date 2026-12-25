@@ -22,7 +22,7 @@ type CachedSlot = {
 export type CodeBlockCacheSession = {
   readonly slots: readonly CachedSlot[];
   readonly hasUncachedBlocks: boolean;
-  readonly hasInlineHighlight: boolean;
+  readonly hasInlineCode: boolean;
 };
 
 export async function prepareCodeBlockCache(
@@ -31,7 +31,7 @@ export async function prepareCodeBlockCache(
   cache: PluginCache,
 ): Promise<CodeBlockCacheSession> {
   const candidates: CachedSlot[] = [];
-  let hasInlineHighlight = false;
+  let hasInlineCode = false;
 
   const visit = (node: HastNode): void => {
     const parent = node as ParentNode;
@@ -48,8 +48,8 @@ export async function prepareCodeBlockCache(
           continue;
         }
       }
-      if (element.tagName === "code" && hasInlineCodeLang(element)) {
-        hasInlineHighlight = true;
+      if (element.tagName === "code" || element.tagName === "inlineCode") {
+        hasInlineCode = true;
       }
       visit(element);
     }
@@ -57,7 +57,7 @@ export async function prepareCodeBlockCache(
   visit(tree);
 
   if (candidates.length === 0) {
-    return { slots: [], hasUncachedBlocks: false, hasInlineHighlight };
+    return { slots: [], hasUncachedBlocks: false, hasInlineCode };
   }
 
   let hasUncachedBlocks = false;
@@ -84,7 +84,7 @@ export async function prepareCodeBlockCache(
     }),
   );
 
-  return { slots: candidates, hasUncachedBlocks, hasInlineHighlight };
+  return { slots: candidates, hasUncachedBlocks, hasInlineCode };
 }
 
 export async function finalizeCodeBlockCache(
@@ -117,11 +117,6 @@ function findDirectCode(pre: ElementNode): ElementNode | undefined {
     (child): child is ElementNode =>
       child.type === "element" && (child as ElementNode).tagName === "code",
   );
-}
-
-function hasInlineCodeLang(code: ElementNode): boolean {
-  const text = extractText(code);
-  return text.includes("{:") && text.includes("}");
 }
 
 function blockCacheKey(code: ElementNode, options: CodeEnhanceOptions): string {

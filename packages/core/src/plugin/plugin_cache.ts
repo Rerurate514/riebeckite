@@ -42,12 +42,14 @@ export function createPluginCache(
   const versionDirectory = path.join(pluginDirectory, versionHash);
   const remoteNamespace = `plugin-${namespace}-${versionHash.slice(0, 16)}`;
   const writes = new Map<string, Promise<void>>();
-  let prunedStaleVersions = false;
+  let pruneStaleVersions: Promise<void> | undefined;
 
-  const scheduleStaleVersionPrune = (): void => {
-    if (prunedStaleVersions) return;
-    prunedStaleVersions = true;
-    void pruneStalePluginVersions(pluginDirectory, versionHash);
+  const pruneStalePluginVersionsOnce = (): Promise<void> => {
+    pruneStaleVersions ??= pruneStalePluginVersions(
+      pluginDirectory,
+      versionHash,
+    );
+    return pruneStaleVersions;
   };
 
   return {
@@ -113,11 +115,13 @@ export function createPluginCache(
         throw new TypeError("Plugin cache values must be JSON serializable.");
       }
 
-      scheduleStaleVersionPrune();
       const previousWrite = writes.get(targetPath) ?? Promise.resolve();
       const write = previousWrite
         .catch(() => undefined)
-        .then(() => writeAtomically(targetPath, versionDirectory, serialized));
+        .then(async () => {
+          await pruneStalePluginVersionsOnce();
+          await writeAtomically(targetPath, versionDirectory, serialized);
+        });
       writes.set(targetPath, write);
 
       try {

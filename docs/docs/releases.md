@@ -14,6 +14,10 @@ The Unreleased section lists changes that are merged but not yet published to np
 
 ## Unreleased
 
+No user-facing changes recorded.
+
+## 0.4.4 - 2026-12-25
+
 ### Fixed
 
 - Cached code blocks no longer leave inline code unstyled. Inline code is now transformed consistently so cached and uncached renders match.
@@ -21,8 +25,10 @@ The Unreleased section lists changes that are merged but not yet published to np
   PR: https://github.com/Rerurate514/riebeckite/pull/28
 
 - Plugin cache writes now wait for stale cache pruning, preventing intermittent ENOENT failures when cache version directories are recreated.
-  Packages: `@riebeckite/core`
+  Packages: `@riebeckite/core`, `@riebeckite/cli`
   PR: https://github.com/Rerurate514/riebeckite/pull/28
+
+[Compare](https://github.com/Rerurate514/riebeckite/compare/v0.4.3...v0.4.4)
 
 ## 0.4.3 - 2026-12-25
 

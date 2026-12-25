@@ -3,8 +3,8 @@
   "packages": {
     "@riebeckite/ai": "c0ae65c2e32cb159ca0597020ba30e53bc964657062c54dde8293c93cac40d63",
     "@riebeckite/analytics-cloudflare": "e2072c72d67392250bf0fbd6c43c1ffc188c85389f02e768f3416833dadaceed",
-    "@riebeckite/cli": "6aaa7e670b7fbe3d7ab24d34cd93d34fe537e73fa838a8cca6e53ca17d75b5e1",
-    "@riebeckite/core": "211adf5fa718b51cd4aff0c318f20fcb5a1dbb13949978d9916d37aebe5abe35",
+    "@riebeckite/cli": "edc64d84aa31ddc68580233de75c05d44f4c46c49248fdbbf9b4be05cfe41bb6",
+    "@riebeckite/core": "99dfd721cd79a4c8f701b55c447370926efe688e5c9e2fdff22549f23b04d276",
     "@riebeckite/dev-inspector": "99c55279be9da11665e0346d0060e56e502a738efe0939cae29301d1420beeba",
     "@riebeckite/diagnostics": "9809c8e18a30df4567fe6dc37e1b535bf63a9df5ff2aa87f1afa194b61835f0b",
     "@riebeckite/diagram": "b234e2b82756259320c24dbd215a939c99cd6fa8e2f33c0f0fcd90b0effcf957",
@@ -29,7 +29,7 @@
     "@riebeckite/plugin-chartjs": "1a9fad91b5b184e0dce0db07a7bf92c6922628e36b2c7e765d97ded659750e5e",
     "@riebeckite/plugin-citations": "166e4942d39cf43dd362ccc74ef443212c4765bb330ff321cb866707f649e89d",
     "@riebeckite/plugin-code-annotations": "db70b155d5934283e253b7ffac0956f25541fd50528a2d48d7bd4cbc4590ad84",
-    "@riebeckite/plugin-code-enhance": "bfe4f4bb025e5ae8eeb27d92733a4971273e8ff4e2800cb30c2997d8f742128a",
+    "@riebeckite/plugin-code-enhance": "77e5a9411e8ef9e0f27c5d4d072a2f8a96ed6a03f7139b64be51ee6a8f1d9e8e",
     "@riebeckite/plugin-code-tabs": "c89537602d0356b51a7298a014093858b08807aeb2e0bb9cf0f0f58dd26463e6",
     "@riebeckite/plugin-color-mode": "40422d708c8b170263651d4cae26d3d215beefd1974381cd7b70c9eabe8419da",
     "@riebeckite/plugin-d2": "b308f719e787813234c1cbdbb6e1d597c5838c31f23a572a4ef67d58927b7707",
@@ -120,6 +120,6 @@
     "@riebeckite/theme-tokyonight": "0d8d3e052887bf917537dd45dfea64b398fb0047a619e4fd1132de1d0d76eab1",
     "@riebeckite/ui": "5766076573906116ab2f12e743e0c35752d005400c9602f5c4816db70dfc56d2",
     "@riebeckite/webmention-cloudflare": "f0269e04c49b304799fb72e30c73516bb02573653156266a74c49f5005debc52",
-    "create-riebeckite": "c48b2a18f65dccd34a7cbf7aa1551e0a061648b97127f64c29352a3ad4d9386b"
+    "create-riebeckite": "f1a5084eb65b24afe37eee8f6dd78131373b0f84c8ea0f41ac5b25f617a1581c"
   }
 }

@@ -3,14 +3,14 @@
   "packages": {
     "@riebeckite/ai": "c0ae65c2e32cb159ca0597020ba30e53bc964657062c54dde8293c93cac40d63",
     "@riebeckite/analytics-cloudflare": "e2072c72d67392250bf0fbd6c43c1ffc188c85389f02e768f3416833dadaceed",
-    "@riebeckite/cli": "b24d0afa57b476f619839b5b4f58f6a4480f61c3335c4041bbf4d569d47f9593",
-    "@riebeckite/core": "2e4c65f41e1655c3a93882cb7f1dfece45de27e28082795741d32162db091f08",
+    "@riebeckite/cli": "edc64d84aa31ddc68580233de75c05d44f4c46c49248fdbbf9b4be05cfe41bb6",
+    "@riebeckite/core": "99dfd721cd79a4c8f701b55c447370926efe688e5c9e2fdff22549f23b04d276",
     "@riebeckite/dev-inspector": "99c55279be9da11665e0346d0060e56e502a738efe0939cae29301d1420beeba",
     "@riebeckite/diagnostics": "9809c8e18a30df4567fe6dc37e1b535bf63a9df5ff2aa87f1afa194b61835f0b",
     "@riebeckite/diagram": "b234e2b82756259320c24dbd215a939c99cd6fa8e2f33c0f0fcd90b0effcf957",
     "@riebeckite/git-history": "069a64315d96c2a2a0f17d2035de44a195dde1353937d603fef0f652e270e9e8",
     "@riebeckite/graph": "d1c8823ffa3df96fd3f0ac315f88e60ee04a9d4aa4bdcc0e929846537d738467",
-    "@riebeckite/honox": "8972c225a76f9e48daff94019d9661aae9485b715d9ef3eafaa63801e8babec1",
+    "@riebeckite/honox": "68b5da4dee630c25a66b0dd420ac5c0feb44780a83c0164de4bbfa6e56428389",
     "@riebeckite/mcp": "dcf58ba9596985c24d91052d867de8ed71fde43b74d2a7b2d21d784252f95a59",
     "@riebeckite/node": "30a64a9363e52b371bf08ee42906ba1ebc096f83793e89368e2fde6f94831aa9",
     "@riebeckite/og-image": "237ebe31791b69e45d9725b109537e57d86c5e285ff14978aa53ca5773d9a8e8",
@@ -29,7 +29,7 @@
     "@riebeckite/plugin-chartjs": "1a9fad91b5b184e0dce0db07a7bf92c6922628e36b2c7e765d97ded659750e5e",
     "@riebeckite/plugin-citations": "166e4942d39cf43dd362ccc74ef443212c4765bb330ff321cb866707f649e89d",
     "@riebeckite/plugin-code-annotations": "db70b155d5934283e253b7ffac0956f25541fd50528a2d48d7bd4cbc4590ad84",
-    "@riebeckite/plugin-code-enhance": "bfe4f4bb025e5ae8eeb27d92733a4971273e8ff4e2800cb30c2997d8f742128a",
+    "@riebeckite/plugin-code-enhance": "77e5a9411e8ef9e0f27c5d4d072a2f8a96ed6a03f7139b64be51ee6a8f1d9e8e",
     "@riebeckite/plugin-code-tabs": "c89537602d0356b51a7298a014093858b08807aeb2e0bb9cf0f0f58dd26463e6",
     "@riebeckite/plugin-color-mode": "40422d708c8b170263651d4cae26d3d215beefd1974381cd7b70c9eabe8419da",
     "@riebeckite/plugin-d2": "b308f719e787813234c1cbdbb6e1d597c5838c31f23a572a4ef67d58927b7707",
@@ -42,7 +42,7 @@
     "@riebeckite/plugin-discord-embed": "2e922093ff8142e0bad7ebcf70dd8be4e6b7ea6c6a1259de493789fe35a6a0ee",
     "@riebeckite/plugin-docs": "84347e84480dfd5b4ab14e2669bad2f8a3efe30249a8fd0046ac6366e414b0c5",
     "@riebeckite/plugin-excalibrain": "e54aaf9bd07324b5f8bc0eaf14f4d0e1fdca96ba9248edf4386ea2f03bf0ecc1",
-    "@riebeckite/plugin-excalidraw": "a54d5b7ac686c2ed9cfe8d68adaa56def585c2d057312827e108901ebd4f5435",
+    "@riebeckite/plugin-excalidraw": "3f189271979b23ae863143e78895f5fa64e97fb7649cd7c792347649214ea413",
     "@riebeckite/plugin-flashcards": "cee25fb449a4d1de5aab3aa799609974615c5dcc55d8d684f56ebcc0c2b2a845",
     "@riebeckite/plugin-folder-pages": "783fc2f358ae895f51e4ab60c94076452608bf8df49cea0d7cb029bec474b823",
     "@riebeckite/plugin-frontmatter-transformer": "4d4e0989b7bb5efa2f2373a354c7d0dc3b330a5170f345a1bb9cfb01bfc02406",
@@ -66,7 +66,7 @@
     "@riebeckite/plugin-mdx": "1da832797052a9d6e1a2e282ccd3abf42cb3ae9ad7dd8378ee5e2e332064441c",
     "@riebeckite/plugin-media": "6cb5a479a6bd3e5137a1b52bf3ed234e7658be752d28e223a91533de6bef4b99",
     "@riebeckite/plugin-mermaid": "a81fccba553cbd0aee5a52cc0f9b49684aa7f6f54102a7f7a91e0860048196e3",
-    "@riebeckite/plugin-mermaid-pele": "9fa5932d53cfd3d5e309ac9c9a6e04b08f45e67dca37725513e7a0196821207d",
+    "@riebeckite/plugin-mermaid-pele": "efd504eaae68b419d8dddd40317060eb843f697c8c7a6c4336819f098bd459bb",
     "@riebeckite/plugin-meta-bind": "8e5d0bc54e23a68b73840f2c42448226c465c4e837532b56fb60c0ce5aec7925",
     "@riebeckite/plugin-navigation": "66e04bf676a186168f550f5ee938ed510e2d77f3baff47abd1ee02062a415a89",
     "@riebeckite/plugin-obsidian-markdown": "11aa708d1d9bbd2abb65cae3891fd4dae2b6b26fb7a199436900a2c3a7780230",
@@ -120,6 +120,6 @@
     "@riebeckite/theme-tokyonight": "0d8d3e052887bf917537dd45dfea64b398fb0047a619e4fd1132de1d0d76eab1",
     "@riebeckite/ui": "5766076573906116ab2f12e743e0c35752d005400c9602f5c4816db70dfc56d2",
     "@riebeckite/webmention-cloudflare": "f0269e04c49b304799fb72e30c73516bb02573653156266a74c49f5005debc52",
-    "create-riebeckite": "7eb26a8f4dbf91d542237421a2b8b7e7bd93ebfc0740b7d4159deb5054ed5206"
+    "create-riebeckite": "f1a5084eb65b24afe37eee8f6dd78131373b0f84c8ea0f41ac5b25f617a1581c"
   }
 }
